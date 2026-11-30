@@ -11,7 +11,7 @@
 //   currency: what amount is in, 'INR' | 'USD' | 'EUR' (missing: INR)
 //   answers: [{ question, answer }] the sign-up page's questions (missing: none)
 //   registeredAt: when they registered (ms)
-//   refundedAt, refunded: when and how much they were refunded (rupees),
+//   refundedAt, refunded: when and how much they were refunded (in their currency),
 //     in full or in part: when their session was cancelled (refundAll),
 //     or when the coach removed them (removeOne); missing otherwise
 //   removedAt: when the coach took them out of the session (removeOne);
@@ -74,7 +74,8 @@ export function addSignup({ webinarId, name, email, phone, amount = 0, currency 
     name: String(name).trim(),
     email: String(email).trim(),
     phone: String(phone).trim(),
-    amount: Math.max(0, Math.round(Number(amount) || 0)),
+    // To the paisa or cent: GST, or a USD price, can leave decimals
+    amount: Math.max(0, Math.round((Number(amount) || 0) * 100) / 100),
     // What amount is in: someone abroad pays the contract's USD / EUR price
     // (missing on older sign-ups: rupees)
     currency: currency || 'INR',
@@ -100,33 +101,60 @@ export function latestSignupAt({ after = 0, before = Infinity } = {}) {
 
 // A cancelled session's refunds: everyone who paid (and isn't refunded
 // yet) is marked refunded. In full by default: each gets back what they
-// paid. each: a part refund instead, the same whole-rupee amount for
-// everyone, more than 0 and less than the least anyone paid (the cancel
-// flow checks it; here it's never more than what someone paid). In the
+// paid, in the currency they paid in. each: a part refund instead, the
+// same whole amount for everyone, more than 0 and less than the least
+// anyone paid (the cancel flow checks it; here it's never more than what
+// someone paid). A part refund is only offered when everyone paid in the
+// same currency (currencyOfPayers), so each is in that currency. In the
 // prototype no money moves; the real product asks the payment provider
 // for each refund.
-// Returns { count, total, each } (rupees; each is null for a full refund).
+// Returns { count, total, totals, each, currency }: totals what went back
+// in each currency ({ INR: 2997, USD: 38 }); total the rupees part (older
+// screens read it); each null for a full refund.
 export function refundAll(webinarId, { each = null, at = Date.now() } = {}) {
   const part = Number.isInteger(each) && each > 0 ? each : null;
   const all = loadAll();
   let count = 0;
-  let total = 0;
+  const totals = {};
   const next = all.map((p) => {
     if (p.webinarId !== webinarId || !(p.amount > 0) || p.refundedAt || isRemoved(p)) return p;
     const back = part === null ? p.amount : Math.min(part, p.amount);
     count += 1;
-    total += back;
+    const cur = currencyOfPerson(p);
+    totals[cur] = Math.round(((totals[cur] ?? 0) + back) * 100) / 100;
     return { ...p, refundedAt: at, refunded: back };
   });
   if (count > 0) saveAll(next);
-  return { count, total, each: part };
+  const currencies = Object.keys(totals);
+  return { count, total: totals.INR ?? 0, totals, each: part, currency: currencies.length === 1 ? currencies[0] : null };
+}
+
+// What one person paid in: 'INR', 'USD' or 'EUR' (older sign-ups: INR)
+export const currencyOfPerson = (p) => (p?.currency === 'USD' || p?.currency === 'EUR' ? p.currency : 'INR');
+
+// The one currency these people all paid in, or null when it's more than one
+// (or nobody paid)
+export function currencyOfPayers(people) {
+  const set = new Set(people.filter((p) => p.amount > 0).map(currencyOfPerson));
+  return set.size === 1 ? [...set][0] : null;
+}
+
+// What these people paid, per currency: { INR: 2997, USD: 38 }
+export function totalsOf(people, of = (p) => p.amount) {
+  const totals = {};
+  people.forEach((p) => {
+    const n = Number(of(p)) || 0;
+    if (n > 0) totals[currencyOfPerson(p)] = Math.round(((totals[currencyOfPerson(p)] ?? 0) + n) * 100) / 100;
+  });
+  return totals;
 }
 
 // Removing one person from a session, by hand (say, they asked for their
 // money back). They're marked removed, and, when they paid and haven't
 // been refunded, refunded: in full by default, or part of it (refund:
 // whole rupees, more than 0 and less than what they paid). Once only: a
-// removed person can't be removed again. In the prototype no money moves
+// removed person can't be removed again. A part refund is in the
+// currency they paid in. In the prototype no money moves
 // and nobody is emailed. Returns the removed person, or null when they
 // can't be (not found, already removed, the amount doesn't work) or it
 // couldn't be saved.
@@ -137,14 +165,15 @@ export function removeOne(webinarId, personId, { refund = null, at = Date.now() 
   let next = { ...person, removedAt: at };
   if (person.amount > 0 && !person.refundedAt) {
     const back = refund === null ? person.amount : refund;
-    if (!Number.isInteger(back) || back <= 0 || back > person.amount) return null;
+    // In full: whatever they paid (it can have paise or cents). In part: a whole amount, less than that
+    if (refund !== null && (!Number.isInteger(back) || back <= 0 || back > person.amount)) return null;
     next = { ...next, refundedAt: at, refunded: back };
   }
   return saveAll(all.map((p) => (p === person ? next : p))) ? next : null;
 }
 
 // What someone paid that they still have paid: what they paid, less any
-// refund (rupees)
+// refund (in their currency)
 export const keptOf = (person) => Math.max(0, (Number(person.amount) || 0) - (Number(person.refunded) || 0));
 
 // A deleted webinar takes its people with it
@@ -185,8 +214,8 @@ export function peopleCsv(people, { paid = false } = {}) {
     'Email',
     'Phone',
     'Registered',
-    ...(paid ? ['Paid (₹)'] : []),
-    ...(refunds ? ['Refunded (₹)'] : []),
+    ...(paid ? ['Paid', 'Currency'] : []),
+    ...(refunds ? ['Refunded'] : []),
     ...(removed ? ['Removed'] : []),
   ];
   const rows = people.map((p) => [
@@ -194,7 +223,7 @@ export function peopleCsv(people, { paid = false } = {}) {
     p.email,
     p.phone,
     when(p.registeredAt),
-    ...(paid ? [p.amount] : []),
+    ...(paid ? [p.amount, p.amount > 0 ? currencyOfPerson(p) : ''] : []),
     ...(refunds ? [p.refunded ?? 0] : []),
     ...(removed ? [isRemoved(p) ? when(p.removedAt) : ''] : []),
   ]);

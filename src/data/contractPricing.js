@@ -37,6 +37,28 @@ export function formatMoney(amount, currency = 'INR') {
   return `${c.symbol}${n.toLocaleString(c.locale)}`;
 }
 
+// Rupees per unit of each currency, for the prototype: what a USD or EUR
+// payment comes to in the coach's rupee balance (Sales, earnings.js).
+// The payment gateway gives the real rate on each payment.
+export const RATE_TO_INR = { INR: 1, USD: 84.2, EUR: 91.4 };
+
+// What someone paid, short, in its own currency: '₹999', '$19', '₹942.82'
+// (paise or cents only when there are some). Older records have no
+// currency: rupees.
+export function formatAmount(amount, currency = 'INR') {
+  const c = currencyOf(currency || 'INR');
+  const n = Math.round((Number(amount) || 0) * 100) / 100;
+  const cents = Number.isInteger(n) ? 0 : 2;
+  return `${c.symbol}${n.toLocaleString(c.locale, { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+}
+
+// Amounts in more than one currency, one each: '₹2,997 + $38'.
+// totals: { INR: 2997, USD: 38 }. Nothing: '₹0'.
+export function formatTotals(totals) {
+  const parts = CURRENCIES.filter((c) => (totals?.[c.id] ?? 0) > 0).map((c) => formatAmount(totals[c.id], c.id));
+  return parts.length > 0 ? parts.join(' + ') : formatAmount(0);
+}
+
 // What a booking or order was paid, exactly, in its currency: "₹2,950.00", "$49.00"
 // (older bookings have no currency: rupees)
 export function formatPaid(amount, currency = 'INR') {

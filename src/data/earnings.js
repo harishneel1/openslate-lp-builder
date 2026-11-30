@@ -9,6 +9,7 @@ import { funnelName } from '../utils/funnelName';
 import { onPayoutsChange, verifiedBank } from './payouts';
 import { initials } from '../utils/initials';
 import { addressLine, gstOfSettings, loadInvoiceSettings } from './invoiceSettings';
+import { RATE_TO_INR } from './contractPricing';
 
 // ------------------------------------------------------------
 // Earnings: the coach's money with us, as one ledger (Sales → Withdrawals,
@@ -166,9 +167,9 @@ export function invoiceFrom(now = Date.now()) {
 }
 
 export const CURRENCIES = {
-  INR: { symbol: '₹', locale: 'en-IN', rate: 1, words: ['Rupees', 'Paise'] },
-  USD: { symbol: '$', locale: 'en-US', rate: 84.2, words: ['US Dollars', 'Cents'] },
-  EUR: { symbol: '€', locale: 'en-IE', rate: 91.4, words: ['Euros', 'Cents'] },
+  INR: { symbol: '₹', locale: 'en-IN', rate: RATE_TO_INR.INR, words: ['Rupees', 'Paise'] },
+  USD: { symbol: '$', locale: 'en-US', rate: RATE_TO_INR.USD, words: ['US Dollars', 'Cents'] },
+  EUR: { symbol: '€', locale: 'en-IE', rate: RATE_TO_INR.EUR, words: ['Euros', 'Cents'] },
 };
 
 const HOUR = 3_600_000;
@@ -511,10 +512,18 @@ function liveEntries(webinars = []) {
     const when = webinarWhen(w.answers ?? {});
     peopleOf(w.id).forEach((p) => {
       if (!(p.amount > 0) || !Number.isFinite(p.registeredAt)) return;
+      // Paid in their own currency (a webinar's contract's USD / EUR
+      // price), which becomes rupees at its rate; older sign-ups: rupees
+      const currency = currencyOfSignup(p);
+      const rate = CURRENCIES[currency].rate;
+      const paidMinor = toMinor(p.amount);
       const sale = saleEntry({
         id: `sale-${p.id}`,
         at: p.registeredAt,
-        gross: p.amount * 100,
+        gross: null,
+        currency,
+        paidMinor,
+        rate,
         name: p.name,
         email: p.email,
         phone: p.phone,
@@ -525,11 +534,13 @@ function liveEntries(webinars = []) {
       });
       out.push(sale);
       if (Number.isFinite(p.refundedAt) && p.refunded > 0) {
+        const minor = Math.min(paidMinor, toMinor(p.refunded));
         out.push(
           refundEntry({
             id: `refund-${p.id}`,
             at: p.refundedAt,
-            refunded: Math.min(p.amount, p.refunded) * 100,
+            refunded: currency === 'INR' ? minor : Math.round(minor * rate),
+            minor,
             sale,
             why: Number.isFinite(p.removedAt) ? 'removed' : 'cancelled',
           }),
@@ -541,11 +552,17 @@ function liveEntries(webinars = []) {
     const at = Date.parse(b.createdAt);
     if (!(b.paid > 0) || !Number.isFinite(at)) return;
     const start = Date.parse(b.start);
+    // Paid in their own currency (the call's contract's USD / EUR price);
+    // older bookings: rupees
+    const currency = currencyOfSignup(b);
     out.push(
       saleEntry({
         id: `sale-${b.id}`,
         at,
-        gross: Math.round(b.paid * 100),
+        gross: null,
+        currency,
+        paidMinor: toMinor(b.paid),
+        rate: CURRENCIES[currency].rate,
         name: b.guest?.name,
         email: b.guest?.email ?? '',
         phone: b.guest?.phone ?? '',

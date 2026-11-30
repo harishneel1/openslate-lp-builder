@@ -5,6 +5,8 @@ import { recordingOf } from './recordings';
 import { formatBytes, sizeOfRecording } from './cloudStorage';
 import { movesOf } from './reschedule';
 import { isCancelled, webinarEnd, webinarWhen } from './webinar';
+import { formatAmount, formatTotals } from './contractPricing';
+import { currencyOfPerson } from './webinarSignups';
 
 // ------------------------------------------------------------
 // Everything that happened to one session, for the Activity tab of its
@@ -158,7 +160,7 @@ export function sessionActivity(run, signups = [], now = Date.now()) {
       at: cancelAt,
       title: 'Session cancelled',
       detail:
-        [n > 0 ? `${people(n)} emailed` : null, r ? `${rupees(r.total)} refunded to ${people(r.count)}${r.each ? `, ${rupees(r.each)} each` : ''}` : null]
+        [n > 0 ? `${people(n)} emailed` : null, r ? `${r.totals ? formatTotals(r.totals) : rupees(r.total)} refunded to ${people(r.count)}${r.each ? `, ${formatAmount(r.each, r.currency ?? 'INR')} each` : ''}` : null]
           .filter(Boolean)
           .join(' · ') || null,
       by: 'you',
@@ -175,7 +177,7 @@ export function sessionActivity(run, signups = [], now = Date.now()) {
         key: `removed:${p.id}`,
         kind: 'removed',
         at: p.removedAt,
-        title: back ? `Removed ${p.name} and refunded ${rupees(back)}` : `Removed ${p.name}`,
+        title: back ? `Removed ${p.name} and refunded ${formatAmount(back, currencyOfPerson(p))}` : `Removed ${p.name}`,
         detail: null,
         by: 'you',
         open: null,

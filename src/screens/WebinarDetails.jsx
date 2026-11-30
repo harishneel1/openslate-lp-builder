@@ -53,7 +53,8 @@ import {
   webinarStatus,
   webinarWhen,
 } from '../data/webinar';
-import { attendingOf, isRemoved, keptOf, onSignupsChange, peopleCsv, peopleOf, removeOne } from '../data/webinarSignups';
+import { attendingOf, currencyOfPerson, isRemoved, keptOf, onSignupsChange, peopleCsv, peopleOf, removeOne, totalsOf } from '../data/webinarSignups';
+import { formatAmount, formatTotals } from '../data/contractPricing';
 import RowMenu from '../components/RowMenu';
 import { onRecordingsChange, recordingOf } from '../data/recordings';
 import { funnelName } from '../utils/funnelName';
@@ -401,13 +402,15 @@ function timeOfRun(run) {
 }
 
 // What a session's people paid in all, after any discount and less any
-// refunds (rupees): what the coach keeps
+// refunds: what the coach keeps, per currency ({ INR: 11988, USD: 38 }):
+// people abroad pay the webinar's contract's USD / EUR price
 function collectedOf(runId) {
-  return peopleOf(runId).reduce((sum, p) => sum + keptOf(p), 0);
+  return totalsOf(peopleOf(runId), keptOf);
 }
 
-// '₹11,988'
-const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
+// '₹11,988', or '₹11,988 + $38' when people paid in more than one currency
+const rupees = (totals) => formatTotals(totals);
+const nothingIn = (totals) => Object.keys(totals).length === 0;
 
 // Re-renders when someone signs up, here or in another tab
 function useSignupsTick() {
@@ -552,7 +555,7 @@ function SessionsTable({ sessions, linkRunId, now, onOpen }) {
   const isPast = (r) => webinarStatus(r, now) === 'past';
   const upcoming = sessions.filter((r) => !isPast(r));
   const ended = sessions.filter(isPast).reverse();
-  const money = sessions.some((r) => !webinarPrice(r.answers ?? {}).isFree || collectedOf(r.id) > 0);
+  const money = sessions.some((r) => !webinarPrice(r.answers ?? {}).isFree || !nothingIn(collectedOf(r.id)));
   const linkRun = upcoming.find((r) => r.id === linkRunId) ?? null;
   const later = upcoming.filter((r) => r.id !== linkRunId);
   const linkLive = linkRun ? isOnNow(linkRun.answers ?? {}, now) : false;
@@ -634,7 +637,7 @@ function SessionRow({ run: r, now, isLink, money, onOpen }) {
   const tone = live || isLink ? 'wd__st-badge--link' : '';
   const count = attendingOf(r.id).length; // who's coming: removed people aren't
   const collected = collectedOf(r.id);
-  const free = webinarPrice(answers).isFree && collected === 0;
+  const free = webinarPrice(answers).isFree && nothingIn(collected);
   const moneyText = money ? (free ? 'Free' : rupees(collected)) : null;
   const day = dayOfRun(r) ?? 'No date yet';
   const rec = recordingOf(r.id, now);
@@ -1207,7 +1210,7 @@ function PersonRow({ person: p, runId, now, menu = null }) {
   const first = p.name.split(/\s+/)[0] || p.name;
   const chat = whatsappHref(p.phone, `Hi ${first}, `);
   const removed = isRemoved(p);
-  const back = (p.refunded ?? p.amount).toLocaleString('en-IN');
+  const back = formatAmount(p.refunded ?? p.amount, currencyOfPerson(p)); // in what they paid in
   return (
     <li className="wd-person">
       <div className="wd-person__text">
@@ -1219,9 +1222,9 @@ function PersonRow({ person: p, runId, now, menu = null }) {
               href={`?mock=refund&webinar=${encodeURIComponent(runId)}&person=${encodeURIComponent(p.id)}`}
               target="_blank"
               rel="noopener"
-              aria-label={`Refunded ₹${back}. See refund details (opens in a new tab)`}
+              aria-label={`Refunded ${back}. See refund details (opens in a new tab)`}
             >
-              Refunded ₹{back}
+              Refunded {back}
             </a>
           )}
         </p>
@@ -1237,7 +1240,7 @@ function PersonRow({ person: p, runId, now, menu = null }) {
           {removed ? `Removed ${registeredWhen(p.removedAt, now).replace(/^(Today|Yesterday)/, (d) => d.toLowerCase())}` : registeredWhen(p.registeredAt, now)}
         </span>
         {/* What they paid, refunded or not (the badge says what went back) */}
-        {p.amount > 0 && <span className="wd-person__paid">₹{p.amount.toLocaleString('en-IN')}</span>}
+        {p.amount > 0 && <span className="wd-person__paid">{formatAmount(p.amount, currencyOfPerson(p))}</span>}
       </div>
       {chat ? (
         <a
@@ -1277,7 +1280,10 @@ function PersonRow({ person: p, runId, now, menu = null }) {
 function RemoveDialog({ person, onCancel, onRemove }) {
   const paid = person.amount;
   const refunds = paid > 0 && !person.refundedAt;
-  const money = (n) => `₹${n.toLocaleString('en-IN')}`;
+  // In the currency they paid in (people abroad pay the contract's USD / EUR price)
+  const currency = currencyOfPerson(person);
+  const money = (n) => formatAmount(n, currency);
+  const symbol = money(0).replace(/[\d.,\s]/g, '');
   const [partial, setPartial] = useState(false);
   const [amount, setAmount] = useState(''); // digits only
   const value = Number(amount) || 0;
@@ -1328,13 +1334,13 @@ function RemoveDialog({ person, onCancel, onRemove }) {
         <div className="wd-refund__amount">
           <span className="qinput__money">
             <span className="qinput__currency" aria-hidden="true">
-              ₹
+              {symbol}
             </span>
             <input
               ref={input}
               inputMode="numeric"
               className={`qinput__text qinput__money-input ${tooHigh ? 'qinput__text--error' : ''}`}
-              aria-label="Amount to refund, in rupees"
+              aria-label={`Amount to refund, in ${currency === 'INR' ? 'rupees' : currency === 'USD' ? 'US dollars' : 'euros'}`}
               aria-invalid={tooHigh || undefined}
               aria-describedby={tooHigh ? 'wd-refund-error' : undefined}
               value={amount}
@@ -1430,8 +1436,8 @@ function CancelledSummary({ cancelled }) {
   const parts = [
     n > 0 ? `Email sent to ${n} ${n === 1 ? 'person' : 'people'}` : 'Nobody had signed up',
     cancelled.refund
-      ? `${rupees(cancelled.refund.total)} refunded to ${cancelled.refund.count} ${cancelled.refund.count === 1 ? 'person' : 'people'}${
-          cancelled.refund.each ? `, ${rupees(cancelled.refund.each)} each` : ''
+      ? `${rupees(cancelled.refund.totals ?? { INR: cancelled.refund.total })} refunded to ${cancelled.refund.count} ${cancelled.refund.count === 1 ? 'person' : 'people'}${
+          cancelled.refund.each ? `, ${formatAmount(cancelled.refund.each, cancelled.refund.currency ?? 'INR')} each` : ''
         }`
       : null,
   ].filter(Boolean);

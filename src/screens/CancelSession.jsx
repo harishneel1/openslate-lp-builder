@@ -4,6 +4,8 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import { EmailCard, EmailPreview, SAMPLE, useLeaveWarning, useTestEmail } from './ReminderEditor';
 import { FIELDS, cancelTemplate, fieldValues, markRefund, withRefund, withoutRefund } from '../data/reminders';
 import { webinarStart, webinarWhen } from '../data/webinar';
+import { currencyOfPayers, currencyOfPerson, totalsOf } from '../data/webinarSignups';
+import { CURRENCIES, formatAmount, formatTotals } from '../data/contractPricing';
 import './ReminderEditor.css';
 import './CancelSession.css';
 
@@ -50,7 +52,7 @@ import './CancelSession.css';
 // nextDay: 'Fri 20 Nov', the upcoming session the main landing page link
 //   will point to once this one is cancelled, or null (there's none)
 // guardRef: App asks it before leaving from the top bar
-// onConfirm({ email, refund, refundEach }): cancels (refundEach: rupees
+// onConfirm({ email, refund, refundEach }): cancels (refundEach: in the currency they all paid in,
 //   each for a part refund, null for a full one); returns false if it couldn't
 //   (it started meanwhile); onClose(): back to the webinar
 // ------------------------------------------------------------
@@ -65,7 +67,10 @@ export function LinkMoves({ nextDay }) {
 
 const SOON_MS = 2 * 60 * 60_000; // closer than this, the email may not be seen in time
 
-const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+// Money in the currency people paid in: people abroad pay the webinar's
+// contract's USD / EUR price. A total over several currencies reads
+// '₹2,997 + $38' (formatTotals).
+const rupees = (n, currency = 'INR') => formatAmount(n, currency);
 const peopleCount = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 // 'less than a minute', '45 min', '1 hr 20 min'
@@ -86,7 +91,12 @@ export default function CancelSession({ run, people = [], hostName, now, nextDay
 
   // Who paid (and isn't refunded yet): the refund is offered only for them
   const payers = people.filter((p) => p.amount > 0 && !p.refundedAt);
-  const paidTotal = payers.reduce((sum, p) => sum + p.amount, 0);
+  const paidTotals = totalsOf(payers); // { INR: 2997, USD: 38 }
+  // The one currency everyone paid in, or null when it's more than one.
+  // A part refund (the same amount for everyone) needs one currency, so
+  // it's only offered then; full or no refund always work.
+  const currency = currencyOfPayers(payers);
+  const paidTotal = currency ? paidTotals[currency] : null;
   const anyPaid = payers.length > 0;
   // What people paid can differ (the price changed between sign-ups): a
   // part refund has to be less than the least anyone paid
@@ -127,9 +137,11 @@ export default function CancelSession({ run, people = [], hostName, now, nextDay
   const values = useMemo(
     () => ({
       ...fieldValues(run, SAMPLE, hostName),
-      refund_amount: rupees(refundEach ?? payers[0]?.amount ?? 0),
+      refund_amount: refundEach
+        ? rupees(refundEach, currency ?? 'INR')
+        : rupees(payers[0]?.amount ?? 0, currencyOfPerson(payers[0])),
     }),
-    [run, hostName, refundEach, payers],
+    [run, hostName, refundEach, payers, currency],
   );
   // What the preview shows: the email, with its refund sentence marked for
   // a moment of highlight just after a choice
@@ -170,7 +182,7 @@ export default function CancelSession({ run, people = [], hostName, now, nextDay
   };
 
   const actionLabel = people.length > 0 ? `Cancel session & email ${peopleCount(people.length)}` : 'Cancel session';
-  const sub = [time, `${people.length} signed up`, anyPaid ? `${rupees(paidTotal)} paid` : null].filter(Boolean).join(' · ');
+  const sub = [time, `${people.length} signed up`, anyPaid ? `${formatTotals(paidTotals)} paid` : null].filter(Boolean).join(' · ');
 
   return (
     <div className="re cs">
@@ -219,9 +231,9 @@ export default function CancelSession({ run, people = [], hostName, now, nextDay
             <Banknote size={16} />
           </span>
           <div className="cs__refund-text" role="status">
-            <p className="cs__refund-title">{refundLine(refund)}</p>
+            <p className="cs__refund-title">{refundLine(refund, currency)}</p>
             {refund.kind !== 'none' && (
-              <p className="cs__refund-facts">{refundFacts(refund, payers.length, paidTotal)}</p>
+              <p className="cs__refund-facts">{refundFacts(refund, payers.length, paidTotals, currency)}</p>
             )}
           </div>
           <button type="button" className="oh__edit re__btn cs__refund-change" onClick={() => setAsk('refund')}>
@@ -269,6 +281,8 @@ export default function CancelSession({ run, people = [], hostName, now, nextDay
         <RefundDialog
           count={payers.length}
           total={paidTotal}
+          totals={paidTotals}
+          currency={currency}
           lowest={lowest}
           initial={refund}
           // The first time, Go back leaves the page (nothing is changed yet);
@@ -316,9 +330,9 @@ export default function CancelSession({ run, people = [], hostName, now, nextDay
 //   'Refunding ₹399 to each person who paid'
 //   'Refunding each person who paid in full'
 //   'Not refunding anyone'
-function refundLine({ kind, each }) {
+function refundLine({ kind, each }, currency) {
   if (kind === 'none') return 'Not refunding anyone';
-  if (kind === 'part') return `Refunding ${rupees(each)} to each person who paid`;
+  if (kind === 'part') return `Refunding ${rupees(each, currency ?? 'INR')} to each person who paid`;
   return 'Refunding each person who paid in full';
 }
 
@@ -327,9 +341,9 @@ function refundLine({ kind, each }) {
 // second line (the header already says what was paid).
 //   '2 people · ₹600 in total'   (part: ₹300 each)
 //   '2 people · ₹998 in total'   (full)
-function refundFacts({ kind, each }, count, paid) {
-  const total = kind === 'part' ? each * count : paid;
-  return `${peopleCount(count)} · ${rupees(total)} in total`;
+function refundFacts({ kind, each }, count, paidTotals, currency) {
+  const total = kind === 'part' ? rupees(each * count, currency ?? 'INR') : formatTotals(paidTotals);
+  return `${peopleCount(count)} · ${total} in total`;
 }
 
 // The check's first sentence: what's about to happen, without repeating
@@ -356,7 +370,13 @@ function confirmLine({ emailed, refunding }) {
 // too high says so under the box, and Continue waits for an amount that
 // works. A stray click outside doesn't close it; Go back and Escape do.
 // initial: the refund as it is now (the page's Change opens it on that)
-function RefundDialog({ count, total, lowest, initial, onCancel, onChoose }) {
+// totals: what they paid, per currency. currency: the one they all paid
+// in, or null when it's more than one: then Refund part isn't offered
+// (one amount for everyone can't be in two currencies), and a line says why.
+// total: what they paid in that one currency (null when it's more than one)
+function RefundDialog({ count, total, totals, currency, lowest, initial, onCancel, onChoose }) {
+  const symbol = CURRENCIES.find((c) => c.id === (currency ?? 'INR'))?.symbol ?? '₹';
+  const unit = { INR: 'rupees', USD: 'US dollars', EUR: 'euros' }[currency ?? 'INR'];
   const [kind, setKind] = useState(initial.kind);
   const [amount, setAmount] = useState(initial.each ? String(initial.each) : ''); // digits only
   const each = Number(amount) || 0;
@@ -380,7 +400,9 @@ function RefundDialog({ count, total, lowest, initial, onCancel, onChoose }) {
   const one = count === 1;
   const options = [
     { id: 'full', title: 'Refund in full', text: one ? 'They get back what they paid.' : 'Everyone gets back what they paid.' },
-    { id: 'part', title: 'Refund part', text: one ? 'They get back part of what they paid.' : 'Everyone gets back the same amount.' },
+    ...(currency
+      ? [{ id: 'part', title: 'Refund part', text: one ? 'They get back part of what they paid.' : 'Everyone gets back the same amount.' }]
+      : []),
     { id: 'none', title: 'Don’t refund', text: one ? 'They get nothing back.' : 'Nobody gets money back.' },
   ];
 
@@ -395,8 +417,9 @@ function RefundDialog({ count, total, lowest, initial, onCancel, onChoose }) {
       onConfirm={choose}
     >
       <p>
-        {peopleCount(count)} paid {rupees(total)}
+        {peopleCount(count)} paid {formatTotals(totals)}
         {count > 1 ? ' in total' : ''}.
+        {!currency && ' They paid in different currencies, so everyone gets back the same share: all of it, or nothing.'}
       </p>
       <div className="cs-pick" role="radiogroup" aria-label="How to refund">
         {options.map((o) => (
@@ -409,13 +432,13 @@ function RefundDialog({ count, total, lowest, initial, onCancel, onChoose }) {
                 <span className="cs-pick__amount">
                   <span className="cs-pick__money">
                     <span className="cs-pick__currency" aria-hidden="true">
-                      ₹
+                      {symbol}
                     </span>
                     <input
                       ref={input}
                       inputMode="numeric"
                       className={`cs-pick__input ${tooHigh ? 'cs-pick__input--error' : ''}`}
-                      aria-label={count === 1 ? 'Amount to refund, in rupees' : 'Amount to refund each person, in rupees'}
+                      aria-label={count === 1 ? `Amount to refund, in ${unit}` : `Amount to refund each person, in ${unit}`}
                       aria-invalid={tooHigh || undefined}
                       aria-describedby={tooHigh ? 'cs-pick-error' : undefined}
                       value={amount}
@@ -430,8 +453,8 @@ function RefundDialog({ count, total, lowest, initial, onCancel, onChoose }) {
               {o.id === 'part' && tooHigh && (
                 <span className="cs-pick__error" id="cs-pick-error">
                   {count === 1 || payersPaidSame(lowest, total, count)
-                    ? `Enter an amount less than ${rupees(lowest)}.`
-                    : `Enter less than ${rupees(lowest)}, the least anyone paid.`}
+                    ? `Enter an amount less than ${rupees(lowest, currency ?? 'INR')}.`
+                    : `Enter less than ${rupees(lowest, currency ?? 'INR')}, the least anyone paid.`}
                 </span>
               )}
             </span>
