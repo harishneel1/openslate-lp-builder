@@ -58,7 +58,9 @@ import './ContractEditor.css';
 // onOpenCall(id) / onOpenWebinar(id): open that call or webinar. Not given
 //   in its own tab, where it says where to go instead.
 // ------------------------------------------------------------
-export default function ContractEditor({ contractId = null, backLabel = 'Contracts', onBack, onCreated, onOpenCall, onOpenWebinar, onOpenBatch }) {
+// exitRef: given, the app's focus bar is the way back (see EditFrame.jsx):
+//   exitRef.current() leaves, asking first about unsaved changes
+export default function ContractEditor({ contractId = null, backLabel = 'Contracts', onBack, onCreated, onOpenCall, onOpenWebinar, onOpenBatch, exitRef = null }) {
   // Read again after each save, so the screen starts from what's saved
   const [version, setVersion] = useState(0);
   const contract = useMemo(
@@ -108,6 +110,7 @@ export default function ContractEditor({ contractId = null, backLabel = 'Contrac
       onBack={onBack}
       onCreated={onCreated}
       onSaved={() => setVersion((v) => v + 1)}
+      exitRef={exitRef}
     />
   );
 }
@@ -257,7 +260,7 @@ const STEPS = [
   },
 ];
 
-function ContractForm({ contract, backLabel, onBack, onCreated, onSaved }) {
+function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef = null }) {
   const isNew = contract === null;
   const saved = useMemo(() => (isNew ? NEW_CONTRACT : flatten(contract)), [isNew, contract]);
   const edit = useEditDraft(saved, FIELDS);
@@ -323,14 +326,18 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved }) {
     }
   };
 
-  // A new step starts at its top
+  // A new step starts with the screen at the very top (title and step tabs
+  // in view), not scrolled to the step's card part-way down. The app's
+  // content area is what scrolls (.app__main); the window, on its own.
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    top.current?.scrollIntoView({ block: 'start' });
+    const scroller = top.current?.closest('.app__main');
+    if (scroller) scroller.scrollTo({ top: 0 });
+    else window.scrollTo({ top: 0 });
   }, [step]);
 
   // The preview follows the step: Success page shows the success page
@@ -445,6 +452,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved }) {
       }
       backLabel={backLabel}
       onBack={onBack}
+      exitRef={exitRef}
       onSave={isNew ? create : save}
       viewHref={null}
       createLabel={isNew ? 'Create contract' : null}

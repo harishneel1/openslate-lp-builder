@@ -559,6 +559,8 @@ function App() {
   const [courseFocus, setCourseFocus] = useState(null);
   // Edit profile or a call's editor, opened from the storefront page (MyPageSetup.jsx)
   const [storefrontFocus, setStorefrontFocus] = useState(null);
+  // A contract being made or changed (ContractsPage.jsx)
+  const [contractFocus, setContractFocus] = useState(null);
 
   const openCall = (id) => {
     handleNavigate('calls');
@@ -1158,7 +1160,9 @@ function App() {
                 ? courseFocus // a course's page, while one is open (CoursePage.jsx)
                 : activeNav === 'my-page'
                   ? storefrontFocus // Edit profile or a call's editor (MyPageSetup.jsx)
-                  : null
+                  : activeNav === 'services'
+                    ? contractFocus // a contract being made or changed (ContractsPage.jsx)
+                    : null
       }
     >
         {activeNav === 'page-builder' ? (
@@ -1175,6 +1179,7 @@ function App() {
           onOpenWebinar={openFunnelFrom}
           onOpenCall={openCall}
           onOpenBatch={openBatch}
+          onFocus={setContractFocus}
         />
       ) : activeNav === 'courses' ? (
         <CoursesPage onFocus={setCourseFocus} openRequest={courseRequest} />

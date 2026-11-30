@@ -140,7 +140,10 @@ function useContracts() {
   return [data, refresh];
 }
 
-export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCall, onOpenBatch }) {
+// onFocus(focus | null): focus mode (App.jsx → AppLayout's FocusBar) while a
+//   contract is being made or changed: the sidebar steps aside and the bar's
+//   "← Contracts" goes back, asking first about unsaved changes
+export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCall, onOpenBatch, onFocus }) {
   const [contracts, refresh] = useContracts();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -150,6 +153,8 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
   const [notice, setNotice] = useState(null); // { text, tone } shown at the bottom for a moment
   // The contract screen, when it's open: { id } to change one, { id: null } for a new one
   const [editing, setEditing] = useState(null);
+  // The contract screen's own way back (with its unsaved-changes check), for the focus bar
+  const editExitRef = useRef(null);
   // The "You can't edit this contract" pop-up: { contract, owner } (ownerOf)
   const [owned, setOwned] = useState(null);
   // The "Contract created" pop-up, with its link: the new contract
@@ -243,6 +248,31 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
     setFilter('all');
   };
 
+  // Focus mode while the contract screen is open
+  const editingKey = editing ? editing.id ?? 'new' : null;
+  useEffect(() => {
+    if (!onFocus) return;
+    if (!editingKey) {
+      editExitRef.current = null; // set again by the contract screen when it opens
+      onFocus(null);
+      return;
+    }
+    onFocus({
+      title: editingKey === 'new' ? 'New contract' : 'Edit contract',
+      minimal: true,
+      status: false,
+      exitLabel: 'Contracts',
+      onExit: () => {
+        if (editExitRef.current) editExitRef.current();
+        else {
+          setEditing(null);
+          refresh();
+        }
+      },
+    });
+  }, [editingKey, onFocus]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onFocus?.(null), [onFocus]);
+
   // The contract screen, in place of the list. Back here re-reads the list.
   if (editing) {
     const backToList = () => {
@@ -256,6 +286,7 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
           contractId={editing.id}
           backLabel="Contracts"
           onBack={backToList}
+          exitRef={onFocus ? editExitRef : null}
           onOpenCall={onOpenCall}
           onOpenWebinar={onOpenWebinar}
           onOpenBatch={onOpenBatch}
