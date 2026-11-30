@@ -5,6 +5,7 @@ import {
   academyCoursesUrl,
   courseLandingUrl,
   createCourse,
+  coursesIncludedWith,
   deleteCourse,
   isPublished,
   loadCourses,
@@ -16,6 +17,8 @@ import CourseCard from '../components/CourseCard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CoursePage from './CoursePage';
 import { syncContractTitle } from './CoursePricing';
+import { deleteService } from '../data/mockServices';
+import { tiedTo } from '../data/tiedProducts';
 import './CoursesPage.css';
 
 // ------------------------------------------------------------
@@ -123,13 +126,21 @@ export default function CoursesPage({ onFocus, openRequest = null }) {
   };
   const shown = matching.filter((c) => filter === 'all' || (filter === 'published') === isPublished(c));
 
+  // Delete: the course, and the contract it made for itself (its Buy
+  // button's, buyContractMade), unless something else still uses that
+  // contract: a webinar, call or live class, or another course it's
+  // included with. A contract the coach picked for an older course stays.
   const confirmDelete = () => {
     const course = deleting;
     setDeleting(null);
+    const ownId = course.buyContractMade ? course.buyContractId : null;
+    const stillUsed =
+      ownId && (tiedTo(ownId).length > 0 || coursesIncludedWith(ownId).some((c) => c.id !== course.id));
     if (!deleteCourse(course.id)) {
       tell('We couldn’t delete it just now. Try again.', 'error');
       return;
     }
+    if (ownId && !stillUsed) deleteService(ownId);
     tell(`“${course.title}” deleted`);
   };
 
@@ -304,7 +315,10 @@ export default function CoursesPage({ onFocus, openRequest = null }) {
           <p>
             <strong>{deleting.title}</strong> will be deleted.{' '}
             {isPublished(deleting) && 'It’s published, so students lose it straight away, and their progress with it. '}
-            Its contracts stay as they are. This can’t be undone.
+            {deleting.buyContractMade && deleting.buyContractId
+              ? 'Its contract is deleted too. '
+              : 'Its contracts stay as they are. '}
+            This can’t be undone.
           </p>
         </ConfirmDialog>
       )}

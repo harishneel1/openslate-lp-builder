@@ -22,8 +22,13 @@ import {
 // contract is always one of contractIds.
 // The course's own contract is named after the course and carries its
 // description, as plain text (descriptionText): both stay in step as
-// they change (syncContractTitle, syncContractDescription in
-// CoursePricing.jsx). A picked contract is never changed.
+// they change, both ways. Changed on the course, the contract follows
+// (syncContractTitle, syncContractDescription in CoursePricing.jsx);
+// changed on the contract screen, the course follows
+// (saveCourseFromContract, below; the description comes back as plain
+// paragraphs and lists, since a contract's description has no bold or
+// links). Deleting the course deletes its own contract (CoursesPage.jsx).
+// A picked contract is never changed.
 //
 // The other contracts in contractIds are the ones it's "also included
 // with" (the Price & access tab): a webinar's, a 1:1 call's, a batch's or
@@ -342,6 +347,47 @@ export function descriptionText(html) {
     }
   });
   return blocks.join('\n\n');
+}
+
+// Plain text (a contract's description) → simple html for the course
+// (escapeHtml is below, with the lessons' textToHtml):
+// a paragraph per blank-line block, its lines kept; a block of "• " lines
+// a bulleted list, of "1. " lines a numbered one. descriptionText reads it
+// back as the same text.
+function descriptionHtml(text) {
+  return String(text ?? '')
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => {
+      const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (lines.every((l) => l.startsWith('• '))) {
+        return `<ul>${lines.map((l) => `<li><p>${escapeHtml(l.slice(2))}</p></li>`).join('')}</ul>`;
+      }
+      if (lines.every((l) => /^\d+\. /.test(l))) {
+        return `<ol>${lines.map((l) => `<li><p>${escapeHtml(l.replace(/^\d+\. /, ''))}</p></li>`).join('')}</ol>`;
+      }
+      return `<p>${lines.map(escapeHtml).join('<br>')}</p>`;
+    })
+    .join('');
+}
+
+// The other way from syncContractTitle / syncContractDescription: a
+// course's own contract changed on the contract screen (ContractEditor.jsx)
+// → the course gets its title and description. Only what changed is saved,
+// so a description that still reads the same keeps its bold and links.
+// fields: title, description (as the contract screen saves them)
+// Returns true when there's nothing to do or it saved, false if it couldn't.
+export function saveCourseFromContract(contractId, { title, description }) {
+  const course = read().find((c) => c.buyContractMade && c.buyContractId === contractId);
+  if (!course) return true; // not a course's own contract
+  const edits = {};
+  const name = String(title ?? '').trim();
+  if (name && name !== course.title) edits.title = name;
+  const text = String(description ?? '').trim();
+  if (text !== descriptionText(course.description ?? '')) edits.description = descriptionHtml(text);
+  if (Object.keys(edits).length === 0) return true;
+  return Boolean(updateCourse(course.id, edits));
 }
 
 export const loadCourses = () => read().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));

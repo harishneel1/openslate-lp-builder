@@ -14,6 +14,7 @@ import {
 } from '../data/mockServices';
 import { lockedOwnerOf, lockedWords, ownerOf } from '../data/tiedProducts';
 import { webinarAnswersFrom } from '../data/webinar';
+import { saveCourseFromContract } from '../data/courses';
 import { CURRENCIES, GST_PERCENT, currencyOf, formatMoney, gstOn } from '../data/contractPricing';
 import { photoSize, readPhoto } from '../utils/readPhoto';
 import { isWebLink, withScheme } from '../utils/links';
@@ -398,6 +399,11 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
     const fields = toContract(draft);
     if (!updateContract(contract.id, fields)) {
       setFailed('We couldn’t save your changes just now. Try again.');
+      return;
+    }
+    // A course's own: its title and description go to the course too
+    if (!saveCourseFromContract(contract.id, fields)) {
+      setFailed('We couldn’t update the course just now. Try again.');
       return;
     }
     // A webinar's: its headline, the line under it and its price go to the webinar too
