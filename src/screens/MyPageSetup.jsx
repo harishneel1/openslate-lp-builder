@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import QuestionFlow from './QuestionFlow';
 import ProfileExample from '../components/ProfileExample';
 import MyPageIntro from './MyPageIntro';
@@ -46,9 +46,13 @@ const anythingOn = (answers) =>
 // card. Nothing is made here: calls are made in the 1:1 calls tab.
 // Edit opens the same call editor as 1:1 calls.
 // onGoToTab(tab): opens a sidebar tab ('calls'), from the storefront page
+// onOpenItem(kind, id): Edit on a course, live class or webinar: opens it in its own tab
+// onFocus(focus | null): focus mode (App.jsx → AppLayout's FocusBar) while
+//   Edit profile or a call's editor is open, with "← Your storefront" in the
+//   bar, as other editors do. It asks first about unsaved changes.
 // Answers are kept in this browser for now.
 // ------------------------------------------------------------
-export default function MyPageSetup({ onGoToTab }) {
+export default function MyPageSetup({ onGoToTab, onOpenItem, onFocus }) {
   const [answers, setAnswers] = useSetupAnswers();
   // Setup: 'intro' → 'questions' → 'done' (the page, live, shown once).
   // Then: 'home' (the storefront page) ↔ 'editService' (one offering)
@@ -60,6 +64,26 @@ export default function MyPageSetup({ onGoToTab }) {
   const [editingId, setEditingId] = useState(null); // the offering open in 'editService'
   const [focusField, setFocusField] = useState(null); // the testimonial field focused in setup
   const questions = useMemo(() => setupQuestions(setFocusField), []);
+
+  // Focus mode for the editors: the bar's "← Your storefront" runs the
+  // editor's own back (exitRef), which asks first about unsaved changes
+  const exitRef = useRef(null);
+  const focused = Boolean(onFocus) && (step === 'editProfile' || step === 'editService');
+  useEffect(() => {
+    if (!onFocus) return;
+    if (!focused) {
+      onFocus(null);
+      return;
+    }
+    onFocus({
+      title: step === 'editProfile' ? 'Your profile' : 'Edit call',
+      minimal: true,
+      status: false,
+      exitLabel: 'Your storefront',
+      onExit: () => exitRef.current?.(),
+    });
+  }, [step, focused, onFocus]);
+  useEffect(() => () => onFocus?.(null), [onFocus]);
 
   const handleAnswer = (id, value) => setAnswers((prev) => ({ ...prev, [id]: value }));
 
@@ -85,6 +109,7 @@ export default function MyPageSetup({ onGoToTab }) {
         onSetLine={(source, id, text) => setAnswers((prev) => source.withLine(prev, id, text))}
         onSetPick={(source, id, value) => setAnswers((prev) => source.withPick(prev, id, value))}
         onGoToTab={onGoToTab}
+        onOpenItem={onOpenItem}
       />
     );
   }
@@ -94,6 +119,7 @@ export default function MyPageSetup({ onGoToTab }) {
       <EditProfile
         answers={answers}
         onBack={() => setStep('home')}
+        exitRef={focused ? exitRef : null}
         // A new link is saved like any answer: the sidebar card and the live address follow it
         onSave={(changes) => setAnswers((prev) => ({ ...prev, ...changes }))}
       />
@@ -108,6 +134,7 @@ export default function MyPageSetup({ onGoToTab }) {
         serviceId={editingId}
         kind="call"
         onBack={() => setStep('home')}
+        exitRef={focused ? exitRef : null}
         // Saved changes go straight onto the live page (and into this browser)
         onSave={(changes) => setAnswers((prev) => withCallChanges(prev, editingId, changes))}
       />

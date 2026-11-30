@@ -59,10 +59,11 @@ import './CallsPage.css';
 // Add ?calendar=lost to the address to see the calendar as if Google
 // had stopped letting us in (only when one is connected).
 //
-// openRequest: { id, n } from elsewhere (a call's contract on the
-// Contracts page): open that call's editor, since its contract is changed
-// there. Its way back goes to the call's page. n opens it again on a
-// second click of the same one.
+// openRequest: { id, n, view } from elsewhere: open that call's editor (a
+// call's contract on the Contracts page, since its contract is changed
+// there), or with view: 'details', its page (Edit on the storefront page).
+// Its way back goes to the call's page. n opens it again on a second click
+// of the same one.
 //
 // The way back: like an open webinar, a call's page and its editors put
 // the app in focus mode (onFocus, App.jsx): the sidebar steps aside and
@@ -77,7 +78,7 @@ export default function CallsPage({ openRequest = null, onFocus }) {
   const [answers, setAnswers] = useSetupAnswers();
   // 'list' ↔ 'details' (one call's page: a click on its row) ↔ 'edit'
   // (one call, in the editor: its Edit button) or 'new' (the guided flow)
-  const [view, setView] = useState(openRequest ? 'edit' : 'list');
+  const [view, setView] = useState(openRequest ? openRequest.view ?? 'edit' : 'list');
   const [editingId, setEditingId] = useState(openRequest?.id ?? null); // the call open on its page or in the editor
   // The call page's tab, 'bookings' or 'emails': kept here, so coming back
   // from the call's editor lands on the tab they left
@@ -92,7 +93,7 @@ export default function CallsPage({ openRequest = null, onFocus }) {
   useEffect(() => {
     if (!openRequest) return;
     setEditingId(openRequest.id);
-    setView('edit');
+    setView(openRequest.view ?? 'edit');
   }, [openRequest?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [justAddedId, setJustAddedId] = useState(null);

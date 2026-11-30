@@ -17,6 +17,10 @@ import './ProfilePage.css';
 // Add &live=1 (with &source=mine) to redraw whenever their answers change in
 // this browser: the preview beside setup's "Which calls go on your page?"
 // Renders only from the page JSON (buildProfileJson), never raw data.
+// Shown inside the card text panel (OfferingsHome.jsx), the panel sends
+// the text being typed ({ type: 'storefront-card-text', id, text }) so that
+// card shows it before it's saved; the page says 'storefront-preview-ready'
+// once it's listening.
 // ------------------------------------------------------------
 export default function ProfilePage({ state, source, live = false }) {
   const [version, setVersion] = useState(0);
@@ -30,7 +34,20 @@ export default function ProfilePage({ state, source, live = false }) {
     () => buildProfileJson(source === 'mine' ? getStorefrontPage() : getMockProfile(state)),
     [state, source, version] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const { creator, services, kinds, testimonials } = page;
+  // Card text being typed in the storefront's card text panel, not yet saved
+  const [drafts, setDrafts] = useState({});
+  useEffect(() => {
+    const onMessage = (e) => {
+      if (e.origin !== window.location.origin || e.data?.type !== 'storefront-card-text') return;
+      setDrafts((prev) => ({ ...prev, [e.data.id]: String(e.data.text ?? '') }));
+    };
+    window.addEventListener('message', onMessage);
+    if (window.parent !== window) window.parent.postMessage({ type: 'storefront-preview-ready' }, window.location.origin);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  const { creator, kinds, testimonials } = page;
+  const services = page.services.map((s) => (s.id in drafts ? { ...s, description: drafts[s.id] } : s));
   const firstName = creator.name.split(' ')[0] || 'This coach';
 
   // Which filter is on. Falls back to "All" if that kind isn't offered.
@@ -60,7 +77,7 @@ export default function ProfilePage({ state, source, live = false }) {
           {services.length > 0 ? (
             <ul className="pf__services">
               {shown.map((s) => (
-                <li key={s.id} data-kind={s.kind}>
+                <li key={s.id} data-kind={s.kind} data-id={s.id}>
                   <ServiceCard service={s} />
                 </li>
               ))}

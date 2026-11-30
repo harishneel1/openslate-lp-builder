@@ -792,7 +792,15 @@
   gap: 4px;
   padding: 0 24px;
   border-bottom: 1px solid var(--color-border);
+  /* Swipes sideways on narrow screens, with no scroll bar showing
+     (and no vertical one from the tabs' -1px overlap with the line) */
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.oh-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .oh-tab {
@@ -906,54 +914,122 @@
   cursor: pointer;
 }
 
-/* ---------- Folding a row's settings ---------- */
-.oh-row--folds {
-  cursor: pointer;
+/* Empty tab: the way to where these are made */
+.oh__none-go {
+  margin-top: 16px;
 }
 
-.oh-row--folds .oh-row__line {
-  cursor: default;
+/* ---------- The card text, always in view under what's on ---------- */
+.oh-row__card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
 }
 
-.oh-row__fold {
+.oh-row__card-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.oh-row__card-text + .oh-row__card-text {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.oh-row__card-text--empty {
+  color: #c0392b;
+}
+
+.oh-row__card-label {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.oh-row__card-edit {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  color: var(--color-text-muted);
+  gap: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary);
   background: none;
-  border: none;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
-.oh-row__fold:hover {
-  color: var(--color-text);
-  background: var(--color-bg);
+.oh-row__card-edit:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
 }
 
-.oh-row__fold:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+.oh__btn--primary {
+  color: #fff;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
-.oh-row__fold svg {
-  transition: transform 0.15s;
+.oh__btn--primary:hover {
+  background: var(--color-primary-hover);
 }
 
-.oh-row__fold--open svg {
-  transform: rotate(180deg);
+/* ---------- Card text side panel: the box, and their storefront beside it ---------- */
+.drawer.oh-cardp {
+  width: min(1240px, 100vw);
 }
 
-.oh-row__fold--spacer {
-  visibility: hidden;
-  cursor: default;
+.oh-cardp__body {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
 }
 
-/* Empty tab: the way to where these are made */
-.oh__none-go {
-  margin-top: 16px;
+.oh-cardp__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The same browser frame as setup's example (ProfileExample.css), sized to the panel */
+.oh-cardp__preview {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+
+.oh-cardp__preview .pex__frame {
+  height: min(680px, calc(100dvh - 260px));
+  min-height: 420px;
+}
+
+.oh-cardp__foot {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .oh-cardp__body {
+    grid-template-columns: 1fr;
+  }
+
+  .oh-cardp__preview {
+    position: static;
+  }
 }

@@ -557,6 +557,8 @@ function App() {
   // open webinar ({ title, exitLabel, onExit, ... }), or null on the list
   const [callFocus, setCallFocus] = useState(null);
   const [courseFocus, setCourseFocus] = useState(null);
+  // Edit profile or a call's editor, opened from the storefront page (MyPageSetup.jsx)
+  const [storefrontFocus, setStorefrontFocus] = useState(null);
 
   const openCall = (id) => {
     handleNavigate('calls');
@@ -574,9 +576,29 @@ function App() {
     setBatchRequest({ id, tab, n: Date.now() });
   };
 
+  // Edit on a course in the storefront page: Courses, with that course open
+  const [courseRequest, setCourseRequest] = useState(null);
+  const openCourse = (id) => {
+    handleNavigate('courses');
+    setCourseRequest({ id, n: Date.now() });
+  };
+
+  // Edit on the storefront page, for anything not edited there: that item,
+  // open in its own tab (kind and ids as in storefrontItems.js)
+  const openStorefrontItem = (kind, id) => {
+    if (kind === 'call') {
+      // The call's own page (bookings, emails), not its editor
+      handleNavigate('calls');
+      setCallRequest({ id, view: 'details', n: Date.now() });
+    } else if (kind === 'course') openCourse(id);
+    else if (kind === 'class') openBatch(id);
+    else if (kind === 'webinar') openWebinar(id);
+  };
+
   const navigateFromSidebar = (id) => {
     setCallRequest(null);
     setBatchRequest(null);
+    setCourseRequest(null);
     handleNavigate(id);
   };
 
@@ -1134,13 +1156,15 @@ function App() {
               ? batchFocus // a batch's page or editor, while one is open (LiveClassesPage.jsx)
               : activeNav === 'courses'
                 ? courseFocus // a course's page, while one is open (CoursePage.jsx)
-                : null
+                : activeNav === 'my-page'
+                  ? storefrontFocus // Edit profile or a call's editor (MyPageSetup.jsx)
+                  : null
       }
     >
         {activeNav === 'page-builder' ? (
         renderPageBuilder()
       ) : activeNav === 'my-page' ? (
-        <MyPageSetup onGoToTab={navigateFromSidebar} />
+        <MyPageSetup onGoToTab={navigateFromSidebar} onOpenItem={openStorefrontItem} onFocus={setStorefrontFocus} />
       ) : activeNav === 'calls' ? (
         <CallsPage openRequest={callRequest} onFocus={setCallFocus} />
       ) : activeNav === 'live-classes' ? (
@@ -1153,7 +1177,7 @@ function App() {
           onOpenBatch={openBatch}
         />
       ) : activeNav === 'courses' ? (
-        <CoursesPage onFocus={setCourseFocus} />
+        <CoursesPage onFocus={setCourseFocus} openRequest={courseRequest} />
       ) : activeNav === 'bookings' ? (
         <BookingsPage onNavigate={handleNavigate} openRequest={bookingRequest} />
       ) : activeNav === 'sales' ? (

@@ -41,8 +41,11 @@ import { isPublished as isLive, liveHref } from '../utils/publish';
 //   lineOf(a,item)         the short description on its card
 //   withLine(a,id,text)    the short description changed
 //   urlOf(a,id)            its own link (Copy link, Preview)
-//   editsHere   true: Edit opens its editor on the storefront page (calls);
-//               false: Edit goes to its sidebar tab (courses, live classes)
+//   editsHere   true: Edit opens its editor on the storefront page;
+//               false: Edit opens that item's own page in its sidebar tab
+//               (every type now: App.jsx openStorefrontItem)
+//   editIdOf(a,id)         optional: the id Edit opens, when it isn't the
+//                          item's own (a webinar: the session its link opens)
 //   blockedOf(a,item)      optional: why it can't be switched on yet, or null
 //   pickerOf(a,item)       optional: a choice shown under the short
 //                          description while it's on ("People join with"):
@@ -69,7 +72,7 @@ const callSource = {
   label: '1:1 calls',
   tab: 'calls',
   tabLabel: '1:1 calls',
-  empty: 'You haven’t made any 1:1 calls yet. Make one in the 1:1 calls tab and it shows up here, ready to switch on.',
+  empty: 'You haven’t made any 1:1 calls yet. Make one in the 1:1 calls tab and it shows up here, ready to toggle on.',
   items: (answers) => {
     const all = buildProfileJson(getMyProfile(answers)).services;
     return myCallIds(answers)
@@ -82,7 +85,7 @@ const callSource = {
   lineOf: (answers, item) => item.description ?? '',
   withLine: (answers, id, text) => withCallChanges(answers, id, { callDescription: text }),
   urlOf: (answers, id) => offeringUrl(answers.handle, id),
-  editsHere: true,
+  editsHere: false, // Edit opens the call's page in 1:1 calls
 };
 
 // ---------- Courses ----------
@@ -124,7 +127,7 @@ const courseSource = {
   label: 'Courses',
   tab: 'courses',
   tabLabel: 'Courses',
-  empty: 'No published courses yet. Publish a course in Courses and it shows up here, ready to switch on.',
+  empty: 'No published courses yet. Publish a course in Courses and it shows up here, ready to toggle on.',
   note: 'Only published courses show here. Don’t see one? Publish it in Courses.',
   items: (answers) =>
     buildProfileJson({ creator: {}, services: publishedCourses().map((c, i) => courseService(answers, c, i)) }).services,
@@ -192,7 +195,7 @@ const classSource = {
   label: 'Live classes',
   tab: 'live-classes',
   tabLabel: 'Live classes',
-  empty: 'You haven’t made any live classes yet. Make one in Live classes and it shows up here, ready to switch on.',
+  empty: 'You haven’t made any live classes yet. Make one in Live classes and it shows up here, ready to toggle on.',
   // Every class, as its card shows it, with the contract it sells (null: none open)
   items: (answers) => {
     const raw = loadBatches().map((b, i) => classService(answers, b, i));
@@ -214,7 +217,7 @@ const classSource = {
     return contract ? contractCheckoutUrl(contract.id) : '';
   },
   editsHere: false,
-  blockedOf: (answers, item) => (item.contractId ? null : 'Link a contract to this class in Live classes first.'),
+  blockedOf: (answers, item) => (item.contractId ? null : 'Link a contract to this class in Live classes before you toggle it on.'),
   pickerOf: (answers, item) => {
     const batch = loadBatches().find((b) => b.id === item.id);
     if (!batch) return null;
@@ -288,7 +291,7 @@ const webinarSource = {
   label: 'Webinars',
   tab: 'page-builder',
   tabLabel: 'Webinars',
-  empty: 'No published webinars yet. Publish a webinar in Webinars and it shows up here, ready to switch on.',
+  empty: 'No published webinars yet. Publish a webinar in Webinars and it shows up here, ready to toggle on.',
   note: 'Only published webinars show here. Don’t see one? Publish it in Webinars.',
   items: (answers) => {
     const raw = webinarSeries().map((w, i) => webinarService(answers, w, i));
@@ -308,6 +311,7 @@ const webinarSource = {
     return found ? liveHref(found.run) : '';
   },
   editsHere: false,
+  editIdOf: (answers, id) => webinarSeries().find((w) => w.id === id)?.run?.id ?? id,
   noticeOf: (answers, item) =>
     item.upcoming ? null : 'No upcoming session, so it’s hidden for now. Run it again in Webinars to show it.',
 };

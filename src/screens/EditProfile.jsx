@@ -24,7 +24,8 @@ const filled = (v) => String(v ?? '').trim() !== '';
 // Changes stay on this screen until Save (see EditFrame.jsx).
 // A new link asks first: the old one stops working.
 // ------------------------------------------------------------
-export default function EditProfile({ answers, onBack, onSave }) {
+// exitRef: given, the app's focus bar is the way back (see EditFrame.jsx)
+export default function EditProfile({ answers, onBack, onSave, exitRef = null }) {
   const saved = useMemo(() => ({ ...answers }), [answers]);
   const edit = useEditDraft(saved, FIELDS);
   const { draft, formKey } = edit;
@@ -65,6 +66,7 @@ export default function EditProfile({ answers, onBack, onSave }) {
       title="Your profile"
       sub="Changes show up on your page once you save them."
       onBack={onBack}
+      exitRef={exitRef}
       onSave={save}
       problem={problem}
       viewHref={pageUrl(saved.handle)}
@@ -88,7 +90,7 @@ export default function EditProfile({ answers, onBack, onSave }) {
       <EditPanel
         id="ep-link"
         title="Your link"
-        sub="The link you share so people can find your page. If you change it, your old link stops working."
+        sub="Choose the link people use to find your page. If you change it, your old link stops working."
       >
         <HandleInput
           key={formKey}
@@ -103,7 +105,11 @@ export default function EditProfile({ answers, onBack, onSave }) {
       </EditPanel>
 
       {/* The same as setup's last two screens, without their headings: the panels name them */}
-      <EditPanel id="ep-trust" title="Your track record">
+      <EditPanel
+        id="ep-trust"
+        title="Your social proof"
+        sub="It’s recommended: your rating and how many people you’ve helped make people more likely to book."
+      >
         <TrackRecordInput key={formKey} answers={draft} onChange={handleChange} showSaved={false} />
       </EditPanel>
 

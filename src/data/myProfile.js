@@ -269,8 +269,10 @@ export function testimonialsShown(answers) {
 }
 
 export function getMyProfile(answers = loadAnswers()) {
-  // Their first call holds all their ratings, so the page and that call show the same rating
-  const stats = answers.callStats ?? {};
+  // No made-up numbers on their page: the stats under the bio come only from
+  // the track record they switched on (and real ratings, once there are any).
+  // callStats (makeMockStats) is still saved but no longer shown here.
+  const stats = {};
 
   const creator = {
     id: 'me',

@@ -1,7 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
 import { TrackRecordField } from '../screens/CourseLandingExtras';
-import TestimonialsField from '../screens/CourseTestimonials';
+import TestimonialsList from './TestimonialsList';
 import '../screens/CoursePage.css'; // the editors' frames and boxes (lnd__part, lrn__box)
 import './TrustInput.css';
 
@@ -16,17 +14,18 @@ import './TrustInput.css';
 //     [● Show these on my storefront]  Recommended
 //
 //   Setup screen 4, "What do past clients say?": TestimonialsInput
-//     (photo) Name / Who they are / What they said / LinkedIn
-//     + Add another
+//     a short list, one row per testimonial (photo, name, first line),
+//     each opened in a side panel to edit: TestimonialsList.jsx
+//     + Add testimonial
 //     Focusing a field tells setup which one (question.onFocusField), so
 //     the example page beside it highlights that part of a testimonial.
 //
 //   Edit profile: TrackRecordInput and TestimonialsInput, each in its own
-//   panel, saved with Edit profile's Save (so no "Saved" here: showSaved).
+//   panel, saved with Edit profile's Save.
 //
 // No headings of their own: the screen's title (or the panel's) names them.
-// In setup, each change saves straight away, and a grey "✓ Saved" shows
-// under the form for a moment, so they can see it's kept.
+// In setup, each change saves straight away. No "Saved" line: the screen's
+// own button (Save and continue / Save and finish) says it.
 //
 // Both are optional. The track record shows nothing until it's switched on.
 // On the storefront: the numbers under the bio (buildProfileJson.js, until
@@ -54,63 +53,34 @@ const TESTIMONIAL_COPY = {
   textPlaceholder: 'One call with her and I finally knew what to say in my salary negotiation.',
 };
 
-const SAVED_MS = 2500;
+// The editors save a change as { trackRecord } or { testimonials }
+const saver = (onChange) => (change) => {
+  Object.entries(change).forEach(([id, value]) => onChange(value, id));
+  return true;
+};
 
-// The editors save a change as { trackRecord } or { testimonials }.
-// Returns the save, and whether "Saved" is showing.
-function useSave(onChange, showSaved) {
-  const [saved, setSaved] = useState(false);
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const save = (change) => {
-    Object.entries(change).forEach(([id, value]) => onChange(value, id));
-    if (showSaved) {
-      setSaved(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setSaved(false), SAVED_MS);
-    }
-    return true;
-  };
-  return [save, saved];
-}
-
-// "✓ Saved", for a moment after each change. The line keeps its room, so
-// nothing jumps.
-function SavedNote({ show }) {
-  return (
-    <p className="trust__saved" aria-live="polite">
-      {show && (
-        <>
-          <Check size={14} strokeWidth={3} aria-hidden="true" /> Saved
-        </>
-      )}
-    </p>
-  );
-}
-
-// showSaved: false in Edit profile, where Save does the saving
-export function TrackRecordInput({ answers, onChange, showSaved = true }) {
-  const [save, saved] = useSave(onChange, showSaved);
+// No "Saved" line: the screen's "Save and continue" (or Edit profile's Save) covers it
+export function TrackRecordInput({ answers, onChange }) {
+  const save = saver(onChange);
   return (
     <div>
       <TrackRecordField course={answers} onSave={save} copy={TRACK_COPY} />
-      {showSaved && <SavedNote show={saved} />}
     </div>
   );
 }
 
 // onFocusField(field): 'photo' | 'name' | 'from' | 'text' | 'linkedin', or
 // null when focus leaves the testimonials (from question.onFocusField)
-export function TestimonialsInput({ question, answers, onChange, showSaved = true }) {
+export function TestimonialsInput({ question, answers, onChange }) {
   const onFocusField = question?.onFocusField;
-  const [save, saved] = useSave(onChange, showSaved);
+  const save = saver(onChange);
   return (
     <div
       onFocus={(e) => onFocusField?.(e.target.closest?.('[data-field]')?.dataset.field ?? null)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onFocusField?.(null)}
     >
-      <TestimonialsField course={answers} onSave={save} copy={TESTIMONIAL_COPY} />
-      {showSaved && <SavedNote show={saved} />}
+      {/* No "Saved" line here: Add / Done in the side panel already shows it's kept */}
+      <TestimonialsList answers={answers} onSave={save} textPlaceholder={TESTIMONIAL_COPY.textPlaceholder} />
     </div>
   );
 }

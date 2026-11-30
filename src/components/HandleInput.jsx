@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import { PAGE_DOMAIN, cleanHandle, handleSuggestions, isHandleTaken } from '../data/myPage';
 import './HandleInput.css';
 
 // The link to their page: the address is fixed, they type the end.
+// The fixed part sits in a grey block, like a label; the part they choose
+// is a white box with a pencil, so it reads as something to type in.
 // "Taken" shows straight away, with free links close to theirs to tap.
 // "Too short" waits until they leave the box or press Enter.
 // autoFocus: false when it isn't the first thing on the screen (editing).
@@ -19,6 +21,7 @@ export default function HandleInput({ question, value, error, onChange, onSubmit
     <div className="qinput hdl">
       <div className={`hdl__box ${showError ? 'hdl__box--error' : ''}`}>
         <span className="hdl__prefix" aria-hidden="true">{PAGE_DOMAIN}/</span>
+        <label className="hdl__field">
         <input
           autoFocus={autoFocus}
           className="hdl__input"
@@ -38,13 +41,15 @@ export default function HandleInput({ question, value, error, onChange, onSubmit
             onSubmit();
           }}
         />
+          <Pencil className="hdl__pencil" size={16} aria-hidden="true" />
+        </label>
       </div>
 
       <div id={statusId} className="hdl__status" aria-live="polite">
         {showError ? (
           <p className="qinput__error">{error}</p>
         ) : current && value === current ? (
-          <p className="hdl__hint">This is your link now.</p>
+          <p className="hdl__hint">This is your current link. Click to change the part after the slash.</p>
         ) : value && !error ? (
           <p className="hdl__ok">
             <Check size={15} strokeWidth={2.5} aria-hidden="true" /> {PAGE_DOMAIN}/{value} is available

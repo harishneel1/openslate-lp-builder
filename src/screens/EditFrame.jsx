@@ -74,12 +74,11 @@ export function useEditDraft(saved, fields) {
 //
 // The save bar only shows when it has something to do:
 //   unsaved changes   "You have unsaved changes"  [Discard changes] [Save changes]
-//   just saved        "✓ Changes saved  View your page ↗", for a few seconds
+//   just saved        "✓ Changes saved  View your page ↗", until the next change
 //   making something  [Cancel] [Create], the whole time
 //   a failed try      the message, until it's fixed
 // With nothing to save there's no bar, so no button that only goes back:
 // the back button at the top does that.
-const SAVED_SHOWN_MS = 4000; // how long "Changes saved" stays before the bar goes
 
 export default function EditFrame({
   edit,
@@ -102,17 +101,9 @@ export default function EditFrame({
   const { dirty, justSaved, leaving, setLeaving } = edit;
   const creating = Boolean(createLabel);
 
-  // "Changes saved" stays a few seconds after a save, then the bar goes
-  const [savedShown, setSavedShown] = useState(false);
-  useEffect(() => {
-    if (!justSaved) {
-      setSavedShown(false);
-      return undefined;
-    }
-    setSavedShown(true);
-    const timer = setTimeout(() => setSavedShown(false), SAVED_SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [justSaved]);
+  // "Changes saved" and "View your page" stay after a save, until they
+  // change something again (then the bar says there are unsaved changes)
+  const savedShown = justSaved;
   const always = bar === 'always';
   const showBar = bar !== false && (always || creating || dirty || savedShown || Boolean(message));
 

@@ -81,12 +81,14 @@ function useCourses() {
 
 // onFocus(focus | null): the focus bar while a course is open (App.jsx →
 // AppLayout's FocusBar), as 1:1 calls do
-export default function CoursesPage({ onFocus }) {
+// openRequest: { id, n } from elsewhere (a course's Edit on the storefront
+//   page): open that course. n opens it again on a second click.
+export default function CoursesPage({ onFocus, openRequest = null }) {
   const courses = useCourses();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [creating, setCreating] = useState(false);
-  const [openId, setOpenId] = useState(null); // the course whose page is open
+  const [openId, setOpenId] = useState(openRequest?.id ?? null); // the course whose page is open
   const [menuFor, setMenuFor] = useState(null); // the card whose ⋯ menu is open
   const [renaming, setRenaming] = useState(null); // the course the rename pop-up is about
   const [deleting, setDeleting] = useState(null); // the course the delete pop-up is about
@@ -99,6 +101,11 @@ export default function CoursesPage({ onFocus }) {
     noticeTimer.current = setTimeout(() => setNotice(null), 3200);
   };
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
+
+  // Asked to open a course (Edit on the storefront page)
+  useEffect(() => {
+    if (openRequest) setOpenId(openRequest.id);
+  }, [openRequest?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!openId) document.title = 'Courses';

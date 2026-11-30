@@ -1,0 +1,306 @@
+/* ---------- The short list (TestimonialsList.jsx) ---------- */
+.tsl {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 28px; /* room under the screen's (or panel's) subtitle */
+}
+
+/* Edit profile's panel already has its own spacing */
+.es__panel .tsl {
+  margin-top: 0;
+}
+
+.tsl__empty {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.tsl__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.tsl__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.tsl__row + .tsl__row {
+  border-top: 1px solid var(--color-border);
+}
+
+/* The row itself opens it too */
+.tsl__open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tsl__avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-tint);
+  border-radius: 50%;
+}
+
+.tsl__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tsl__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.tsl__who,
+.tsl__quote {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tsl__name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.tsl__from {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.tsl__quote {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.tsl__actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tsl__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.tsl__btn--icon {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.tsl__btn:hover {
+  background: var(--color-bg);
+}
+
+.tsl__btn--icon:not(:hover) {
+  color: var(--color-text-muted);
+}
+
+.tsl__btn--icon:hover {
+  color: #c0392b;
+}
+
+/* A full-width "add" strip under the list, like an empty row */
+.tsl__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.tsl__add:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+
+/* The app's own focus ring, not the browser's blue one */
+.tsl__add:focus,
+.tsl__btn:focus,
+.tsl__open:focus {
+  outline: none;
+}
+
+.tsl__add:focus-visible,
+.tsl__btn:focus-visible,
+.tsl__open:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- The side panel ---------- */
+.tsl-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tsl-panel__person {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.tsl-panel__person .tsl-panel__field {
+  flex: 1;
+}
+
+.tsl-panel__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tsl-panel__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.tsl-panel__optional {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.tsl-panel__input {
+  width: 100%;
+  padding: 11px 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  box-sizing: border-box;
+}
+
+.tsl-panel__input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-tint);
+}
+
+.tsl-panel__input[aria-invalid='true'] {
+  border-color: #c0392b;
+}
+
+.tsl-panel__textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.tsl-panel__ok,
+.tsl-panel__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  font-size: 13px;
+}
+
+.tsl-panel__ok {
+  color: var(--color-success);
+}
+
+.tsl-panel__error {
+  color: #c0392b;
+}
+
+/* Footer: the hint on the left, Cancel / Done on the right */
+.tsl__need {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.tsl__foot-btns {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.tsl__foot-btn {
+  padding: 11px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.tsl__foot-btn--primary {
+  color: #fff;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.tsl__foot-btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.tsl__foot-btn--primary:disabled {
+  color: var(--color-text-disabled);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}

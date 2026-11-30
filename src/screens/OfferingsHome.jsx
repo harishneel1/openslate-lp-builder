@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Copy, ExternalLink, Link2, Pencil } from 'lucide-react';
-import { PAGE_DOMAIN, pageUrl } from '../data/myPage';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Copy, ExternalLink, Link2, Pencil, Plus } from 'lucide-react';
+import Drawer from '../components/Drawer';
+import ProfileExample from '../components/ProfileExample';
+import { useToast } from '../components/Toast';
+import { PAGE_DOMAIN, accountHandle, pageUrl } from '../data/myPage';
 import { SHORT_DESCRIPTION_MAX, STOREFRONT_SOURCES } from '../data/storefrontItems';
 import { initials } from '../utils/initials';
 import './OfferingsHome.css';
@@ -48,46 +51,29 @@ export function useCopy() {
 }
 
 // One thing they've made, as a full-width row: what it is on the left,
-// its switch and actions on the right. Switched on, the short description
-// on its card opens underneath, prefilled, to change in place:
+// its switch and actions on the right. While it's on, the line on its
+// storefront card shows underneath, with a button to edit it. Edit opens a
+// side panel with the text box and a live preview of the card, the line
+// highlighted (CardTextPanel). No fold, nothing hidden.
 //
 //   Discovery call                      [● On ] [Copy link] [Edit] [↗]
-//   Video call · 30 min · Free
-//   Short description
-//   ┌ A short call to get to know each other and see if… ┐
-//   └────────────────────────────────────────────────────┘
-//   Shows under its name on your storefront.          88/200
+//   Card text: "A short call to get to know each other…"   [✎ Edit card text]
 //
+// Empty, the line says so: [+ Add card text]
 // Off, it isn't on the storefront, but its own link still works.
 // url: its own link (a call's booking page, a course's landing page)
-// blocked: why it can't be switched on yet (a class with no contract), or null
-// picker: a choice under the short description while it's on, or null:
+// blocked: why it can't be toggled on yet (a class with no contract), or null
+// picker: a choice edited with the card text while it's on, or null:
 //   { label, options: [{ id, label }], value, note }, with onPick(value)
-function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked = null, notice = null, picker = null, onPick }) {
+// onSaved(): the card text panel's Save was pressed (the page shows a toast)
+function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked = null, notice = null, picker = null, onPick, onSaved }) {
   const [copy, copyLink] = useCopy();
-  const boxId = `oh-line-${offering.id}`;
-  const empty = on && line.trim() === '';
-  const panelId = `oh-set-${offering.id}`;
-
-  // Its settings fold away. They start folded, except when they need doing
-  // (no short description yet), and open by themselves when it's switched on.
-  const [open, setOpen] = useState(empty);
-  const wasOn = useRef(on);
-  useEffect(() => {
-    if (on && !wasOn.current) setOpen(true);
-    wasOn.current = on;
-  }, [on]);
-  const canOpen = on;
-  const toggle = () => canOpen && setOpen((o) => !o);
-  // A click anywhere on the row opens or closes it, except on its own
-  // controls (switch, buttons, links) and inside its open settings
-  const onRowClick = (e) => {
-    if (e.target.closest('button, a, input, textarea, select, label, .oh-row__line')) return;
-    toggle();
-  };
+  const [editing, setEditing] = useState(false);
+  const empty = line.trim() === '';
+  const pickedLabel = picker?.options.find((o) => o.id === picker.value)?.label ?? '';
 
   return (
-    <li className={`oh-row ${on ? '' : 'oh-row--off'} ${canOpen ? 'oh-row--folds' : ''}`} onClick={onRowClick}>
+    <li className={`oh-row ${on ? '' : 'oh-row--off'}`}>
       <div className="oh-row__main">
         <div className="oh-row__text">
           {/* Just its name: kept clean and simple */}
@@ -103,6 +89,7 @@ function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked
             aria-label={`Show ${offering.title} on your storefront`}
             className="oh-switch oh-switch--short"
             disabled={Boolean(blocked)}
+            data-tip={on ? 'Toggle off to hide it from your storefront' : 'Toggle on to show it on your storefront'}
             onClick={() => onSetOn(!on)}
           >
             <span className="oh-switch__track" aria-hidden="true">
@@ -134,52 +121,168 @@ function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked
             <ExternalLink size={16} aria-hidden="true" />
           </a>
           )}
-          {/* Off: nothing to set, so no chevron (its room kept, so rows line up) */}
-          {canOpen ? (
-            <button
-              type="button"
-              className={`oh-row__fold ${open ? 'oh-row__fold--open' : ''}`}
-              aria-expanded={open}
-              aria-controls={panelId}
-              aria-label={`${open ? 'Hide' : 'Show'} settings for ${offering.title}`}
-              onClick={toggle}
-            >
-              <ChevronDown size={18} aria-hidden="true" />
-            </button>
-          ) : (
-            <span className="oh-row__fold oh-row__fold--spacer" aria-hidden="true" />
-          )}
         </div>
       </div>
 
-      {/* Can't be switched on yet: says what to do first */}
+      {/* Can't be toggled on yet: says what to do first */}
       {blocked && <p className="oh-row__blocked">{blocked}</p>}
 
       {/* On, but not showing right now (a webinar with no session to come) */}
       {on && notice && <p className="oh-row__blocked">{notice}</p>}
 
-      {/* Only for what's on the storefront: the line on its card */}
-      {on && open && (
-        <div className="oh-row__line" id={panelId}>
+      {/* Only for what's on the storefront: the line on its card, always in view */}
+      {on && (
+        <div className="oh-row__card">
+          {empty ? (
+            <p className="oh-row__card-text oh-row__card-text--empty">No card text yet, so its card looks bare.</p>
+          ) : (
+            <p className="oh-row__card-text">
+              <span className="oh-row__card-label">Card text:</span> “{line}”
+            </p>
+          )}
+          {picker && (
+            <p className="oh-row__card-text">
+              <span className="oh-row__card-label">{picker.label}:</span> {pickedLabel}
+            </p>
+          )}
+          <button type="button" className="oh-row__card-edit" onClick={() => setEditing(true)}>
+            {empty ? <Plus size={15} aria-hidden="true" /> : <Pencil size={14} aria-hidden="true" />}
+            {empty ? 'Add card text' : 'Edit card text'}
+          </button>
+        </div>
+      )}
+
+      {editing && (
+        <CardTextPanel
+          offering={offering}
+          line={line}
+          picker={picker}
+          onCancel={() => setEditing(false)}
+          onSave={(text, pick) => {
+            if (text !== line) onLine(text);
+            if (picker && pick !== picker.value) onPick(pick);
+            setEditing(false);
+            onSaved?.();
+          }}
+        />
+      )}
+
+      <span className="oh__sr-only" aria-live="polite">
+        {copy === 'copied' && `Link to ${offering.title} copied`}
+      </span>
+      {copy === 'failed' && (
+        <p className="oh__copy-error oh-row__error" role="alert">
+          Couldn’t copy. Select the link and copy it yourself: <span className="oh-card__url">{url}</span>
+        </p>
+      )}
+    </li>
+  );
+}
+
+// ------------------------------------------------------------
+// Editing the line on one offering's storefront card, in a wide side panel:
+// the text box on the left, and on the right their own storefront in the
+// same browser frame as setup (ProfileExample.jsx), with this card boxed
+// and named and the rest of the page dimmed. What they type shows on that
+// card straight away (sent to the page: ProfilePage.jsx), before Save.
+// A live class's picker ("Join button takes people to") is here too.
+// Nothing saves until Save; Cancel, Escape or ✕ leaves it as it was.
+//
+//   ┌ Card text: Discovery call                                          ✕ ┐
+//   │ Card text            │ ┌ ● ● ●  localhost:5173/harishneel ─────────┐ │
+//   │ [A short call to…]   │ │ (photo)   │ ┌╌╌╌╌╌╌╌╌╌╌╌┐  ┌───────────┐  │ │
+//   │ Shows under… 88/200  │ │ Name      │ ┆ Discovery ┆  │ Course    │  │ │
+//   │                      │ │ bio       │ └╌╌╌╌╌╌╌╌╌╌╌┘  └───────────┘  │ │
+//   ├──────────────────────┴─────────────────────────────────────────────┤
+//   │                                                   [Cancel]  [Save] │
+//   └────────────────────────────────────────────────────────────────────┘
+// ------------------------------------------------------------
+const PREVIEW_SRC = `${window.location.pathname}?mock=profile&source=mine`;
+
+function CardTextPanel({ offering, line, picker, onCancel, onSave }) {
+  const [text, setText] = useState(line);
+  const [pick, setPick] = useState(picker?.value ?? null);
+  const previewRef = useRef(null);
+
+  // Their storefront, with this card boxed and named (ProfileExample's marks)
+  const preview = useMemo(
+    () => ({
+      src: PREVIEW_SRC,
+      link: `${PAGE_DOMAIN}/${accountHandle()}`,
+      caption: 'Your storefront',
+      annotations: {
+        card: {
+          target: `.pf__services > li[data-id="${CSS.escape(String(offering.id))}"]`,
+          label: 'Your card text shows here',
+        },
+      },
+    }),
+    [offering.id],
+  );
+
+  // What they type, onto that card on the page (before it's saved). Sent
+  // again whenever the page says it's ready (it loads after the panel opens).
+  const latest = useRef(text);
+  latest.current = text;
+  const send = () =>
+    previewRef.current
+      ?.querySelector('iframe')
+      ?.contentWindow?.postMessage(
+        { type: 'storefront-card-text', id: offering.id, text: latest.current.trim() },
+        window.location.origin,
+      );
+  useEffect(send, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onReady = (e) => {
+      if (e.origin === window.location.origin && e.data?.type === 'storefront-preview-ready') send();
+    };
+    window.addEventListener('message', onReady);
+    return () => window.removeEventListener('message', onReady);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const boxId = `oh-card-text-${offering.id}`;
+  const empty = text.trim() === '';
+
+  const footer = (
+    <span className="oh-cardp__foot">
+      <button type="button" className="oh__btn" onClick={onCancel}>
+        Cancel
+      </button>
+      <button type="button" className="oh__btn oh__btn--primary" onClick={() => onSave(text, pick)}>
+        Save
+      </button>
+    </span>
+  );
+
+  return (
+    <Drawer
+      className="oh-cardp"
+      title={`Card text: ${offering.title}`}
+      sub="A line or two under its name on your storefront, so people know what they get."
+      onClose={onCancel}
+      footer={footer}
+    >
+      <div className="oh-cardp__body">
+        <div className="oh-cardp__form">
           <label className="oh-row__line-label" htmlFor={boxId}>
-            Short description
+            Card text
           </label>
           <textarea
             id={boxId}
             className={`oh-field oh-row__line-box ${empty ? 'oh-field--error' : ''}`}
-            rows={2}
+            rows={4}
             maxLength={SHORT_DESCRIPTION_MAX}
-            value={line}
+            value={text}
+            autoFocus
             placeholder="A line or two on what happens in it"
             aria-invalid={empty || undefined}
-            onChange={(e) => onLine(e.target.value)}
+            onChange={(e) => setText(e.target.value)}
           />
           <span className="oh-row__line-under">
             <span className={empty ? 'oh-row__line-error' : ''}>
-              {empty ? 'Add a short description, so its card isn’t bare.' : 'Shows under its name on your storefront.'}
+              {empty ? 'Add a line, so its card isn’t bare.' : 'Shows under its name on your storefront.'}
             </span>
             <span>
-              {line.length}/{SHORT_DESCRIPTION_MAX}
+              {text.length}/{SHORT_DESCRIPTION_MAX}
             </span>
           </span>
 
@@ -192,8 +295,8 @@ function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked
               <select
                 id={`oh-pick-${offering.id}`}
                 className="oh-field oh-select oh-row__pick"
-                value={picker.value}
-                onChange={(e) => onPick(e.target.value)}
+                value={pick ?? ''}
+                onChange={(e) => setPick(e.target.value)}
               >
                 {picker.options.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -209,17 +312,13 @@ function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked
             </>
           )}
         </div>
-      )}
 
-      <span className="oh__sr-only" aria-live="polite">
-        {copy === 'copied' && `Link to ${offering.title} copied`}
-      </span>
-      {copy === 'failed' && (
-        <p className="oh__copy-error oh-row__error" role="alert">
-          Couldn’t copy. Select the link and copy it yourself: <span className="oh-card__url">{url}</span>
-        </p>
-      )}
-    </li>
+        {/* Their storefront, this card boxed; not clickable */}
+        <div className="oh-cardp__preview" ref={previewRef} aria-hidden="true">
+          <ProfileExample page={preview} questionId="card" pageWidth={1180} />
+        </div>
+      </div>
+    </Drawer>
   );
 }
 
@@ -243,13 +342,16 @@ function OfferingRow({ offering, url, on, line, onSetOn, onLine, onEdit, blocked
 // onSetOn(source, item, on): switch one on or off
 // onSetLine(source, id, text): its short description changed
 // onSetPick(source, id, value): its picker changed (a live class's contract)
-// onGoToTab(tab): opens a sidebar tab ('calls', 'courses'); a course's Edit goes there too
+// onGoToTab(tab): opens a sidebar tab ('calls', 'courses')
+// onOpenItem(kind, id): Edit on anything not edited here (a course, live
+//   class or webinar) opens that item in its own tab
 // ------------------------------------------------------------
-export default function OfferingsHome({ answers, onEditProfile, onEditOffering, onSetOn, onSetLine, onSetPick, onGoToTab }) {
+export default function OfferingsHome({ answers, onEditProfile, onEditOffering, onSetOn, onSetLine, onSetPick, onGoToTab, onOpenItem }) {
   const link = `${PAGE_DOMAIN}/${answers.handle}`;
   const url = pageUrl(answers.handle);
 
   const [copy, copyLink] = useCopy();
+  const [toast, tell] = useToast(); // "✓ Card text saved", after Save in the card text panel
 
   // The type showing in Offerings (a tab each)
   const [tab, setTab] = useState(STOREFRONT_SOURCES[0].kind);
@@ -341,11 +443,11 @@ export default function OfferingsHome({ answers, onEditProfile, onEditOffering, 
           )}
         </div>
 
-        {/* Track record off: the one nudge, as on a course's page. It's in Edit profile. */}
+        {/* Track record ("social proof") off: the one nudge, as on a course's page. It's in Edit profile. */}
         {!answers.trackRecord?.on && (
           <div className="oh__nudge">
             <p className="oh__nudge-text">
-              <strong>Your track record isn’t shown.</strong> It’s recommended: your rating and how many people you’ve helped
+              <strong>Your social proof isn’t shown.</strong> It’s recommended: your rating and how many people you’ve helped
               make people more likely to book.
             </p>
             <button type="button" className="oh__btn" onClick={onEditProfile}>
@@ -361,7 +463,7 @@ export default function OfferingsHome({ answers, onEditProfile, onEditOffering, 
           <h2 className="oh__panel-title" id="oh-offerings">
             Offerings
           </h2>
-          <p className="oh__panel-sub">Switch on what people should see, and give each a short description.</p>
+          <p className="oh__panel-sub">Toggle on what you want on your storefront, and add a short description for each.</p>
         </div>
 
         <div className="oh-tabs" role="tablist" aria-label="Kinds of offering">
@@ -421,14 +523,24 @@ export default function OfferingsHome({ answers, onEditProfile, onEditOffering, 
                   line={current.lineOf(answers, item)}
                   onSetOn={(on) => onSetOn(current, item, on)}
                   onLine={(text) => onSetLine(current, item.id, text)}
-                  // A call opens its editor here; a course is edited in Courses
-                  onEdit={current.editsHere ? onEditOffering : () => onGoToTab?.(current.tab)}
+                  onSaved={() => tell(`Card text saved for “${item.title}”`)}
+                  // Opens the item's own page in its tab (a call's page, a course, …)
+                  onEdit={
+                    current.editsHere
+                      ? onEditOffering
+                      : (id) =>
+                          onOpenItem
+                            ? onOpenItem(current.kind, current.editIdOf?.(answers, id) ?? id)
+                            : onGoToTab?.(current.tab)
+                  }
                 />
               ))}
             </ul>
           )}
         </div>
       </section>
+
+      {toast}
     </div>
   );
 }
