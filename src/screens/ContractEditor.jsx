@@ -14,7 +14,7 @@ import {
 } from '../data/mockServices';
 import { lockedOwnerOf, lockedWords, ownerOf } from '../data/tiedProducts';
 import { webinarAnswersFrom } from '../data/webinar';
-import { saveCourseFromContract } from '../data/courses';
+import { courseOfContract, saveCourseFromContract } from '../data/courses';
 import { CURRENCIES, GST_PERCENT, currencyOf, formatMoney, gstOn } from '../data/contractPricing';
 import { photoSize, readPhoto } from '../utils/readPhoto';
 import { isWebLink, withScheme } from '../utils/links';
@@ -64,7 +64,8 @@ import './ContractEditor.css';
 // form are the call's too, so saving changes the call; its cover, GST and
 // USD / EUR prices are the contract's own. It has three steps: no Success
 // page, since after booking people see the call's confirmation page,
-// with their meeting link.
+// with their meeting link. A course's own contract has no Success page
+// step either: people see the course's "You're in" page.
 //
 // contractId: the contract to change, or null for a new one
 // backLabel: the back link's words ("Contracts", or "Close" in its own tab)
@@ -302,7 +303,12 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
   const owner = ownerOf(contract);
   const webinarId = owner?.kind === 'webinar' ? owner.id : null; // a webinar's
   const linked = Boolean(callId || webinarId); // shares fields with its call or webinar
-  const STEPS = linked ? CALL_STEPS : ALL_STEPS;
+  // A course's own contract (its Buy button's): after paying, people see
+  // the course's fixed "You're in" page with Start learning
+  // (ContractDonePage.jsx), so it has no Success page step either
+  const courseOwn = Boolean(contract && courseOfContract(contract.id));
+  const noSuccess = linked || courseOwn;
+  const STEPS = noSuccess ? CALL_STEPS : ALL_STEPS;
   // A webinar's title and description are its headline and the line under it
   const titleMax = webinarId ? WEBINAR_TITLE_MAX : TITLE_MAX;
   const descriptionMax = webinarId ? WEBINAR_DESCRIPTION_MAX : DESCRIPTION_MAX;
@@ -331,7 +337,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
         : null,
     price: draft.type !== 'free' ? pricesProblem(draft.prices, verb) : null,
     questions: questionsProblem(draft.questions)?.text ?? null,
-    after: linked
+    after: noSuccess
       ? null
       : draft.buttonUrl.trim() && !isWebLink(draft.buttonUrl)
         ? 'Check the button’s link'
@@ -524,7 +530,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
       viewHref={null}
       createLabel={isNew ? 'Create contract' : null}
       leaveNew="This contract isn’t created yet."
-      aside={<ContractPreview draft={draft} view={view} onView={setView} focus={current.id} noSuccess={linked} />}
+      aside={<ContractPreview draft={draft} view={view} onView={setView} focus={current.id} noSuccess={noSuccess} />}
       bar={false}
     >
       <Steps

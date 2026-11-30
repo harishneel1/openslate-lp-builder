@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, Check, FileText } from 'lucide-react';
 import { contractOf, getService } from '../data/mockServices';
 import { checkoutCreator, moneyExact } from '../data/contractCheckout';
 import { getContractSignup } from '../data/contractSignupsStore';
-import { academyCoursesPath, coursePlayerPath, courseSoldBy } from '../data/courses';
+import { academyCoursesPath, courseOfContract, coursePlayerPath, isPublished } from '../data/courses';
 import { signIn } from '../data/students';
 import { mockAccount } from '../data/myPage';
 import { isWebLink, shortLink, withScheme } from '../utils/links';
@@ -24,8 +24,10 @@ import { BrandBar } from '../components/BrandMark';
 // In the real product the order id comes back from Razorpay, and the
 // server checks the payment before this page says it went through.
 //
-// A course's contract (the one its Buy button sells, courseSoldBy in
-// courses.js, published): "You're in", and Start learning instead of the
+// A course's contract (the one its Buy button sells, courseOfContract in
+// courses.js, published or not): always "You're in", never the contract's
+// own button and redirect (a course's contract has no Success page step:
+// ContractEditor.jsx). Published: Start learning instead of the
 // contract's own button and redirect. Start learning signs them in to
 // the academy with the email (or number) they gave at checkout
 // (signIn in students.js), and opens the course at its first lesson
@@ -57,7 +59,10 @@ export default function ContractDonePage({ contractId, orderId }) {
   const raw = useMemo(() => getService(contractId), [contractId]);
   const contract = raw ? contractOf(raw) : null;
   const order = useMemo(() => getContractSignup(orderId), [orderId]);
-  const course = useMemo(() => courseSoldBy(contractId), [contractId]);
+  const course = useMemo(() => courseOfContract(contractId), [contractId]);
+  // Not published yet: no Start learning (the course doesn't open for
+  // students until it is); the page says it's on its way
+  const open = Boolean(course && isPublished(course));
   const free = order ? order.free : contract?.type === 'free';
 
   const { buttonLabel, buttonUrl, redirectUrl, redirectDelay } = contract?.success ?? {};
@@ -120,7 +125,9 @@ export default function ContractDonePage({ contractId, orderId }) {
           <h1 className="cc-done__title">{course ? 'You’re in' : free ? 'You’re registered' : 'Payment successful'}</h1>
           <p className="cc-done__sub">
             {course
-              ? `${course.title} is ready for you.${order?.email ? ` We’ve sent the details to ${order.email}.` : ''}`
+              ? open
+                ? `${course.title} is ready for you.${order?.email ? ` We’ve sent the details to ${order.email}.` : ''}`
+                : `${course.title} opens soon.${order?.email ? ` We’ll email ${order.email} as soon as it’s ready.` : ''}`
               : order?.email
                 ? `We’ve sent the details to ${order.email}.`
                 : `Thanks for signing up with ${creator.name}.`}
@@ -143,7 +150,7 @@ export default function ContractDonePage({ contractId, orderId }) {
           )}
         </dl>
 
-        {course && (
+        {open && (
           <a className="cc-done__button" href={academyCoursesPath} onClick={startLearning}>
             Start learning
             <ArrowRight size={17} aria-hidden="true" />
