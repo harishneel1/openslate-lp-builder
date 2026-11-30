@@ -5,9 +5,11 @@
 // new webinar, so it starts with nobody (see data/webinar.js).
 //
 // One person:
-//   { id, webinarId, name, email, phone, amount, registeredAt }
+//   { id, webinarId, name, email, phone, amount, currency, answers, registeredAt }
 //   phone:  '<code> <number>', as checkout saves it ('+91 98765 43210')
-//   amount: what they paid in rupees, 0 when it's free
+//   amount: what they paid, 0 when it's free
+//   currency: what amount is in, 'INR' | 'USD' | 'EUR' (missing: INR)
+//   answers: [{ question, answer }] the sign-up page's questions (missing: none)
 //   registeredAt: when they registered (ms)
 //   refundedAt, refunded: when and how much they were refunded (rupees),
 //     in full or in part: when their session was cancelled (refundAll),
@@ -62,7 +64,7 @@ export const isRemoved = (person) => Number.isFinite(person?.removedAt);
 export const attendingOf = (webinarId) => peopleOf(webinarId).filter((p) => !isRemoved(p));
 
 // Saves one registration. Returns the person, or null if it couldn't be saved.
-export function addSignup({ webinarId, name, email, phone, amount = 0 }) {
+export function addSignup({ webinarId, name, email, phone, amount = 0, currency = 'INR', answers = [] }) {
   const all = loadAll();
   const existing = all.find((p) => p.webinarId === webinarId && sameEmail(p.email, email));
   if (existing) return existing;
@@ -73,6 +75,12 @@ export function addSignup({ webinarId, name, email, phone, amount = 0 }) {
     email: String(email).trim(),
     phone: String(phone).trim(),
     amount: Math.max(0, Math.round(Number(amount) || 0)),
+    // What amount is in: someone abroad pays the contract's USD / EUR price
+    // (missing on older sign-ups: rupees)
+    currency: currency || 'INR',
+    // The sign-up page's own questions, as asked, with their answers
+    // (the webinar's contract's checkout form; callQuestions.js shape)
+    answers: Array.isArray(answers) ? answers : [],
     registeredAt: Date.now(),
   };
   return saveAll([...all, person]) ? person : null;

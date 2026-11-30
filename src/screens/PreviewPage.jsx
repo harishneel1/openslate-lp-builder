@@ -14,6 +14,7 @@ import {
   isCancelled,
   lengthLabel,
   nextOpenRun,
+  ownContract,
   webinarEnd,
   webinarPrice,
   webinarWhen,
@@ -174,7 +175,8 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
   const canRegister = open && funnel.donePages.includes('registration');
 
   // Saves them to People, then shows the thank you page. false if it couldn't save.
-  const register = ({ name, email, phone }) => {
+  // answers, amount, currency: from its contract (SignupDesign.jsx), when it has one
+  const register = ({ name, email, phone, answers = [], amount: paid, currency = 'INR' }) => {
     // The coach may have cancelled it since this page opened: check the
     // latest save first, and show the cancelled page instead of saving
     if (readFunnel(funnelId)?.cancelled) {
@@ -183,8 +185,8 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
       return true; // not a save failure: the page changes instead
     }
     const price = webinarPrice(funnel.answers);
-    const amount = price.isFree ? 0 : Number(funnel.answers.price) || 0;
-    const person = addSignup({ webinarId: funnelId, name, email, phone, amount });
+    const amount = paid ?? (price.isFree ? 0 : Number(funnel.answers.price) || 0);
+    const person = addSignup({ webinarId: funnelId, name, email, phone, amount, currency, answers });
     if (!person) return false;
     window.location.assign(pageHref('thank-you'));
     return true;
@@ -235,7 +237,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
           ) : isThankYou ? (
             <ThankYouDesign answers={funnel.answers} theme={getTheme(resolvedId)} />
           ) : pageId === 'signup' ? (
-            <SignupDesign answers={funnel.answers} onRegister={canRegister ? register : null} />
+            <SignupDesign answers={funnel.answers} contract={ownContract(funnel)} onRegister={canRegister ? register : null} />
           ) : (
             <SimpleDesign page={page} theme={getTheme(resolvedId)} signupHref={canRegister ? pageHref('signup') : null} />
           )}

@@ -4,6 +4,11 @@ import { lengthLabel, webinarPrice, webinarWhen } from '../../data/webinar';
 import { mockAccount } from '../../data/myPage';
 import { COUNTRY_CODES } from '../../data/checkoutRules';
 import { initials } from '../../utils/initials';
+import { linkedContractMoney, moneyExact } from '../../data/contractCheckout';
+import { contractOf } from '../../data/mockServices';
+import { formatMoney } from '../../data/contractPricing';
+import { answersFor, checkAnswers, emptyAnswer } from '../../data/callQuestions';
+import { QuestionField } from '../../screens/CheckoutPage';
 import { useStudentBrand } from '../../data/branding';
 import '../../styles/storeTheme.css';
 import '../../screens/CheckoutPage.css'; // the same look as every OpenSlate checkout
@@ -19,10 +24,19 @@ import './SignupDesign.css';
 // thumbnail. Without onRegister it's a preview: the fields can be typed
 // in, but nobody can sign up or pay from it.
 //
-// onRegister({ name, email, phone }): given on a published webinar's
-// link that hasn't ended. Then the form works: it checks the details and
-// hands them over (PreviewPage saves them to People). A paid webinar's
-// payment is pretended for now: Pay registers them as paid.
+// onRegister({ name, email, phone, answers, amount, currency }): given on
+// a published webinar's link that hasn't ended. Then the form works: it
+// checks the details and hands them over (PreviewPage saves them to
+// People). A paid webinar's payment is pretended for now: Pay registers
+// them as paid.
+//
+// contract: the webinar's own contract (ownContract in webinar.js), or
+// null (a thumbnail, or an older webinar). Its headline, the line under
+// it and its INR price are the webinar's answers; what's only on the
+// contract shows here too: its cover, its checkout form's questions, its
+// GST, and its USD / EUR prices for people abroad (&region=IN, EU or ELSE
+// to see another country's). Without one: rupees, no GST, no questions,
+// as before.
 // ------------------------------------------------------------
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -37,11 +51,21 @@ function checkDetails({ name, email, phone }) {
   return errors;
 }
 
-export default function SignupDesign({ answers, onRegister = null }) {
+export default function SignupDesign({ answers, contract: rawContract = null, onRegister = null }) {
   const brand = useStudentBrand();
   const live = Boolean(onRegister);
   const [form, setForm] = useState({ name: '', email: '', code: COUNTRY_CODES[0]?.code ?? '+91', phone: '' });
   const [errors, setErrors] = useState({});
+  const [replies, setReplies] = useState({}); // answers to the contract's questions, by question id
+  const contract = rawContract ? contractOf(rawContract) : null;
+  const questions = contract?.questions ?? [];
+  const deal = contract
+    ? linkedContractMoney(contract.id, typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('region') : null)
+    : null;
+  const reply = (id) => (value) => {
+    setReplies((r) => ({ ...r, [id]: value }));
+    if (errors[`q-${id}`]) setErrors((x) => ({ ...x, [`q-${id}`]: undefined }));
+  };
   const [sending, setSending] = useState(false);
   const set = (field) => (e) => {
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -51,10 +75,12 @@ export default function SignupDesign({ answers, onRegister = null }) {
   const submit = (e) => {
     e.preventDefault();
     if (!live || sending) return;
-    const found = checkDetails(form);
+    const answerErrors = Object.fromEntries(Object.entries(checkAnswers(questions, replies)).map(([id, e]) => [`q-${id}`, e]));
+    const found = { ...checkDetails(form), ...answerErrors };
     setErrors(found);
     if (Object.keys(found).length > 0) {
-      document.getElementById(`su-${Object.keys(found)[0]}`)?.focus();
+      const first = Object.keys(found)[0];
+      document.getElementById(first.startsWith('q-') ? first : `su-${first}`)?.focus();
       return;
     }
     setSending(true);
@@ -62,6 +88,9 @@ export default function SignupDesign({ answers, onRegister = null }) {
       name: form.name.trim(),
       email: form.email.trim(),
       phone: `${form.code} ${form.phone.trim()}`,
+      answers: answersFor(questions, replies),
+      // From its contract when it has one (its currency and GST); else rupees
+      ...(deal ? { amount: deal.free ? 0 : deal.total, currency: deal.currency } : {}),
     });
     if (ok === false) {
       setSending(false);
@@ -79,8 +108,18 @@ export default function SignupDesign({ answers, onRegister = null }) {
   const when = webinarWhen(answers);
   const length = lengthLabel(answers);
   const language = String(answers.language ?? '').trim();
-  const price = webinarPrice(answers);
-  const button = price.isFree ? 'Register for free' : `Pay ${price.label}`;
+  const answerPrice = webinarPrice(answers);
+  const price = deal
+    ? deal.free
+      ? { isFree: true, label: 'Free', was: null }
+      : {
+          isFree: false,
+          label: formatMoney(deal.amount, deal.currency),
+          was: deal.compare ? formatMoney(deal.compare, deal.currency) : null,
+        }
+    : answerPrice;
+  const total = deal && !deal.free ? moneyExact(deal.total, deal.currency) : price.label;
+  const button = price.isFree ? 'Register for free' : `Pay ${total}`;
 
   return (
     <div className="co store-theme signup-design">
@@ -104,6 +143,9 @@ export default function SignupDesign({ answers, onRegister = null }) {
               </s>
             )}
           </p>
+
+          {/* The contract's cover, between the price and the session, as on a call's checkout */}
+          {contract?.cover && <img className="co__image" src={contract.cover} alt="" />}
 
           {when && (
             <div className="co__session">
@@ -187,6 +229,11 @@ export default function SignupDesign({ answers, onRegister = null }) {
                 />
               </div>
             </SignupField>
+
+            {/* The contract's checkout form: its own questions, after their details */}
+            {questions.map((q) => (
+              <QuestionField key={q.id} q={q} value={replies[q.id] ?? emptyAnswer(q)} error={errors[`q-${q.id}`]} onChange={reply(q.id)} />
+            ))}
           </div>
 
           <div className="co__box">
@@ -207,9 +254,15 @@ export default function SignupDesign({ answers, onRegister = null }) {
                   )}
                 </dd>
               </div>
+              {deal?.gst && (
+                <div className="co__line">
+                  <dt>{deal.gst.included ? 'Includes GST (18%)' : 'GST (18%)'}</dt>
+                  <dd>{moneyExact(deal.gst.amount, deal.currency)}</dd>
+                </div>
+              )}
               <div className="co__line co__line--total">
                 <dt>Total</dt>
-                <dd>{price.label}</dd>
+                <dd>{total}</dd>
               </div>
             </dl>
 

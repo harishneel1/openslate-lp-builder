@@ -110,8 +110,14 @@ export function contractTotals(price, gst, couponPercent = 0) {
 //   (a call still being made, or one of Meera's): checkout then works as
 //   it always has, in rupees with 18% on top.
 export function callCheckoutMoney(callId, region, couponPercent = 0) {
-  const id = contractIdOfCall(callId);
-  const raw = id ? getService(id) : null;
+  return linkedContractMoney(contractIdOfCall(callId), region, couponPercent);
+}
+
+// The same for any contract a product sells on its own page (a 1:1 call's
+// checkout, a webinar's sign-up page: SignupDesign.jsx), or null when
+// there's no such contract
+export function linkedContractMoney(contractId, region, couponPercent = 0) {
+  const raw = contractId ? getService(contractId) : null;
   if (!raw) return null;
   const contract = contractOf(raw);
   const prices = contract.prices.filter((p) => p.price > 0 && CURRENCIES.some((c) => c.id === p.currency));

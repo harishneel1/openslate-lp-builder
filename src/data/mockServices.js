@@ -6,7 +6,7 @@
 import { mockAccount } from './myPage';
 import { formatMoney, payAmount } from './contractPricing';
 import { asCallContract, callContracts, saveToCall } from './callContracts';
-import { lockedOwnerOf } from './tiedProducts';
+import { lockedOwnerOf, ownerOf } from './tiedProducts';
 
 // Contracts made or edited on the contract screen (ContractEditor.jsx) are
 // kept in this browser and listed alongside these.
@@ -346,18 +346,22 @@ export function createContract(fields) {
 }
 
 // Saves an edited contract (sample or made here). Returns true if it saved.
-// A contract a webinar owns isn't saved here: the webinar is where it
-// changes (lockedOwnerOf in tiedProducts.js; it saves through
-// saveWebinarContract).
 // A 1:1 call's contract saves both ways (callContracts.js): the name,
 // description, INR price and questions to the call, and everything to
-// the contract too, so its own record matches. It has no success page.
+// the contract too, so its own record matches.
+// A webinar's contract saves here like any other; the contract screen
+// also hands what the webinar shares (headline, the line under it, its
+// INR price) to the webinar (webinarAnswersFrom in webinar.js), where
+// the app saves it.
+// Neither has a success page: people see the call's confirmation page,
+// or the webinar's thank-you page.
 export function updateContract(id, fields) {
   const contract = getService(id);
   if (lockedOwnerOf(contract)) return false;
-  if (contract?.callId) {
+  const owner = ownerOf(contract);
+  if (owner) {
     const { success, ...rest } = fields; // eslint-disable-line no-unused-vars
-    if (!saveToCall(contract.callId, rest)) return false;
+    if (owner.kind === 'call' && !saveToCall(contract.callId, rest)) return false;
     const { success: unused, ...own } = contractFields(rest); // eslint-disable-line no-unused-vars
     // Made free: its other prices and GST stay saved, for when it's paid again
     if (own.type === 'free') {
@@ -386,8 +390,17 @@ export function saveWebinarContract({ webinarId, contractId, fields, startDate, 
   const existing = contractId ? getService(contractId) : null;
   if (existing && existing.webinarId === webinarId) {
     // Keep what the coach set on the contract screen (cover, questions,
-    // GST, after payment); the webinar only owns what it asks about
-    const merged = contractFields({ ...contractOf(existing), ...fields });
+    // GST, USD / EUR prices); the webinar only owns what it asks about:
+    // its name, the line under it, and its INR price
+    const kept = contractOf(existing);
+    const others = kept.prices.filter((p) => p.currency !== 'INR' && p.price > 0);
+    const inr = (fields.prices ?? []).filter((p) => p.currency === 'INR');
+    const merged = contractFields({ ...kept, ...fields, prices: [...inr, ...others] });
+    // Made free: its other prices and GST stay saved, for when it's paid again
+    if (merged.type === 'free') {
+      merged.prices = kept.prices;
+      merged.gst = kept.gst;
+    }
     return saveChange(contractId, { ...merged, startDate: startDate || existing.startDate }) ? contractId : null;
   }
   const now = new Date();

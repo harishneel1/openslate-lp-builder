@@ -12,7 +12,8 @@ import {
   getService,
   updateContract,
 } from '../data/mockServices';
-import { lockedOwnerOf, lockedWords } from '../data/tiedProducts';
+import { lockedOwnerOf, lockedWords, ownerOf } from '../data/tiedProducts';
+import { webinarAnswersFrom } from '../data/webinar';
 import { CURRENCIES, GST_PERCENT, currencyOf, formatMoney, gstOn } from '../data/contractPricing';
 import { photoSize, readPhoto } from '../utils/readPhoto';
 import { isWebLink, withScheme } from '../utils/links';
@@ -47,9 +48,15 @@ import './ContractEditor.css';
 // The preview follows the step (ContractPreview's focus): Details scrolls
 // it to the top, Checkout form down to the form.
 //
-// A contract a webinar owns isn't changed here: it follows that webinar
-// (lockedOwnerOf in tiedProducts.js), so this says so and points there
-// instead.
+// A webinar's contract is changed here both ways too: its title, the
+// description (the line under the headline) and its INR price are the
+// webinar's, so saving hands them to the webinar (onSaveWebinar, which
+// the app saves, along with the webinar's other sessions still to come);
+// its cover, GST, USD / EUR prices and checkout form are the contract's
+// own, and its sign-up page uses them. No Success page either: people
+// see the webinar's thank-you page. In a contract's own tab (no
+// onSaveWebinar: the webinars aren't open there) it says to change it
+// from Contracts instead.
 //
 // A 1:1 call's contract is changed here, both ways (callContracts.js):
 // its title, description, INR price (always the main price) and checkout
@@ -64,10 +71,12 @@ import './ContractEditor.css';
 // onCreated(contract): a new one was made
 // onOpenCall(id) / onOpenWebinar(id): open that call or webinar. Not given
 //   in its own tab, where it says where to go instead.
+// onSaveWebinar(webinarId, answers): saves a webinar's answers changed on
+//   its contract (webinarAnswersFrom). Returns false if it couldn't.
 // ------------------------------------------------------------
 // exitRef: given, the app's focus bar is the way back (see EditFrame.jsx):
 //   exitRef.current() leaves, asking first about unsaved changes
-export default function ContractEditor({ contractId = null, backLabel = 'Contracts', onBack, onCreated, onOpenCall, onOpenWebinar, onOpenBatch, exitRef = null }) {
+export default function ContractEditor({ contractId = null, backLabel = 'Contracts', onBack, onCreated, onOpenCall, onOpenWebinar, onOpenBatch, onSaveWebinar = null, exitRef = null }) {
   // Read again after each save, so the screen starts from what's saved
   const [version, setVersion] = useState(0);
   const contract = useMemo(
@@ -80,6 +89,19 @@ export default function ContractEditor({ contractId = null, backLabel = 'Contrac
       <EditPlaceholder
         title="This contract isn’t here"
         sub="It may have been deleted. Go back to see your contracts."
+        onBack={onBack}
+        backLabel={backLabel}
+      />
+    );
+  }
+
+  // A webinar's contract, in its own tab: the webinar can't be saved from here
+  const tied = ownerOf(contract);
+  if (tied?.kind === 'webinar' && !onSaveWebinar) {
+    return (
+      <EditPlaceholder
+        title="Edit this contract from Contracts"
+        sub={`This contract is linked to your webinar ${tied.name}. Open it from Contracts in the sidebar to change it.`}
         onBack={onBack}
         backLabel={backLabel}
       />
@@ -113,6 +135,7 @@ export default function ContractEditor({ contractId = null, backLabel = 'Contrac
     <ContractForm
       key={contractId ?? 'new'}
       contract={contract}
+      onSaveWebinar={onSaveWebinar}
       backLabel={backLabel}
       onBack={onBack}
       onCreated={onCreated}
@@ -140,6 +163,8 @@ const FIELDS = [
 
 const TITLE_MAX = 100;
 const DESCRIPTION_MAX = 2000;
+const WEBINAR_TITLE_MAX = 120; // as long as a webinar's headline can be
+const WEBINAR_DESCRIPTION_MAX = 200; // the line under its headline
 const BUTTON_MAX = 30;
 
 // ---------- Prices, as the draft holds them ----------
@@ -270,10 +295,16 @@ const ALL_STEPS = [
 // A 1:1 call's contract: no Success page (its confirmation page is the call's)
 const CALL_STEPS = ALL_STEPS.filter((st) => st.id !== 'after');
 
-function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef = null }) {
+function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveWebinar = null, exitRef = null }) {
   const isNew = contract === null;
   const callId = contract?.callId ?? null; // a 1:1 call's contract
-  const STEPS = callId ? CALL_STEPS : ALL_STEPS;
+  const owner = ownerOf(contract);
+  const webinarId = owner?.kind === 'webinar' ? owner.id : null; // a webinar's
+  const linked = Boolean(callId || webinarId); // shares fields with its call or webinar
+  const STEPS = linked ? CALL_STEPS : ALL_STEPS;
+  // A webinar's title and description are its headline and the line under it
+  const titleMax = webinarId ? WEBINAR_TITLE_MAX : TITLE_MAX;
+  const descriptionMax = webinarId ? WEBINAR_DESCRIPTION_MAX : DESCRIPTION_MAX;
   const saved = useMemo(() => (isNew ? NEW_CONTRACT : flatten(contract)), [isNew, contract]);
   const edit = useEditDraft(saved, FIELDS);
   const { draft, handleChange, formKey } = edit;
@@ -299,7 +330,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
         : null,
     price: draft.type !== 'free' ? pricesProblem(draft.prices, verb) : null,
     questions: questionsProblem(draft.questions)?.text ?? null,
-    after: callId
+    after: linked
       ? null
       : draft.buttonUrl.trim() && !isWebLink(draft.buttonUrl)
         ? 'Check the button’s link'
@@ -364,8 +395,14 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
 
   const save = () => {
     if (!edit.dirty || firstProblem !== -1) return;
-    if (!updateContract(contract.id, toContract(draft))) {
+    const fields = toContract(draft);
+    if (!updateContract(contract.id, fields)) {
       setFailed('We couldn’t save your changes just now. Try again.');
+      return;
+    }
+    // A webinar's: its headline, the line under it and its price go to the webinar too
+    if (webinarId && onSaveWebinar && onSaveWebinar(webinarId, webinarAnswersFrom(fields)) === false) {
+      setFailed('We couldn’t update the webinar just now. Try again.');
       return;
     }
     edit.saved();
@@ -433,8 +470,17 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
           )
         ) : (
           <>
+            {/* Changing a contract: Next on every step but the last, and the
+                main button only when there's something for it to do. Save
+                changes once something's changed, on any step; Finish (leave)
+                on the last step alone, so it's never beside Next. With
+                nothing to save, Next is the main button. */}
             {!last && (
-              <button type="button" className="es__btn es__btn--quiet" onClick={() => goTo(step + 1)}>
+              <button
+                type="button"
+                className={`es__btn ${edit.dirty ? 'es__btn--quiet' : 'es__btn--primary'}`}
+                onClick={() => goTo(step + 1)}
+              >
                 Next: {nextStep.label}
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -444,9 +490,11 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
                 Save changes
               </button>
             ) : (
-              <button type="button" className="es__btn es__btn--primary" onClick={onBack}>
-                Finish
-              </button>
+              last && (
+                <button type="button" className="es__btn es__btn--primary" onClick={onBack}>
+                  Finish
+                </button>
+              )
             )}
           </>
         )}
@@ -470,7 +518,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
       viewHref={null}
       createLabel={isNew ? 'Create contract' : null}
       leaveNew="This contract isn’t created yet."
-      aside={<ContractPreview draft={draft} view={view} onView={setView} focus={current.id} noSuccess={Boolean(callId)} />}
+      aside={<ContractPreview draft={draft} view={view} onView={setView} focus={current.id} noSuccess={linked} />}
       bar={false}
     >
       <Steps
@@ -510,14 +558,14 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
                 Title
               </label>
               <span className="qinput__count">
-                {draft.title.length}/{TITLE_MAX}
+                {draft.title.length}/{titleMax}
               </span>
             </span>
             <input
               id="ce-title"
               className="qinput__text"
               value={draft.title}
-              maxLength={TITLE_MAX}
+              maxLength={titleMax}
               placeholder="e.g. Career clarity call"
               onChange={(e) => change('title')(e.target.value)}
             />
@@ -531,7 +579,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
                 Description
               </label>
               <span className="qinput__count">
-                {draft.description.length}/{DESCRIPTION_MAX}
+                {draft.description.length}/{descriptionMax}
               </span>
             </span>
             <textarea
@@ -539,7 +587,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
               className="qinput__text ce__description"
               rows={6}
               value={draft.description}
-              maxLength={DESCRIPTION_MAX}
+              maxLength={descriptionMax}
               placeholder="What people get, who it’s for, and what happens after they sign up."
               onChange={(e) => change('description')(e.target.value)}
             />
@@ -580,7 +628,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
 
           {draft.type !== 'free' && (
             <>
-              <PricesInput prices={draft.prices} onChange={changePrices} mainFixed={callId ? 'INR' : null} />
+              <PricesInput prices={draft.prices} onChange={changePrices} mainFixed={linked ? 'INR' : null} />
               {draft.prices.some((p) => p.currency === 'INR') && (
                 <GstInput
                   on={draft.gstOn}
@@ -599,7 +647,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
             key={`questions-${formKey}`}
             value={draft.questions}
             onChange={changeQuestions}
-            note={callId ? 'Shows on this call’s checkout page. Also changes the call’s booking questions.' : 'Shows on this contract’s checkout page.'}
+            note={callId ? 'Shows on this call’s checkout page. Also changes the call’s booking questions.' : webinarId ? 'Shows on this webinar’s sign-up page.' : 'Shows on this contract’s checkout page.'}
           />
         </div>
 

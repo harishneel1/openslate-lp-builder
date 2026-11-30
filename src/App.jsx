@@ -344,6 +344,24 @@ function App() {
       startDate: f.answers.date,
     });
 
+  // Changed on its contract (Contracts, ContractEditor.jsx): the headline,
+  // the line under it and the price (webinarAnswersFrom). Saved like an
+  // edit on the webinar, so its other sessions still to come get them too
+  // (withSharedChanges), and their contracts are brought up to date. The
+  // contract screen has already saved this webinar's own contract.
+  const saveWebinarFromContract = (id, set) => {
+    const before = funnels.find((f) => f.id === id);
+    if (!before) return false;
+    const after = { ...before, answers: { ...before.answers, ...set }, updatedAt: Date.now() };
+    const next = withSharedChanges(funnels, before, after);
+    setFunnels(next);
+    next.forEach((f) => {
+      if (f.id === id || funnels.includes(f)) return; // this one, or one that didn't change
+      if (f.donePages?.includes('registration') && ownContract(f)) saveContract(f);
+    });
+    return true;
+  };
+
   // Makes (or updates) the webinar's own contract and links it. Called as
   // the sign-up page's build starts; returns false if it couldn't save.
   const createSignup = () => {
@@ -1179,6 +1197,7 @@ function App() {
           onOpenWebinar={openFunnelFrom}
           onOpenCall={openCall}
           onOpenBatch={openBatch}
+          onSaveWebinar={saveWebinarFromContract}
           onFocus={setContractFocus}
         />
       ) : activeNav === 'courses' ? (

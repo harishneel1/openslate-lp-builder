@@ -154,6 +154,30 @@ export function webinarContractFields(answers) {
   return { title, description, type: pay > 0 ? 'onetime' : 'free', prices: pay > 0 ? prices : [] };
 }
 
+// The other way: what the contract screen saved, as the webinar's answers
+// (headline, the line under it, free or paid, and its price), so a change
+// made on its contract shows on the webinar too. INR only: the contract's
+// USD / EUR prices are its own. Free keeps the price they had, for when
+// it's paid again. As the webinar saves them: price is what people pay,
+// oldPrice the regular price crossed out ('' when there's no discount).
+// fields: title, description, type, prices (as mockServices' contractFields)
+export function webinarAnswersFrom({ title, description, type, prices }) {
+  const inr = (Array.isArray(prices) ? prices : []).find((p) => p.currency === 'INR');
+  const free = type === 'free' || !inr || !(Number(inr.price) > 0);
+  const discounted = !free && inr.discount != null && Number(inr.discount) > 0;
+  return {
+    headline: String(title ?? '').trim(),
+    subheadline: String(description ?? '').trim(),
+    pricing: free ? 'Free' : 'Paid',
+    ...(free
+      ? {}
+      : {
+          price: String(Math.round(Number(discounted ? inr.discount : inr.price))),
+          oldPrice: discounted ? String(Math.round(Number(inr.price))) : '',
+        }),
+  };
+}
+
 // The answers its contract is made from, as one string: when it changes,
 // the contract needs saving again
 export const contractKey = (answers) =>

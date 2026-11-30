@@ -90,6 +90,8 @@ import './CourseAlsoIncluded.css'; // the "Also gives" line under a name
 // onOpenWebinar(id): opens that webinar's funnel
 // onOpenCall(id): opens that 1:1 call's editor
 // onOpenBatch(id): opens that batch's page (Live classes)
+// onSaveWebinar(id, answers): saves a webinar's headline, line under it
+//   and price, changed on its contract (ContractEditor.jsx)
 // The list reads the data fresh when they come back to the tab (a contract
 // made in the create tab shows straight away), so there's no Refresh button.
 // ------------------------------------------------------------
@@ -144,7 +146,7 @@ function useContracts() {
 // onFocus(focus | null): focus mode (App.jsx → AppLayout's FocusBar) while a
 //   contract is being made or changed: the sidebar steps aside and the bar's
 //   "← Contracts" goes back, asking first about unsaved changes
-export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCall, onOpenBatch, onFocus }) {
+export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCall, onOpenBatch, onSaveWebinar, onFocus }) {
   const [contracts, refresh] = useContracts();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -292,6 +294,7 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
           onOpenCall={onOpenCall}
           onOpenWebinar={onOpenWebinar}
           onOpenBatch={onOpenBatch}
+          onSaveWebinar={onSaveWebinar}
           onCreated={(made) => {
             backToList();
             setCreated(made);
