@@ -16,7 +16,7 @@ import Drawer from './Drawer';
 import GuestInitials from './GuestInitials';
 import { cancelBooking, rescheduleBooking } from '../data/bookingsStore';
 import { getMyAvailability } from '../data/mockAvailability';
-import { money } from '../data/checkoutRules';
+import { formatPaid } from '../data/contractPricing';
 import { findSlots, formatTime, zoned } from '../utils/slots';
 import { matchZone } from '../data/timeZones';
 import { callAnswersOf, getMyProfile, loadAnswers } from '../data/myProfile';
@@ -468,7 +468,7 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
   }[booking.state];
 
   const isPhone = booking.format === 'phone';
-  const price = typeof booking.paid === 'number' ? (booking.paid > 0 ? `Paid ${money(booking.paid)}` : 'Free') : null;
+  const price = typeof booking.paid === 'number' ? (booking.paid > 0 ? `Paid ${formatPaid(booking.paid, booking.currency)}` : 'Free') : null;
 
   // ---------- Head: the person, and every way to reach them ----------
   const reach = [
@@ -694,7 +694,7 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
           </p>
           {booking.paid > 0 && (
             <p className="bkd__step-text">
-              {name} paid {money(booking.paid)}. Cancelling doesn't refund them automatically.
+              {name} paid {formatPaid(booking.paid, booking.currency)}. Cancelling doesn't refund them automatically.
             </p>
           )}
           <label className="bkd__label" htmlFor="bkd-message">

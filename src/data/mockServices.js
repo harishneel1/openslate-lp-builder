@@ -5,8 +5,8 @@
 // Mock data until the real services API is wired up.
 import { mockAccount } from './myPage';
 import { formatMoney, payAmount } from './contractPricing';
-import { asCallContract, callContracts } from './callContracts';
-import { ownerOf } from './tiedProducts';
+import { asCallContract, callContracts, saveToCall } from './callContracts';
+import { lockedOwnerOf } from './tiedProducts';
 
 // Contracts made or edited on the contract screen (ContractEditor.jsx) are
 // kept in this browser and listed alongside these.
@@ -148,7 +148,7 @@ function loadChanges() {
 
 // Every service with this browser's edits on it, less the deleted ones.
 // A 1:1 call's contract shows its call's values, with callId saying which
-// call it follows (callContracts.js): the call is where it's changed.
+// call it shares them with (callContracts.js).
 function allServices() {
   const changes = loadChanges();
   const byCall = callContracts();
@@ -161,7 +161,8 @@ function allServices() {
     });
 }
 
-// A contract a 1:1 call owns (see callContracts.js): only that call changes it
+// A contract a 1:1 call owns (see callContracts.js): edited from either
+// side, never picked for anything else
 export const isCallContract = (service) => Boolean(service?.callId);
 
 // Saves one service's change. Returns true if it saved.
@@ -345,11 +346,26 @@ export function createContract(fields) {
 }
 
 // Saves an edited contract (sample or made here). Returns true if it saved.
-// A contract a 1:1 call or a webinar owns isn't saved here: that call or
-// webinar is where it changes (ownerOf in tiedProducts.js). A webinar
-// saves its own through saveWebinarContract.
+// A contract a webinar owns isn't saved here: the webinar is where it
+// changes (lockedOwnerOf in tiedProducts.js; it saves through
+// saveWebinarContract).
+// A 1:1 call's contract saves both ways (callContracts.js): the name,
+// description, INR price and questions to the call, and everything to
+// the contract too, so its own record matches. It has no success page.
 export function updateContract(id, fields) {
-  if (ownerOf(getService(id))) return false;
+  const contract = getService(id);
+  if (lockedOwnerOf(contract)) return false;
+  if (contract?.callId) {
+    const { success, ...rest } = fields; // eslint-disable-line no-unused-vars
+    if (!saveToCall(contract.callId, rest)) return false;
+    const { success: unused, ...own } = contractFields(rest); // eslint-disable-line no-unused-vars
+    // Made free: its other prices and GST stay saved, for when it's paid again
+    if (own.type === 'free') {
+      own.prices = Array.isArray(contract.prices) ? contract.prices : [];
+      own.gst = contract.gst;
+    }
+    return saveChange(id, own);
+  }
   return saveChange(id, contractFields(fields));
 }
 // ------------------------------------------------------------

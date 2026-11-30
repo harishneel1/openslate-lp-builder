@@ -1,7 +1,7 @@
 import { formatTime, zoned } from '../utils/slots';
 import { describeBooking, exactDay } from './buildBookingsJson';
 import { callReminderById, reminderTimeline } from './callReminders';
-import { money } from './checkoutRules';
+import { formatPaid } from './contractPricing';
 
 // ------------------------------------------------------------
 // Everything that happened to one 1:1 call's bookings, for the Activity
@@ -60,7 +60,7 @@ export function callActivity(bookings, switches, zone, now = Date.now()) {
     // Booked, for the time it was first booked at
     const bookedAt = Date.parse(b.createdAt);
     if (Number.isFinite(bookedAt)) {
-      const paid = typeof b.paid === 'number' ? (b.paid > 0 ? `Paid ${money(b.paid)}` : 'Free') : null;
+      const paid = typeof b.paid === 'number' ? (b.paid > 0 ? `Paid ${formatPaid(b.paid, b.currency)}` : 'Free') : null;
       line('booked', {
         kind: 'booked',
         at: bookedAt,

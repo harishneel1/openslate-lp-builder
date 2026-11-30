@@ -17,7 +17,7 @@ import {
   getAllServices,
   serviceDate,
 } from '../data/mockServices';
-import { lockedWords, ownerOf, tiedTo } from '../data/tiedProducts';
+import { lockedOwnerOf, lockedWords, tiedTo } from '../data/tiedProducts';
 import { signupCounts } from '../data/contractSignups';
 import { CONTRACT_SIGNUPS_EVENT } from '../data/contractSignupsStore';
 import { livePageOf } from '../data/contractCheckout';
@@ -76,14 +76,15 @@ import './CourseAlsoIncluded.css'; // the "Also gives" line under a name
 // icons. Delete always asks first. When a 1:1 call or webinar is tied to the
 // contract, the pop-up says which one, and that it has to be deleted first.
 //
-// A contract a 1:1 call or a webinar made for itself follows it
-// (ownerOf in tiedProducts.js). Its row looks like any other, but Edit
+// A contract a webinar made for itself follows it (lockedOwnerOf in
+// tiedProducts.js). Its row looks like any other, but Edit
 // (the button, the ⋯ menu, or a click on its name) opens a pop-up that
 // says it can't be edited, which call or webinar it's linked to, and what
 // to change there, with a button straight to it.
-// A 1:1 call's contract shows the call's own name, price and description
-// (callContracts.js). Every other contract (courses, ones made here) is
-// changed here as before.
+// A 1:1 call's contract is edited here like any other, both ways: its
+// name, description, INR price and questions save to the call too, and
+// the call's changes show here (callContracts.js). It has no Success page
+// step: after booking, people see the call's own confirmation page.
 //
 // onGoToOfferings(): to the 1:1 calls tab, where their calls are made and changed
 // onOpenWebinar(id): opens that webinar's funnel
@@ -203,11 +204,12 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
     tell(ok ? 'Link copied' : 'We couldn’t copy it. Open the live page and copy its address instead.', ok ? 'ok' : 'error');
   };
 
-  // Edit: the contract screen, or, when a call or webinar owns it (read
-  // fresh), the pop-up pointing there
+  // Edit: the contract screen, or, when a webinar owns it (read fresh),
+  // the pop-up pointing there. A 1:1 call's contract opens the contract
+  // screen like any other: it's edited both ways (callContracts.js).
   const edit = (contract) => {
     setMenuFor(null);
-    const owner = ownerOf(contract);
+    const owner = lockedOwnerOf(contract);
     if (owner) setOwned({ contract, owner });
     else setEditing({ id: contract.id });
   };

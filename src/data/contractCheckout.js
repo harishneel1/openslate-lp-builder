@@ -1,4 +1,5 @@
 import { getService, contractOf } from './mockServices';
+import { contractIdOfCall } from './callContracts';
 import { ownerOf } from './tiedProducts';
 import { accountHandle, mockAccount, offeringUrl } from './myPage';
 import { CURRENCIES, GST_RATE, REGIONS, currencyOf, payAmount, priceFor } from './contractPricing';
@@ -99,6 +100,26 @@ export function contractTotals(price, gst, couponPercent = 0) {
   }
   const tax = round2(taxable * GST_RATE);
   return { amount, compare, discount, gst: { amount: tax, included: false }, total: round2(taxable + tax) };
+}
+
+// A 1:1 call's money at its checkout (CheckoutPage.jsx), from its contract
+// (callContracts.js): the price for the visitor's region (INR, or the
+// contract's USD / EUR), the contract's GST, and a coupon.
+// → { free, currency, amount, compare, discount, gst, total } (as
+//   contractTotals), or null when the call has no contract of its own
+//   (a call still being made, or one of Meera's): checkout then works as
+//   it always has, in rupees with 18% on top.
+export function callCheckoutMoney(callId, region, couponPercent = 0) {
+  const id = contractIdOfCall(callId);
+  const raw = id ? getService(id) : null;
+  if (!raw) return null;
+  const contract = contractOf(raw);
+  const prices = contract.prices.filter((p) => p.price > 0 && CURRENCIES.some((c) => c.id === p.currency));
+  const price = priceFor(prices, regionOf(region));
+  if (contract.type === 'free' || !price) {
+    return { free: true, currency: 'INR', amount: 0, compare: null, discount: 0, gst: null, total: 0 };
+  }
+  return { free: false, currency: price.currency, ...contractTotals(price, contract.gst, couponPercent) };
 }
 
 // Who's selling: the coach whose account this is

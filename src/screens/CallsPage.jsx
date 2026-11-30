@@ -22,6 +22,8 @@ import {
   withoutCall,
 } from '../data/myProfile';
 import { accountHandle, offeringUrl } from '../data/myPage';
+import { contractIdOfCall } from '../data/callContracts';
+import { deleteService } from '../data/mockServices';
 import { useSetupAnswers } from '../utils/useSetupAnswers';
 import './OfferingsHome.css'; // the same panels, cards and buttons as My offerings
 import './CallsPage.css';
@@ -243,9 +245,13 @@ export default function CallsPage({ openRequest = null, onFocus }) {
     setView('new');
   };
 
-  // Delete: asked first, then gone from here, the offerings page and its link
+  // Delete: asked first, then gone from here, the offerings page and its
+  // link, and its contract with it (the contract is the call's alone,
+  // callContracts.js). Read before the call goes, while it's still linked.
   const confirmDelete = () => {
     const { id, title } = deleting;
+    const contractId = contractIdOfCall(id);
+    if (contractId) deleteService(contractId);
     setAnswers((prev) => withoutCall(prev, id));
     if (justAddedId === id) setJustAddedId(null);
     setDeleting(null);
@@ -321,8 +327,8 @@ export default function CallsPage({ openRequest = null, onFocus }) {
       </section>
 
       {/* Delete: always asked first. Says what deleting does: its link stops
-          working, it comes off the offerings page (when it's on a live one),
-          bookings already made stay. */}
+          working, its contract goes too, it comes off the offerings page (when
+          it's on a live one), bookings already made stay. */}
       {deleting && (
         <ConfirmDialog
           title="Delete this call?"
@@ -332,8 +338,8 @@ export default function CallsPage({ openRequest = null, onFocus }) {
           onConfirm={confirmDelete}
         >
           <p>
-            <strong>“{deleting.title}”</strong> will be deleted and its link will stop working
-            {deleting.onPage ? ', and it will come off your storefront' : ''}. Calls already booked aren’t affected.
+            <strong>“{deleting.title}”</strong> and its contract will be deleted, and its link will stop working
+            {deleting.onPage ? '. It will also come off your storefront' : ''}. Calls already booked aren’t affected.
             This can’t be undone.
           </p>
         </ConfirmDialog>

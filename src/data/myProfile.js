@@ -1,4 +1,4 @@
-import { SETUP_STORAGE_KEY, accountHandle, mockAccount } from './myPage';
+import { SETUP_CHANGED_EVENT, SETUP_STORAGE_KEY, accountHandle, mockAccount } from './myPage';
 import { CALL_DEFAULTS, aboutParagraphs, callDescriptionOf, readMeetingLink } from './callDetails';
 import { askedQuestions, questionsOf } from './callQuestions';
 
@@ -87,6 +87,22 @@ export function withCallChanges(answers, id, changes) {
     ...shared,
     addedCalls: addedCallsOf(answers).map((c) => (c.id === id ? { ...c, ...own } : c)),
   };
+}
+
+// Saves one call's changes straight to this browser, from outside the
+// 1:1 calls tab (the contract screen, callContracts.js). Screens holding
+// the answers hear it (useSetupAnswers reads them again).
+// Returns true if it saved.
+export function saveCallChanges(id, changes) {
+  const answers = loadAnswers();
+  if (!callAnswersOf(answers, id)) return false;
+  try {
+    localStorage.setItem(SETUP_STORAGE_KEY, JSON.stringify(withCallChanges(answers, id, changes)));
+  } catch {
+    return false;
+  }
+  window.dispatchEvent(new Event(SETUP_CHANGED_EVENT));
+  return true;
 }
 
 // The answers with a new call added, at the front.

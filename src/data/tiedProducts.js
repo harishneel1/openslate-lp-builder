@@ -85,6 +85,15 @@ export function ownerOf(contract) {
   return null;
 }
 
+// The owner that stops a contract being edited on the contract screen, or
+// null. A 1:1 call's contract is edited both ways (callContracts.js): its
+// name, description, price and questions save to the call, and the rest
+// (cover, GST, other currencies) to the contract. So only a webinar locks one.
+export function lockedOwnerOf(contract) {
+  const owner = ownerOf(contract);
+  return owner && owner.kind !== 'call' ? owner : null;
+}
+
 // What to tell someone who tries to edit a contract its call or webinar
 // owns (the Contracts page's pop-up and the contract screen say the
 // same): you can't, which one it's linked to, what changes there, and a

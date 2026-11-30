@@ -36,6 +36,8 @@ import './ContractPreview.css';
 // what people in India, Europe and elsewhere see.
 // view: 'checkout' | 'success'. onView(view): a tab picked.
 // focus: the step they're on (see above)
+// noSuccess: a 1:1 call's contract, which has no success page (people see
+//   the call's confirmation page), so there's only the checkout to show
 // ------------------------------------------------------------
 
 const ALWAYS_ASKED = ['Name', 'Email', 'Phone number'];
@@ -44,7 +46,7 @@ const HIGHLIGHT_MS = 1400;
 const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export default function ContractPreview({ draft, view, onView, focus = null }) {
+export default function ContractPreview({ draft, view, onView, focus = null, noSuccess = false }) {
   const [region, setRegion] = useState('IN');
   const paid = draft.type !== 'free';
   const prices = paid ? draft.prices.map(toPrice) : [];
@@ -57,7 +59,7 @@ export default function ContractPreview({ draft, view, onView, focus = null }) {
       <div className="cpv__tabs" role="tablist" aria-label="Preview">
         {[
           ['checkout', 'Checkout page'],
-          ['success', 'After they pay'],
+          ...(noSuccess ? [] : [['success', 'After they pay']]),
         ].map(([id, label]) => (
           <button
             key={id}

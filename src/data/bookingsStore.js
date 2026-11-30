@@ -16,8 +16,11 @@
 //              (callQuestions.js). Bookings made before questions could be
 //              set have only topic:
 //     topic: what they'd like to talk about ('' when they left it empty),
-//     paid: the total they paid in rupees, 0 for a free call
+//     paid: the total they paid, 0 for a free call
 //           (null on bookings made before it was saved),
+//     currency: what paid is in, 'INR' | 'USD' | 'EUR' (missing on
+//           older bookings: INR). Someone abroad pays the call's
+//           contract's price in their currency (callContracts.js),
 //     meetingLink: the creator's link when it was booked (what the
 //                  confirmation email sent), DEFAULT_MEETING_LINK when they
 //                  had none, or null for a phone call,
@@ -103,6 +106,7 @@ export function createBooking({
   answers = null,
   topic = '',
   paid = null,
+  currency = 'INR',
   meetingLink = null,
 }) {
   const startMs = Date.parse(start);
@@ -117,6 +121,7 @@ export function createBooking({
     guestTimeZone,
     ...(Array.isArray(answers) ? { answers } : { topic: String(topic ?? '').trim() }),
     paid: Number.isFinite(paid) ? paid : null,
+    currency: currency || 'INR',
     meetingLink: format === 'video' ? meetingLink || DEFAULT_MEETING_LINK : null,
     status: 'booked',
     createdAt: new Date().toISOString(),

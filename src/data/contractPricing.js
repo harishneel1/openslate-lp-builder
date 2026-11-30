@@ -37,6 +37,14 @@ export function formatMoney(amount, currency = 'INR') {
   return `${c.symbol}${n.toLocaleString(c.locale)}`;
 }
 
+// What a booking or order was paid, exactly, in its currency: "₹2,950.00", "$49.00"
+// (older bookings have no currency: rupees)
+export function formatPaid(amount, currency = 'INR') {
+  const c = currencyOf(currency || 'INR');
+  const n = Number(amount) || 0;
+  return `${c.symbol}${n.toLocaleString(c.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 // What people pay for one price: the discount when there is one
 export const payAmount = (p) => (p && p.discount != null && p.discount > 0 ? p.discount : (p?.price ?? 0));
 

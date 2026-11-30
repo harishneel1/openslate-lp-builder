@@ -11,6 +11,8 @@ import { createBooking } from '../data/bookingsStore';
 import { ANSWER_MAX, EXAMPLE_QUESTIONS, answersFor, checkAnswers, emptyAnswer } from '../data/callQuestions';
 import LinkedText from '../components/LinkedText';
 import { BrandBar } from '../components/BrandMark';
+import { callCheckoutMoney, moneyExact } from '../data/contractCheckout';
+import { formatMoney } from '../data/contractPricing';
 
 // ------------------------------------------------------------
 // Mock checkout, laid out like the product's real checkout:
@@ -29,9 +31,13 @@ import { BrandBar } from '../components/BrandMark';
 // own calls it first checks the time is still free and saves the booking
 // (bookingsStore.js), with the link people use to join their video calls.
 //
-// GST: a call's contract can't be changed on the Contracts page, and the
-// call has no GST setting yet, so a call always adds 18% on top, as it
-// always has. Once the call editor has a GST switch, it's read here.
+// Money: the creator's own call is priced by its contract (callContracts.js,
+// callCheckoutMoney in contractCheckout.js): its INR price is the call's,
+// and the contract's own GST setting and USD / EUR prices apply, so people
+// abroad pay in their currency. A call whose contract has never had GST
+// set adds 18% on top, as calls always did. Meera's demo calls, and a call
+// still being made, keep the old way: rupees, 18% on top.
+//   &region=IN, EU or ELSE  see another country's price
 // ------------------------------------------------------------
 
 const ICONS = { clock: Clock, phone: Phone, video: Video };
@@ -380,9 +386,29 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
   }
 
   // ---------- The money ----------
-  const { price } = service;
-  const sums = breakdown(price.amount, coupon?.percent ?? 0);
-  const payLabel = price.isFree ? 'Confirm booking' : `Pay ${money(sums.total)}`;
+  // The creator's own call: from its contract (its currency and GST).
+  // Anything else: rupees with 18% on top, as before.
+  const deal = isMyCall(service.id)
+    ? callCheckoutMoney(service.id, new URLSearchParams(window.location.search).get('region'), coupon?.percent ?? 0)
+    : null;
+  const currency = deal?.currency ?? 'INR';
+  const price = deal
+    ? deal.free
+      ? { ...service.price, isFree: true, amount: 0, label: 'Free', compare: null }
+      : {
+          ...service.price,
+          isFree: false,
+          amount: deal.amount,
+          label: formatMoney(deal.amount, currency),
+          compare: deal.compare ? formatMoney(deal.compare, currency) : null,
+        }
+    : service.price;
+  const old = deal ? null : breakdown(price.amount, coupon?.percent ?? 0);
+  const sums = deal
+    ? { amount: deal.amount, discount: deal.discount, gst: deal.gst, total: deal.total }
+    : { amount: old.amount, discount: old.discount, gst: price.isFree ? null : { amount: old.gst, included: false }, total: old.total };
+  const pay = (n) => (deal ? moneyExact(n, currency) : money(n));
+  const payLabel = price.isFree ? 'Confirm booking' : `Pay ${pay(sums.total)}`;
 
   const submit = (e) => {
     e.preventDefault();
@@ -449,6 +475,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
             guestTimeZone: zone, // the clock they picked the time on
             answers: answersFor(questions, replies), // the call's questions as asked, with their answers
             paid: price.isFree ? 0 : sums.total,
+            currency,
             meetingLink: myMeetingLink(),
           });
           // Couldn't save it (browser storage blocked): the mock carries on without it
@@ -731,25 +758,25 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
                   {when && <span className="co__line-sub">{when}</span>}
                 </dt>
                 <dd>
-                  {price.isFree ? 'Free' : money(sums.amount)}
+                  {price.isFree ? 'Free' : pay(sums.amount)}
                   {price.compare && <s className="co__line-was"><span className="sr-only">was </span>{price.compare}</s>}
                 </dd>
               </div>
               {sums.discount > 0 && (
                 <div className="co__line co__line--save">
                   <dt>Coupon {coupon.code}</dt>
-                  <dd>−{money(sums.discount)}</dd>
+                  <dd>−{pay(sums.discount)}</dd>
                 </div>
               )}
-              {!price.isFree && (
+              {!price.isFree && sums.gst && (
                 <div className="co__line">
-                  <dt>GST (18%)</dt>
-                  <dd>{money(sums.gst)}</dd>
+                  <dt>{sums.gst.included ? 'Includes GST (18%)' : 'GST (18%)'}</dt>
+                  <dd>{pay(sums.gst.amount)}</dd>
                 </div>
               )}
               <div className="co__line co__line--total">
                 <dt>Total</dt>
-                <dd>{price.isFree ? 'Free' : money(sums.total)}</dd>
+                <dd>{price.isFree ? 'Free' : pay(sums.total)}</dd>
               </div>
             </dl>
 

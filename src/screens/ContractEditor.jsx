@@ -12,7 +12,7 @@ import {
   getService,
   updateContract,
 } from '../data/mockServices';
-import { lockedWords, ownerOf } from '../data/tiedProducts';
+import { lockedOwnerOf, lockedWords } from '../data/tiedProducts';
 import { CURRENCIES, GST_PERCENT, currencyOf, formatMoney, gstOn } from '../data/contractPricing';
 import { photoSize, readPhoto } from '../utils/readPhoto';
 import { isWebLink, withScheme } from '../utils/links';
@@ -47,9 +47,16 @@ import './ContractEditor.css';
 // The preview follows the step (ContractPreview's focus): Details scrolls
 // it to the top, Checkout form down to the form.
 //
-// A contract a 1:1 call or a webinar owns isn't changed here: it follows
-// that call or webinar (ownerOf in tiedProducts.js), so this says so and
-// points there instead.
+// A contract a webinar owns isn't changed here: it follows that webinar
+// (lockedOwnerOf in tiedProducts.js), so this says so and points there
+// instead.
+//
+// A 1:1 call's contract is changed here, both ways (callContracts.js):
+// its title, description, INR price (always the main price) and checkout
+// form are the call's too, so saving changes the call; its cover, GST and
+// USD / EUR prices are the contract's own. It has three steps: no Success
+// page, since after booking people see the call's confirmation page,
+// with their meeting link.
 //
 // contractId: the contract to change, or null for a new one
 // backLabel: the back link's words ("Contracts", or "Close" in its own tab)
@@ -79,7 +86,7 @@ export default function ContractEditor({ contractId = null, backLabel = 'Contrac
     );
   }
 
-  const owner = ownerOf(contract);
+  const owner = lockedOwnerOf(contract);
   if (owner) {
     const w = lockedWords(owner);
     const open = owner.kind === 'call' ? onOpenCall : owner.kind === 'batch' ? onOpenBatch : onOpenWebinar;
@@ -229,7 +236,7 @@ const delayLabel = (n) => (n === 0 ? 'Straight away' : `${n} second${n === 1 ? '
 
 
 // The steps, in order. Each is one screen with its own fields.
-const STEPS = [
+const ALL_STEPS = [
   {
     id: 'details',
     label: 'Details',
@@ -260,8 +267,13 @@ const STEPS = [
   },
 ];
 
+// A 1:1 call's contract: no Success page (its confirmation page is the call's)
+const CALL_STEPS = ALL_STEPS.filter((st) => st.id !== 'after');
+
 function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef = null }) {
   const isNew = contract === null;
+  const callId = contract?.callId ?? null; // a 1:1 call's contract
+  const STEPS = callId ? CALL_STEPS : ALL_STEPS;
   const saved = useMemo(() => (isNew ? NEW_CONTRACT : flatten(contract)), [isNew, contract]);
   const edit = useEditDraft(saved, FIELDS);
   const { draft, handleChange, formKey } = edit;
@@ -287,8 +299,9 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
         : null,
     price: draft.type !== 'free' ? pricesProblem(draft.prices, verb) : null,
     questions: questionsProblem(draft.questions)?.text ?? null,
-    after:
-      draft.buttonUrl.trim() && !isWebLink(draft.buttonUrl)
+    after: callId
+      ? null
+      : draft.buttonUrl.trim() && !isWebLink(draft.buttonUrl)
         ? 'Check the button’s link'
         : draft.buttonUrl.trim() && !label
           ? 'Give the button a name'
@@ -457,7 +470,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
       viewHref={null}
       createLabel={isNew ? 'Create contract' : null}
       leaveNew="This contract isn’t created yet."
-      aside={<ContractPreview draft={draft} view={view} onView={setView} focus={current.id} />}
+      aside={<ContractPreview draft={draft} view={view} onView={setView} focus={current.id} noSuccess={Boolean(callId)} />}
       bar={false}
     >
       <Steps
@@ -567,7 +580,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
 
           {draft.type !== 'free' && (
             <>
-              <PricesInput prices={draft.prices} onChange={changePrices} />
+              <PricesInput prices={draft.prices} onChange={changePrices} mainFixed={callId ? 'INR' : null} />
               {draft.prices.some((p) => p.currency === 'INR') && (
                 <GstInput
                   on={draft.gstOn}
@@ -586,7 +599,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, exitRef
             key={`questions-${formKey}`}
             value={draft.questions}
             onChange={changeQuestions}
-            note="Shows on this contract’s checkout page."
+            note={callId ? 'Shows on this call’s checkout page. Also changes the call’s booking questions.' : 'Shows on this contract’s checkout page.'}
           />
         </div>
 
@@ -878,7 +891,9 @@ function CoverField({ value, onChange }) {
 
 // The prices: one card each (currency, selling price, discounted price),
 // the main one first. "+ Add a price in another currency" until all three are used.
-function PricesInput({ prices, onChange }) {
+// mainFixed: the main price's currency can't change (a 1:1 call's contract:
+//   its main price is the call's, in rupees)
+function PricesInput({ prices, onChange, mainFixed = null }) {
   const used = prices.map((p) => p.currency);
   const unused = CURRENCIES.filter((c) => !used.includes(c.id));
   const update = (id, change) => onChange(prices.map((p) => (p.id === id ? { ...p, ...change } : p)));
@@ -910,6 +925,7 @@ function PricesInput({ prices, onChange }) {
                 <select
                   className="qinput__text ce__input ce__select"
                   value={p.currency}
+                  disabled={i === 0 && Boolean(mainFixed)}
                   onChange={(e) => update(p.id, { currency: e.target.value })}
                 >
                   {CURRENCIES.filter((c) => c.id === p.currency || !used.includes(c.id)).map((c) => (
@@ -978,8 +994,7 @@ function PricesInput({ prices, onChange }) {
         </button>
       )}
       <p className="qinput__example">
-        Visitors from India see your INR price, from Europe your EUR price, and everyone else your USD price. Anyone without
-        a price in their currency sees the main price.
+        Visitors from India see your INR price, from Europe your EUR price, and everyone else your USD price.
       </p>
     </div>
   );

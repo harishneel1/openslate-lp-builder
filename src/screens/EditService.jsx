@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, ClipboardList, Clock, ExternalLink, FileText, Lock, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, CalendarClock, ClipboardList, Clock, ExternalLink, FileText, Link2, SlidersHorizontal } from 'lucide-react';
 import EditFrame, { EditPlaceholder, EditSection, useEditDraft } from './EditFrame';
 import CallDetailsInput, { ShortDescriptionField } from '../components/CallDetailsInput';
 import CallAboutInput from '../components/CallAboutInput';
@@ -7,7 +7,7 @@ import ServicePickInput from '../components/ServicePickInput';
 import QuestionsInput from '../components/QuestionsInput';
 import { DEFAULT_QUESTIONS, cleanQuestions, questionsOf, questionsProblem, questionsSummary, sameQuestions } from '../data/callQuestions';
 import { callAnswersOf, newCallId } from '../data/myProfile';
-import { createMockService, getService, servicePrice } from '../data/mockServices';
+import { contractEditUrl, createMockService, getService, servicePrice } from '../data/mockServices';
 import { PAGE_DOMAIN, pageUrl } from '../data/myPage';
 import { CALL_DEFAULTS, callAboutOf, callDescriptionOf, callDetailsProblem, newCallAbout, readMeetingLink } from '../data/callDetails';
 import { DEFAULT_HOURS, loadCallHours, saveCallHours, sameHours } from '../data/availabilityStore';
@@ -78,11 +78,13 @@ const strip = ({ saved, ...rest }) => rest; // eslint-disable-line no-unused-var
 //                         Shown, never swapped (ContractCard): a new call's
 //                         is created for it from its name and price when
 //                         it's added; an existing call keeps its own, with
-//                         View contract to edit its title and details. Only
+//                         Edit contract to open it (in a new tab). Only
 //                         an existing call whose contract can't be found
 //                         gets the picker, to link one.
 // Changes stay on this screen until Save (see EditFrame.jsx), hours too.
-// The call's price and the contract's price are kept separately, as set.
+// The call and its contract share the name, description, price and
+// booking questions (callContracts.js): a change on either shows on both.
+// The contract's own cover, GST and USD / EUR prices are set on it.
 //
 // A new call opens with Basics open (the one thing to fill in), its
 // descriptions written from its name, a contract made for it (always),
@@ -438,7 +440,7 @@ function EditCall({ id = null, call = null, handle, meetingLink, words = FROM.of
         {/* Shown, not swapped: a new call's is created for it; an existing call keeps its own.
             The picker shows only for an existing call with no contract it can find. */}
         {isNew || linkedContract ? (
-          <ContractCard contract={isNew ? null : linkedContract} draft={draft} liveHref={checkoutHref} />
+          <ContractCard contract={isNew ? null : linkedContract} draft={draft} />
         ) : (
           <ServicePickInput
             key={`service-${formKey}`}
@@ -466,13 +468,14 @@ const PAYMENT_TYPES = { onetime: 'One-time payment', subscription: 'Monthly subs
 
 // The call's contract: the checkout people book and pay through. Shown,
 // never swapped here: a new call's is created for it when it's added; an
-// existing call keeps the one it's linked to. Its title and details are
-// edited in Sidebar → Contracts. View contract opens it live, as people see
-// it: this call's checkout page, in preview (liveHref), not the editor.
+// existing call keeps the one it's linked to. Edit contract opens the
+// contract screen in a new tab (also in Sidebar → Contracts), for its
+// cover, GST and other currencies; what it shares with the call (name,
+// description, price, questions) can be changed there or here.
 //
 //   contract: the linked contract (an existing call), or null (a new call:
 //             shows the one that will be created, from Basics as they type)
-function ContractCard({ contract, draft, liveHref = null }) {
+function ContractCard({ contract, draft }) {
   const free = contract ? contract.type === 'free' || contract.price === 0 : draft.callPricing === 'free';
   const name = contract ? contract.title : String(draft.callTitle ?? '').trim() || '1:1 call';
   const price = contract ? servicePrice(contract) : priceLabel(draft);
@@ -494,9 +497,9 @@ function ContractCard({ contract, draft, liveHref = null }) {
             {!free && <span>{type}</span>}
           </p>
         </div>
-        {contract && liveHref ? (
-          <a className="es-contract__view" href={liveHref} target="_blank" rel="noopener">
-            View contract
+        {contract ? (
+          <a className="es-contract__view" href={contractEditUrl(contract.id)} target="_blank" rel="noopener">
+            Edit contract
             <ExternalLink size={14} aria-hidden="true" />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -512,19 +515,19 @@ function ContractCard({ contract, draft, liveHref = null }) {
             data-tip-align="end"
             onClick={(e) => e.preventDefault()}
           >
-            View contract
+            Edit contract
           </button>
         )}
       </div>
       <p className="es-contract__note">
-        <Lock size={14} aria-hidden="true" />
+        <Link2 size={14} aria-hidden="true" />
         <span>
           {contract
-            ? 'This contract is linked to this 1:1 call and can’t be changed. You can find this in Sidebar -> contracts.'
-            : 'This contract will be linked to this 1:1 call and can’t be changed.'}
+            ? 'Linked to this 1:1 call. Its name, description, price and booking questions are the call’s, so a change in either place shows in both. Add a cover, GST or prices in other currencies on the contract.'
+            : 'This contract will be linked to this 1:1 call. Its name, description, price and booking questions will always match the call.'}
           {!contract && (
             <span id="es-contract-later" className="es-contract__later">
-              {' '}You can view and edit it once you create this offering.
+              {' '}You can add a cover, GST and other currencies once you create this offering.
             </span>
           )}
         </span>
