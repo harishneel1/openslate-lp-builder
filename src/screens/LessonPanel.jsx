@@ -505,7 +505,7 @@ function EmbedForm({ initial, onSave, onCancel, onDirtyChange, onAskDiscard }) {
         Video link
       </label>
       <p className="crs-field__help" id="lp-video-help">
-        Paste the video’s link from YouTube or Vimeo. You don’t need the embed code: any link to the video works, and we’ll turn it into a player.
+        Paste the video’s link from YouTube or Vimeo. 
       </p>
       <input
         id="lp-video"
@@ -618,7 +618,7 @@ const GUIDE = {
       'Copy the link from your browser’s address bar at the top. Or click Share under the video, then Copy.',
       'Paste it in the box above.',
     ],
-    note: 'Set the video to Public or Unlisted. Private videos won’t play for your students. Unlisted keeps it out of YouTube search.',
+    note: 'Set the video to Public or Unlisted. Private videos won’t play for your students. ',
   },
   vimeo: {
     steps: [
