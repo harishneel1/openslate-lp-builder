@@ -189,7 +189,9 @@ import {
 // moveSection / moveLesson / moveLessonTo     one step (kept; not shown now)
 // readLink(text) → the link as a full https address, or null if it isn't one
 // readVideoLink(text) → { provider, id, url, embedUrl } for a YouTube or
-//   Vimeo video link, or null
+//   Vimeo video link (or embed code), or null
+// whyNotVideoLink(text) → why a pasted link isn't a video we can play, and
+//   what to copy instead, or null
 // lessonKindOfFile(asset) → 'video' or 'pdf' for a Cloud Storage file, else null
 // ------------------------------------------------------------
 
@@ -571,21 +573,26 @@ function textToHtml(text) {
 }
 
 // ---------- YouTube and Vimeo ----------
-// A video link as pasted: youtube.com/watch?v=…, youtu.be/…, /shorts/…,
-// /live/…, /embed/…; vimeo.com/123456 (and /123456/abcdef for an
-// unlisted one), player.vimeo.com/video/123456. Returns
-// { provider: 'youtube' | 'vimeo', id, url (tidied), embedUrl (for the
-// player) }, or null when it isn't one of these.
+// A video link, however the creator copied it:
+//   YouTube  the address bar (youtube.com/watch?v=…, /shorts/…, /live/…),
+//            Share → Copy (youtu.be/…?si=…), YouTube Studio's address bar
+//            (studio.youtube.com/video/…/edit), or Share → Embed's code
+//   Vimeo    ⋮ → Copy link (vimeo.com/123456, or /123456/abcdef for an
+//            unlisted one), the address bar (also vimeo.com/manage/videos/…,
+//            /channels/…, /showcase/…/video/…), or ⋮ → Copy embed code
+// Returns { provider: 'youtube' | 'vimeo', id, url (tidied), embedUrl (for
+// the player) }, or null when it isn't a video on one of these.
 export function readVideoLink(text) {
-  const href = readLink(text);
+  const href = readLink(srcOfEmbedCode(text) ?? text);
   if (!href) return null;
   const url = new URL(href);
   const host = url.hostname.replace(/^(www\.|m\.)/, '');
   const path = url.pathname.split('/').filter(Boolean);
 
-  if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'youtu.be') {
+  if (YOUTUBE_HOSTS.includes(host)) {
     let id = null;
     if (host === 'youtu.be') id = path[0];
+    else if (host === 'studio.youtube.com') id = path[0] === 'video' ? path[1] : null;
     else if (path[0] === 'watch') id = url.searchParams.get('v');
     else if (['shorts', 'live', 'embed', 'v'].includes(path[0])) id = path[1];
     if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
@@ -597,12 +604,11 @@ export function readVideoLink(text) {
     };
   }
 
-  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
-    const nums = host === 'player.vimeo.com' ? path.slice(1) : path;
-    const i = nums.findIndex((p) => /^\d{5,}$/.test(p));
-    if (i === -1) return null;
-    const id = nums[i];
-    const hash = url.searchParams.get('h') || (/^[a-f0-9]{6,}$/i.test(nums[i + 1] ?? '') ? nums[i + 1] : null);
+  if (VIMEO_HOSTS.includes(host)) {
+    const found = vimeoIdOf(host, path);
+    if (!found) return null;
+    const { id } = found;
+    const hash = url.searchParams.get('h') || found.hash;
     return {
       provider: 'vimeo',
       id,
@@ -612,6 +618,67 @@ export function readVideoLink(text) {
   }
 
   return null;
+}
+
+const YOUTUBE_HOSTS = ['youtube.com', 'youtube-nocookie.com', 'youtu.be', 'studio.youtube.com', 'music.youtube.com'];
+const VIMEO_HOSTS = ['vimeo.com', 'player.vimeo.com'];
+const isNum = (s) => /^\d{5,}$/.test(s ?? '');
+const isHash = (s) => /^[a-f0-9]{6,}$/i.test(s ?? '');
+
+// Where a Vimeo address keeps the video's number (and an unlisted video's
+// hash). Folders, profiles, showcases and review pages have numbers too,
+// but they aren't a video's.
+function vimeoIdOf(host, path) {
+  const at = (i) => (isNum(path[i]) ? { id: path[i], hash: isHash(path[i + 1]) ? path[i + 1] : null } : null);
+  if (host === 'player.vimeo.com') return path[0] === 'video' ? at(1) : null;
+  if (path[0] === 'manage') return path[1] === 'videos' ? at(2) : null;
+  if (path[0] === 'showcase' || path[0] === 'album') return path[2] === 'video' ? at(3) : null;
+  if (path[0] === 'channels') return at(2);
+  if (path[0] === 'groups') return path[2] === 'videos' ? at(3) : null;
+  return at(0);
+}
+
+// The player's address in embed code (<iframe src="…">), or null when the
+// text isn't embed code
+function srcOfEmbedCode(text) {
+  const raw = String(text ?? '');
+  if (!/<iframe/i.test(raw)) return null;
+  const m = raw.match(/<iframe[^>]*?\ssrc\s*=\s*["']([^"']+)["']/i);
+  return m ? m[1].replace(/&amp;/g, '&').trim() : null;
+}
+
+// Why a pasted link isn't a video we can play, in the creator's words, or
+// null when it is one (or the box is empty). Says what to copy instead.
+export function whyNotVideoLink(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw || readVideoLink(raw)) return null;
+  const embed = srcOfEmbedCode(raw);
+  const href = readLink(embed ?? raw);
+  if (!href) {
+    return /<iframe/i.test(raw)
+      ? 'We couldn’t find the video in that embed code. You can paste the video’s link instead.'
+      : 'That doesn’t look like a link. You can copy it from your browser’s address bar.';
+  }
+  const url = new URL(href);
+  const host = url.hostname.replace(/^(www\.|m\.)/, '');
+  const path = url.pathname.split('/').filter(Boolean);
+
+  if (YOUTUBE_HOSTS.includes(host)) {
+    if (url.searchParams.get('list') || path[0] === 'playlist') return 'That’s a playlist. You can open one video from it and copy that video’s link.';
+    if (host === 'studio.youtube.com') return 'That’s a YouTube Studio page, not a video. You can click the video to open its details, then copy the address bar.';
+    if (path[0]?.startsWith('@') || ['channel', 'c', 'user'].includes(path[0]) || !path.length) {
+      return 'That’s a YouTube channel, not a video. You can open the video and copy the link from the address bar.';
+    }
+    return 'That YouTube link doesn’t point to a video. You can open the video and copy the link from the address bar.';
+  }
+  if (VIMEO_HOSTS.includes(host)) {
+    if (path.includes('review')) return 'That’s a Vimeo review link, which is only for feedback. In your Vimeo library, click ⋮ next to the video, then Copy link.';
+    if (path.includes('folder') || path.includes('folders') || path[0] === 'user' || path[0] === 'showcase' || path[0] === 'album') {
+      return 'That’s a Vimeo folder or page, not a video. In your Vimeo library, click ⋮ next to the video, then Copy link.';
+    }
+    return 'That Vimeo link doesn’t point to a video. In your Vimeo library, click ⋮ next to the video, then Copy link.';
+  }
+  return 'Only YouTube and Vimeo videos work here for now. For a video from anywhere else, you can upload the file instead.';
 }
 
 // ---------- Files from Cloud Storage ----------

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, ExternalLink, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ExternalLink, HelpCircle, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { assetsOf, addFile, fileById, formatBytes, formatOf, onStorageChange, uniqueName, usageOf } from '../data/cloudStorage';
-import { lessonKindOfFile, readLink, readVideoLink, updateLesson, LINK_MAX } from '../data/courses';
+import { lessonKindOfFile, readLink, readVideoLink, updateLesson, whyNotVideoLink, LINK_MAX } from '../data/courses';
 import ConfirmDialog from '../components/ConfirmDialog';
 import TextEditor, { TextView } from '../components/TextEditor';
 import CloudPicker from './CloudPicker';
@@ -29,8 +29,10 @@ import { KIND, KindTile } from './lessonKinds';
 //                 counts towards the 20 GB), with its progress here, then
 //                 becomes the lesson's. Storage full, or a file too big for
 //                 what's left, says so here instead.
-// Embedded video  a YouTube or Vimeo link (readVideoLink), checked as
-//                 it's pasted
+// Embedded video  a YouTube or Vimeo link, however it was copied (address
+//                 bar, Share, Copy link, embed code), checked as it's
+//                 pasted, with the player to try and where to find the
+//                 link (EmbedForm, below)
 // Text            the text editor (TextEditor.jsx)
 //
 // With something in it: a preview, then what can be done with it.
@@ -454,21 +456,42 @@ function NoPreview({ kind }) {
   );
 }
 
-// Embedded video: one box for a YouTube or Vimeo link, checked as it's pasted
+// Embedded video: one box for a YouTube or Vimeo link, checked as it's
+// pasted. Any link the creator is likely to copy works (the address bar,
+// Share, Vimeo's Copy link, or embed code); we turn it into the player.
+//
+//   Video link
+//   [ Paste a YouTube or Vimeo link            ]
+//   ✓ YouTube video. This is how students will see it.   (or why not)
+//   Before a video:  Where do I find the link?  [YouTube] [Vimeo]
+//                    1. … 2. … 3. …   (the steps for the one picked)
+//   With a video:    its player, then "Video not playing?" (opens the fixes
+//                    for that site's two real failures)
+//                                                   [Cancel] [Save video]
+//
+// The prototype can't tell whether a video is Private or limited to some
+// websites: the player says so itself, and the fixes are one click away.
+// The real product should ask YouTube's and Vimeo's oEmbed for the video
+// when it's pasted, and show the matching fix straight away.
 function EmbedForm({ initial, onSave, onCancel, onDirtyChange, onAskDiscard }) {
   const [text, setText] = useState(initial);
   const [tried, setTried] = useState(false);
   const dirty = text.trim() !== initial;
   const video = readVideoLink(text);
+  const [site, setSite] = useState(video?.provider ?? 'youtube'); // whose steps are showing
+  const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => onDirtyChange(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onDirtyChange(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (video) setSite(video.provider);
+    setHelpOpen(false);
+  }, [video?.embedUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const error = !video && (tried || (text.trim() && readLink(text)))
-    ? readLink(text)
-      ? 'This only works with YouTube or Vimeo links for now.'
-      : 'That doesn’t look like a link. You can copy it from the address bar, or the Share button on the video.'
-    : null;
+  // Say why not once they've tried to save, or as soon as it's clearly a
+  // link (or embed code) that isn't a video we can play
+  const raw = text.trim();
+  const error = !video && raw && (tried || readLink(raw) || /<iframe/i.test(raw)) ? whyNotVideoLink(raw) : null;
 
   const submit = (e) => {
     e.preventDefault();
@@ -482,7 +505,7 @@ function EmbedForm({ initial, onSave, onCancel, onDirtyChange, onAskDiscard }) {
         Video link
       </label>
       <p className="crs-field__help" id="lp-video-help">
-        You can paste a link from YouTube or Vimeo, like youtube.com/watch?v=… or vimeo.com/123456.
+        Paste the video’s link from YouTube or Vimeo. You don’t need the embed code: any link to the video works, and we’ll turn it into a player.
       </p>
       <input
         id="lp-video"
@@ -491,7 +514,7 @@ function EmbedForm({ initial, onSave, onCancel, onDirtyChange, onAskDiscard }) {
         inputMode="url"
         value={text}
         maxLength={LINK_MAX}
-        placeholder="https://youtube.com/watch?v=…"
+        placeholder="Paste a YouTube or Vimeo link"
         autoComplete="off"
         autoFocus // eslint-disable-line jsx-a11y/no-autofocus
         aria-describedby="lp-video-help lp-video-said"
@@ -504,12 +527,76 @@ function EmbedForm({ initial, onSave, onCancel, onDirtyChange, onAskDiscard }) {
       <p id="lp-video-said" className={video ? 'lp__ok' : 'lp__error'} aria-live="polite">
         {video ? (
           <>
-            <Check size={15} strokeWidth={3} aria-hidden="true" /> {PROVIDER[video.provider]} video. Students will watch it right here.
+            <Check size={15} strokeWidth={3} aria-hidden="true" /> {PROVIDER[video.provider]} video. This is how students will see it.
           </>
         ) : (
           error
         )}
       </p>
+
+      {video ? (
+        <>
+          <div className="lp__frame">
+            <iframe
+              key={video.embedUrl}
+              src={video.embedUrl}
+              title={`Preview of the ${PROVIDER[video.provider]} video`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </div>
+          <div className="lp__fix">
+            <button
+              type="button"
+              className="lp__fix-toggle"
+              aria-expanded={helpOpen}
+              aria-controls="lp-video-fix"
+              onClick={() => setHelpOpen((o) => !o)}
+            >
+              <HelpCircle size={15} aria-hidden="true" />
+              Video not playing in the preview?
+              <ChevronDown size={15} className="lp__fix-chev" aria-hidden="true" />
+            </button>
+            {helpOpen && (
+              <div id="lp-video-fix" className="lp__fix-body">
+                {FIXES[video.provider].map((f) => (
+                  <div key={f.fix} className="lp__fix-item">
+                    <p className="lp__fix-says">If the player says “{f.says.join('” or “')}”</p>
+                    <p className="lp__fix-do">{f.fix}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="lp__guide">
+          <div className="lp__guide-head">
+            <span className="lp__guide-title">Where do I find the link?</span>
+            <span className="lp__guide-sites" role="group" aria-label="Show the steps for">
+              {Object.keys(GUIDE).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className={`lp__guide-site ${site === p ? 'is-on' : ''}`}
+                  aria-pressed={site === p}
+                  onClick={() => setSite(p)}
+                >
+                  {PROVIDER[p]}
+                </button>
+              ))}
+            </span>
+          </div>
+          <ol className="lp__guide-steps">
+            {GUIDE[site].steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <p className="lp__guide-note">{GUIDE[site].note}</p>
+        </div>
+      )}
+
       <div className="tte__foot">
         <span className="tte__status" />
         <button type="button" className="crs-btn crs-btn--quiet crs-btn--small" onClick={() => (dirty ? onAskDiscard(onCancel) : onCancel())}>
@@ -522,3 +609,47 @@ function EmbedForm({ initial, onSave, onCancel, onDirtyChange, onAskDiscard }) {
     </form>
   );
 }
+
+// Where each site keeps the link, in the words on its own screens
+const GUIDE = {
+  youtube: {
+    steps: [
+      'Open the video on YouTube.',
+      'Copy the link from your browser’s address bar at the top. Or click Share under the video, then Copy.',
+      'Paste it in the box above.',
+    ],
+    note: 'Set the video to Public or Unlisted. Private videos won’t play for your students. Unlisted keeps it out of YouTube search.',
+  },
+  vimeo: {
+    steps: [
+      'In your Vimeo library, click ⋮ next to the video.',
+      'Click Copy link. Copy embed code works too. Or open the video and copy the link from your browser’s address bar.',
+      'Paste it in the box above.',
+    ],
+    note: 'Embed only, Unlisted and Public videos all play here.',
+  },
+};
+
+// The two failures that really happen, by what the player shows
+const FIXES = {
+  youtube: [
+    {
+      says: ['Video unavailable', 'This video is private'],
+      fix: 'The video is Private. In YouTube Studio, open the video, and under Visibility choose Unlisted (or Public). Then reload this page.',
+    },
+    {
+      says: ['Playback on other websites has been disabled'],
+      fix: 'In YouTube Studio, open the video, click Show more, and turn on Allow embedding.',
+    },
+  ],
+  vimeo: [
+    {
+      says: ['Because of its privacy settings, this video cannot be played here'],
+      fix: 'The video is set to play only on certain websites. In Vimeo, open the video’s privacy settings and, under where it can be embedded, choose Anywhere or add your academy’s website.',
+    },
+    {
+      says: ['Sorry, this video does not exist'],
+      fix: 'If it’s unlisted, the link needs its private code at the end. In your Vimeo library, click ⋮ next to the video, then Copy link, and paste that.',
+    },
+  ],
+};
