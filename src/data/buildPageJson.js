@@ -39,6 +39,9 @@ function formatTime(time) {
 // Text with one entry per line → a list, at most `max` entries
 const lines = (v, max) => text(v).split(/\n+/).map(text).filter(Boolean).slice(0, max);
 
+// '90 minutes' → '90 Minutes'
+const titleCase = (v) => text(v).replace(/\b([a-z])/g, (c) => c.toUpperCase());
+
 // '90 min' → '90 minutes'; '2 hours' stays as it is
 export const durationWords = (v) => text(v).replace(/\bmin\b\.?$/i, 'minutes');
 
@@ -52,8 +55,9 @@ export function methodFromHeadline(headline) {
 // The heading above the learning steps:
 //   their own (learnHeading), or
 //   with a method name (methodName from older saves, else the one their
-//   headline names): "Here's the 4-Step Ayurvedic Method you'll discover in 90 minutes"
-//   without:            "Here's what you'll discover in 90 minutes"
+//   headline names): "Here's the 4-Step Ayurvedic Method You'll Discover in 90 Minutes"
+//   without:            "Here's What You'll Discover in 90 Minutes"
+// Title Case, like the other section headings on the page.
 // The number is how many steps they've added, so it stays right.
 export function learnHeadingOf(a) {
   if (text(a.learnHeading)) return text(a.learnHeading);
@@ -61,19 +65,19 @@ export function learnHeadingOf(a) {
   const name = (text(a.methodName) || text(methodFromHeadline(a.headline)))
     .replace(/^the\s+/i, '')
     .replace(/^\d+[-\s]?step\s+/i, '');
-  const when = text(a.duration) ? ` in ${durationWords(a.duration)}` : '';
-  if (name && steps > 0) return `Here’s the ${steps}-Step ${name} you’ll discover${when}`;
-  if (name) return `Here’s the ${name} you’ll discover${when}`;
-  return `Here’s what you’ll discover${when}`;
+  const when = text(a.duration) ? ` in ${titleCase(durationWords(a.duration))}` : '';
+  if (name && steps > 0) return `Here’s the ${steps}-Step ${name} You’ll Discover${when}`;
+  if (name) return `Here’s the ${name} You’ll Discover${when}`;
+  return `Here’s What You’ll Discover${when}`;
 }
 
+// date + time both target event.start, so they're combined here
 // '150' → 150; 'No limit' or anything else → null
 const seatLimitOf = (v) => {
   const n = parseInt(text(v), 10);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-// date + time both target event.start, so they're combined here
 function buildEvent(a) {
   const date = text(a.date);
   const time = text(a.time);
@@ -175,12 +179,13 @@ export function buildPageJson(a, themeId = null) {
     },
 
     testimonials: {
+      title: 'Here’s What People Have to Say',
       items: cleanItems(a.testimonials, 'quote', ['quote', 'name', 'from', 'before', 'after', 'photo', 'source']),
     },
 
-    // "Join live and get these"
+    // "Join Live and Get These Bonuses" (section headings are Title Case)
     bonuses: {
-      title: text(a.format || 'Live') === 'Live' ? 'Join live and get these' : 'What you get',
+      title: text(a.format || 'Live') === 'Live' ? 'Join Live and Get These Bonuses' : 'What You Get',
       items: cleanItems(a.bonuses, 'title', ['title']).map((item) => item.title),
       // The line under the heading, built from their event details:
       // "Live on Zoom · 90 minutes" (Zoom, like the "Where" box at the end)
@@ -197,10 +202,12 @@ export function buildPageJson(a, themeId = null) {
     },
 
     // Built for them from the event and price
+    // The end of the heading gets the same brush underline as the headline
     finalCta: {
       title: text(a.duration)
         ? `You can keep guessing. Or you can spend ${durationWords(a.duration)} getting a clear plan.`
         : 'You can keep guessing. Or you can get a clear plan.',
+      highlight: 'a clear plan.',
       when: event.label,
       ctaLabel: pricing.ctaLabel,
     },
