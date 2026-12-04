@@ -59,15 +59,23 @@ export function answerSummary(question, answers, page) {
 
     // "Tue, 20 Oct at 7:00 pm IST · 60 min · English · Live"
     case 'eventDetails': {
-      const parts = [page.event.label, ...page.hero.details].filter(Boolean);
+      const seats = page.event.seatLimit ? `${page.event.seatLimit} seats` : null;
+      const parts = [page.event.label, ...page.hero.details, seats].filter(Boolean);
       return parts.length > 0 ? parts.join(' · ') : null;
     }
 
-    // "Paid · Button: Reserve my seat"
-    case 'pricing':
-      return isFilled(answers.pricing)
-        ? `${answers.pricing} · Button: ${page.pricing.ctaLabel}`
-        : null;
+    // "Paid · ₹499 (was ₹999) · Button: Reserve my seat"
+    case 'pricing': {
+      if (!isFilled(answers.pricing)) return null;
+      const { price, oldPrice } = page.pricing;
+      const amount =
+        answers.pricing === 'Paid' && price !== null
+          ? oldPrice !== null
+            ? `${formatPrice(price)} (was ${formatPrice(oldPrice)})`
+            : formatPrice(price)
+          : null;
+      return [answers.pricing, amount, `Button: ${page.pricing.ctaLabel}`].filter(Boolean).join(' · ');
+    }
 
         // "₹499 (was ₹999)"
     case 'priceDetails': {
@@ -78,6 +86,9 @@ export function answerSummary(question, answers, page) {
         : formatPrice(price);
     }
 
+    case 'guarantee':
+      return isFilled(answers.guarantee) ? (answers.guarantee === 'Yes' ? 'Money-back guarantee' : 'No guarantee') : null;
+
     // "Priya Raman · with photo"
     case 'hostDetails': {
       const { name, photo } = page.instructor;
@@ -85,11 +96,19 @@ export function answerSummary(question, answers, page) {
       return photo ? `${name} · with photo` : name;
     }
 
-    case 'learnings':
-      return listSummary(page.pillars.items, 'point', 'title');
+    // "4 problems: You earn well…, There's tension…"
+    case 'painPoints':
+      return listSummary(page.pain.items.map((t) => ({ text: t })), 'problem', 'text');
 
-    case 'personas':
-      return listSummary(page.personas.items, 'profile', 'title');
+    // "It's not bad luck… / That's what this webinar is for."
+    case 'turnaround':
+      return page.turn.lines.length > 0 ? page.turn.lines.join(' / ') : null;
+
+    case 'learnings':
+      return listSummary(page.pillars.items, 'step', 'title');
+
+    case 'bonuses':
+      return listSummary(page.bonuses.items.map((t) => ({ title: t })), 'item', 'title');
 
     case 'testimonials':
       return listSummary(page.testimonials.items, 'review', 'name');

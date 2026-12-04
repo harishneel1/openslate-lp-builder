@@ -25,16 +25,28 @@ const MOCKS = {
     { title: 'Reading your own floor plan', description: 'A simple way to check any home yourself' },
   ],
 
-  // Written to the visitor ("you"), so they recognise themselves.
-  // The first 2 prefill the list, the rest show under "More ideas".
-  personas: [
-    { title: 'The new homebuyer', text: "You're about to buy a home and want to know it's right before you sign." },
-    { title: 'The family building a house', text: 'You want the layout right from day one, not fixed later.' },
-    { title: 'The home where money won’t stay', text: 'You earn well, but money keeps leaving faster than it comes in.' },
-    { title: 'The home that feels tense', text: "There's constant friction at home and you can't say why." },
-    { title: 'The one who can’t break walls', text: 'You rent or live in a flat, so big changes aren’t an option.' },
-    { title: 'The curious learner', text: 'You want to understand Vasthu yourself, not depend on someone else.' },
+  // Pain points, written to the visitor ("You…") so they recognise themselves.
+  // The real version drafts these from the "What are they struggling with?" answer.
+  painPoints: [
+    { text: 'You earn well, but by the 20th of the month the money is already gone.' },
+    { text: 'There’s tension at home most evenings, and nobody can say why.' },
+    { text: 'You’ve spent on remedies and pujas, and nothing really changed.' },
+    { text: 'You walk into your own home and it doesn’t feel restful.' },
+    { text: 'You’re about to buy or build, and you’re worried you’ll get it wrong.' },
+    { text: 'Every expert says something different, and you don’t know whom to trust.' },
   ],
+
+  // What they get. The session itself comes first, built from their answers.
+  bonuses: (a) =>
+    [
+      { title: [a.duration, a.format === 'Pre-recorded' ? 'recorded session' : 'live session'].filter(Boolean).join(' ') },
+      a.format !== 'Pre-recorded' && { title: 'Live Q&A: ask your own questions' },
+      { title: 'A one-page checklist to check your own home' },
+      { title: 'A room-by-room map of the common mistakes' },
+      { title: 'The recording, to watch again later' },
+      { title: 'A 7-day plan to make your first changes' },
+    ].filter(Boolean),
+
   // Built from their answers, so answers are never made up.
   // Questions we have no answer for yet are left out.
   faqs: (a) =>
@@ -96,6 +108,8 @@ export function getSuggestions(questionId, answers, batch = 0) {
 //   { core_promise, options: [{ angle, pick, headline, subheadline }] }
 // angle is one of: 'outcome' | 'pain' | 'method_or_proof'
 // pick is true on exactly one option: the one the AI recommends
+// headlineHighlight: the words to mark, copied exactly from the headline
+// (the promise or the method name). They can change it on the screen.
 //
 // round: 0 for the first set, 1+ each time they press "Write 3 new ones".
 // For the real call, send the headlines they've already seen so the
@@ -107,16 +121,19 @@ const HEADLINE_SETS = [
       angle: 'outcome',
       pick: true,
       headline: 'Fix the Vasthu mistakes that block money in your home, without breaking a single wall',
+      headlineHighlight: 'without breaking a single wall',
       subheadline: 'A webinar for families who want money to stay and calm at home, using simple changes to placement, colour and objects.',
     },
     {
       angle: 'pain',
       headline: 'Money keeps leaving and home feels tense? Your Vasthu may be why',
+      headlineHighlight: 'Your Vasthu may be why',
       subheadline: 'Learn to spot the common mistakes in your own home and the simple fixes you can do this weekend.',
     },
     {
       angle: 'method_or_proof',
       headline: 'What 3,000 homes taught me about Vasthu and money',
+      headlineHighlight: '3,000 homes',
       subheadline: 'In this webinar, I share the same room-by-room checks I use with every family, built on 15 years of practice.',
     },
   ],
@@ -124,17 +141,20 @@ const HEADLINE_SETS = [
     {
       angle: 'outcome',
       headline: 'Bring money and calm back into your home with simple Vasthu fixes',
+      headlineHighlight: 'simple Vasthu fixes',
       subheadline: 'For families who have spent on remedies before, with nothing to break or rebuild. Just changes you can make yourself.',
     },
     {
       angle: 'pain',
       pick: true,
       headline: 'Earning well but money never stays? Check these spots in your home first',
+      headlineHighlight: 'Check these spots',
       subheadline: 'A webinar on the Vasthu mistakes most families miss, and how to correct them without construction.',
     },
     {
       angle: 'method_or_proof',
       headline: 'The room-by-room Vasthu check I use in every home I visit',
+      headlineHighlight: 'room-by-room Vasthu check',
       subheadline: 'Go through your entrance, kitchen, bedroom and money corner with me, and leave knowing exactly what to change.',
     },
   ],
@@ -150,5 +170,52 @@ export function getHeadlinePairs(answers, round = 0) {
         options,
       });
     }, 1200);
+  });
+}
+// ------------------------------------------------------------
+// The turnaround (the strip after their problems), written as pairs
+// like the headline: { turnText, turnLast, pick }. The keys are the
+// screen's field ids, so the picker fills the right boxes.
+// The real version writes these from their struggle and approach
+// answers, and never blames the visitor.
+// round: 0 for the first set, 1+ for "Write 3 new ones".
+// ------------------------------------------------------------
+const TURNAROUND_SETS = [
+  [
+    {
+      pick: true,
+      turnText: 'It’s not bad luck, and it’s not your fault. Nobody ever showed you how your home affects your money.',
+      turnLast: 'That’s what this webinar is for.',
+    },
+    {
+      turnText: 'You’ve tried remedies that cost a lot and changed nothing. The problem was never you. It was the advice.',
+      turnLast: 'In this webinar, you’ll finally see what really works.',
+    },
+    {
+      turnText: 'You don’t need to break walls or spend lakhs. You just need to know where to look.',
+      turnLast: 'That’s exactly what I’ll show you.',
+    },
+  ],
+  [
+    {
+      pick: true,
+      turnText: 'You’re not doing anything wrong. You were just never taught the simple rules that keep money in a home.',
+      turnLast: 'That’s what this webinar is for.',
+    },
+    {
+      turnText: 'Every expert told you something different, so of course you’re confused. It’s not your fault.',
+      turnLast: 'Let me make it simple for you.',
+    },
+    {
+      turnText: 'Small mistakes at home add up over the years. Once you can spot them, they’re easy to fix.',
+      turnLast: 'In 90 minutes, you’ll know how.',
+    },
+  ],
+];
+
+export function getTurnaroundPairs(answers, round = 0) {
+  const options = TURNAROUND_SETS[round % TURNAROUND_SETS.length];
+  return new Promise((resolve) => {
+    setTimeout(() => resolve({ options }), 1000);
   });
 }

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Pencil, Plus, Sparkles, Trash2, User, X } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ArrowRight, ImagePlus, Pencil, Plus, RotateCcw, Sparkles, Trash2, User, X } from 'lucide-react';
 import { getSuggestions } from '../data/mockSuggestions';
+import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
+import { learnHeadingOf } from '../data/buildPageJson';
 import { readPhoto } from '../utils/readPhoto';
 import { initials } from '../utils/initials';
 import googleIcon from '../assets/google-g.svg'; // Google's official "G" icon
@@ -158,13 +160,78 @@ export function ItemPicture({ name, photo, source, onChange }) {
 // A list the creator edits: learnings, personas, reviews, FAQs.
 // With suggest: true, AI ideas sit below to add, and a first visit opens
 // with one empty card to fill in. Nothing is ever put in the list for them.
-// minItems only decides when Next unlocks (see QuestionFlow), never how many
-// cards a screen starts with.
+// minItems only decides when Next unlocks (see QuestionFlow). startItems sets
+// how many empty cards a first visit opens with (reviews start with 2).
 // With suggest: false (reviews) it's a plain list.
 // Each card is numbered by its place in the list ("Point 1", "Point 2"),
 // using itemLabel; removing one renumbers the rest.
 // A list with a picture field (reviews) shows the picture beside the fields
 // marked besidePicture (name, who they are); the rest go full width below.
+// The heading above the learning steps (question.headingBox): shown
+// written, with an Edit button that turns it into a box (Save / Cancel).
+// Until they edit it, it's built for them (learnHeadingOf: the method
+// their headline names, the step count, the length), so it keeps up as
+// steps change. Once edited it's theirs (learnHeading); "Use the
+// automatic heading" goes back.
+function LearnHeadingInput({ answers, onChange }) {
+  const own = String(answers.learnHeading ?? '').trim();
+  const automatic = learnHeadingOf({ ...answers, learnHeading: '' });
+  const shown = own || automatic;
+  const [draft, setDraft] = useState(null); // text while editing, else null
+
+  const save = () => {
+    const text = String(draft ?? '').trim();
+    // Empty, or the automatic text unchanged, keeps it automatic
+    onChange(text === '' || text === automatic ? '' : text, 'learnHeading');
+    setDraft(null);
+  };
+
+  return (
+    <div className="items__heading">
+      <span className="items__heading-label">Section heading</span>
+      {draft === null ? (
+        <div className="items__heading-row">
+          <p className="items__heading-text">{shown}</p>
+          <button type="button" className="items__heading-edit" onClick={() => setDraft(shown)}>
+            <Pencil size={14} /> Edit
+          </button>
+        </div>
+      ) : (
+        <>
+          <textarea
+            className="qinput__text items__heading-input"
+            rows={2}
+            value={draft}
+            maxLength={100}
+            autoFocus
+            onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                save();
+              }
+              if (e.key === 'Escape') setDraft(null);
+            }}
+          />
+          <div className="items__heading-actions">
+            <button type="button" className="items__heading-save" onClick={save}>
+              Save
+            </button>
+            <button type="button" className="spick__link" onClick={() => setDraft(null)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+      {own && draft === null && (
+        <button type="button" className="spick__link items__heading-link" onClick={() => onChange('', 'learnHeading')}>
+          <RotateCcw size={14} /> Use the automatic heading
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ItemsInput({ question, answers, onChange }) {
   const {
     id: questionId,
@@ -177,10 +244,19 @@ export default function ItemsInput({ question, answers, onChange }) {
   } = question;
 
   const list = Array.isArray(answers[questionId]) ? answers[questionId] : [];
-  const fields = itemFields.filter((f) => f.type !== 'image');
+  // hidden: kept on older items, never asked for (a review's "Who they are")
+  const fields = itemFields.filter((f) => f.type !== 'image' && !f.hidden);
   const photoField = itemFields.find((f) => f.type === 'image'); // optional picture per item
   const besideFields = photoField ? fields.filter((f) => f.besidePicture) : [];
-  const belowFields = fields.filter((f) => !besideFields.includes(f));
+  // Fields with `group` sit side by side behind one optional link
+  // (a review's Before → Now), opened per item
+  const belowFields = fields.filter((f) => !besideFields.includes(f) && !f.group);
+  const groupFields = fields.filter((f) => f.group);
+  const [openGroups, setOpenGroups] = useState(() => new Set());
+  const groupOpen = (item) => openGroups.has(item.id) || groupFields.some((f) => isFilled(item[f.id]));
+
+  // Tells the example panel which part to highlight (focusPart, else the field id)
+  const focusPart = (id) => window.dispatchEvent(new CustomEvent(EXAMPLE_FOCUS_EVENT, { detail: { fieldId: id } }));
 
   // One empty card on the first visit; coming back keeps their list
   const [firstVisit] = useState(answers[questionId] === undefined);
@@ -196,8 +272,9 @@ export default function ItemsInput({ question, answers, onChange }) {
   // None go into the list on their own.
   useEffect(() => {
     // A first visit opens with a single empty card to fill in
-    if (firstVisit && suggest) {
-      onChange([blankItem(fields)]);
+    // startItems: how many empty cards a first visit opens with (reviews: 2)
+    if (firstVisit && (suggest || question.startItems)) {
+      onChange(Array.from({ length: question.startItems ?? 1 }, () => blankItem(fields)));
     }
     if (!suggest) return;
     let cancelled = false;
@@ -286,10 +363,15 @@ export default function ItemsInput({ question, answers, onChange }) {
           onClick={(e) => e.target === e.currentTarget && focusAtEnd(boxId)}
         >
           <label htmlFor={boxId} className="items__caption">{f.label}</label>
-          <textarea
+          {/* Side-by-side fields (a review's Before → Now) stay one line,
+              so both boxes keep the same height; long text scrolls inside */}
+          {(() => {
+            const Box = f.group ? 'input' : 'textarea';
+            return (
+          <Box
             id={boxId}
-            rows={1}
-            className={`items__input ${isFirst ? 'items__input--lead' : ''}`}
+            {...(f.group ? { type: 'text' } : { rows: 1 })}
+            className={`items__input ${isFirst ? 'items__input--lead' : ''} ${f.group ? 'items__input--line' : ''}`}
             value={item[f.id] ?? ''}
             maxLength={f.maxLength}
             placeholder={f.example ? `e.g. ${f.example}` : ''}
@@ -300,8 +382,11 @@ export default function ItemsInput({ question, answers, onChange }) {
               }
             }}
             onChange={(e) => updateItem(item.id, { [f.id]: e.target.value.replace(/\n/g, ' ') })}
+            onFocus={() => focusPart(f.focusPart ?? f.id)}
             onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           />
+            );
+          })()}
           {/* Shows on hover and while typing */}
           <button
             type="button"
@@ -319,6 +404,8 @@ export default function ItemsInput({ question, answers, onChange }) {
 
   return (
     <div className="items">
+      {question.headingBox && <LearnHeadingInput answers={answers} onChange={onChange} />}
+
       {/* ---------- Their list ---------- */}
       {list.length > 0 && (
         <div className="items__list">
@@ -342,6 +429,7 @@ export default function ItemsInput({ question, answers, onChange }) {
               {/* Reviews: picture on the left, name and who they are beside it */}
               {photoField && (
                 <div className="items__person">
+                  <div className="items__picwrap" onPointerDownCapture={() => focusPart('photo')}>
                   <ItemPicture
                     name={item[(besideFields[0] ?? fields[0]).id]}
                     photo={item[photoField.id] ?? ''}
@@ -353,6 +441,7 @@ export default function ItemsInput({ question, answers, onChange }) {
                       })
                     }
                   />
+                  </div>
                   {besideFields.length > 0 && (
                     <div className="items__person-fields">
                       {besideFields.map((f) => renderField(item, f))}
@@ -362,6 +451,35 @@ export default function ItemsInput({ question, answers, onChange }) {
               )}
 
               {belowFields.map((f) => renderField(item, f))}
+
+              {/* Before → Now: one link until it's opened (or filled) */}
+              {groupFields.length > 0 &&
+                (groupOpen(item) ? (
+                  <div className="items__pair">
+                    {groupFields.map((f, i) => (
+                      <Fragment key={f.id}>
+                        {/* A round arrow badge in its own column between the boxes */}
+                        {i > 0 && (
+                          <span className="items__pair-arrow" aria-hidden="true">
+                            <ArrowRight size={14} strokeWidth={2.5} />
+                          </span>
+                        )}
+                        <div className="items__pair-cell">{renderField(item, f)}</div>
+                      </Fragment>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="items__group-link"
+                    onClick={() => {
+                      setOpenGroups((s) => new Set(s).add(item.id));
+                      focusPart(groupFields[0].focusPart ?? groupFields[0].id);
+                    }}
+                  >
+                    <Plus size={14} /> {question.groupLink ?? 'Add more'}
+                  </button>
+                ))}
             </div>
           ))}
         </div>
@@ -375,6 +493,8 @@ export default function ItemsInput({ question, answers, onChange }) {
         <Plus size={16} /> {question.addLabel ?? 'Add your own'}
       </button>
       {atMax && <p className="items__note">{maxItems} is the most for this section.</p>}
+      {/* listNote(list): a screen's own nudge about the list (reviews: add one more to make pairs) */}
+      {!atMax && question.listNote?.(list) && <p className="items__note">{question.listNote(list)}</p>}
 
       {/* ---------- More ideas ---------- */}
       {status === 'error' && (

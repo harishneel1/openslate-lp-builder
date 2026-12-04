@@ -417,3 +417,129 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
+/* ---------- Section heading (What you'll learn) ---------- */
+.items__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.items__heading-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* The heading, with Edit at the end of the row */
+.items__heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.items__heading-text {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.items__heading-edit {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-tint);
+  border-radius: var(--radius-pill);
+}
+
+.items__heading-input {
+  padding: 12px 14px;
+  font-size: 16px;
+  resize: none;
+}
+
+.items__heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.items__heading-save {
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+}
+
+.items__heading-link {
+  font-size: 13px;
+}
+
+/* ---------- Before → Now (a review's optional pair) ---------- */
+.items__picwrap {
+  display: contents;
+}
+
+.items__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.items__pair-cell {
+  min-width: 0;
+}
+
+/* Both boxes the same height, whatever's typed */
+.items__pair-cell .items__field,
+.items__pair-cell .items__box {
+  height: 100%;
+}
+
+.items__input--line {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The round arrow badge between Before and Now */
+.items__pair-arrow {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  justify-self: center;
+  width: 26px;
+  height: 26px;
+  color: #e07a2c;
+  background: #fff3e6;
+  border: 1px solid #f3c79d;
+  border-radius: 50%;
+}
+
+.items__group-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary);
+}

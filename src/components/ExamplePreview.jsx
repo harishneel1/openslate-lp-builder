@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
-import { referenceImage, referenceAnnotations } from '../data/referenceAnnotations';
+import { referenceImage, referenceAnnotations, EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import './ExamplePreview.css';
 
 // ---------- Layout (pixels) ----------
@@ -21,7 +21,22 @@ const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
 // box, a pill naming it, and a bubble saying why it matters.
 // Returns null when the question has no annotation.
 export default function ExamplePreview({ questionId }) {
-  const note = referenceAnnotations[questionId];
+  // A screen with several boxes (headline + subheadline) can highlight just
+  // the one being typed in: its inputs send EXAMPLE_FOCUS_EVENT with a field
+  // id, and the annotation's parts[fieldId] is shown instead of the whole.
+  const [focused, setFocused] = useState(null);
+  useEffect(() => {
+    setFocused(null);
+    const onFocus = (e) => setFocused(e.detail?.fieldId ?? null);
+    window.addEventListener(EXAMPLE_FOCUS_EVENT, onFocus);
+    return () => window.removeEventListener(EXAMPLE_FOCUS_EVENT, onFocus);
+  }, [questionId]);
+  const whole = referenceAnnotations[questionId];
+  // Before anything's focused: the part named by defaultPart (the box that
+  // starts with the cursor), or the whole section
+  const part = whole?.parts?.[focused] ?? whole?.parts?.[whole?.defaultPart] ?? null;
+  const note = part ? { ...whole, ...part } : whole;
+  const markKey = `${questionId}-${part ? focused ?? 'default' : 'all'}`;
   const viewportRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
@@ -129,7 +144,7 @@ export default function ExamplePreview({ questionId }) {
               <div className="ex__spot" style={box} />
 
               {/* Box, arrows and bubbles fade in once the page has moved */}
-              <div className="ex__marks" key={questionId}>
+              <div className="ex__marks" key={markKey}>
                 <svg className="ex__svg" width={w} height={stageH} aria-hidden="true">
                   <defs>
                     <marker
@@ -176,7 +191,7 @@ export default function ExamplePreview({ questionId }) {
       </div>
 
       {outside && (
-        <p className="ex__tip ex__tip--below" key={questionId}>
+        <p className="ex__tip ex__tip--below" key={markKey}>
           {note.tip}
         </p>
       )}

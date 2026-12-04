@@ -20,7 +20,7 @@ import {
   webinarWhen,
   withSeriesIds,
 } from '../data/webinar';
-import { addSignup } from '../data/webinarSignups';
+import { addSignup, attendingOf } from '../data/webinarSignups';
 import './PreviewPage.css';
 
 // Full-screen preview of one funnel's landing page, opened in a new tab
@@ -239,7 +239,15 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
           ) : pageId === 'signup' ? (
             <SignupDesign answers={funnel.answers} contract={ownContract(funnel)} onRegister={canRegister ? register : null} />
           ) : (
-            <SimpleDesign page={page} theme={getTheme(resolvedId)} signupHref={canRegister ? pageHref('signup') : null} />
+            <SimpleDesign
+              page={page}
+              theme={getTheme(resolvedId)}
+              signupHref={canRegister ? pageHref('signup') : null}
+              // Real sign-ups against the seat limit, once it's published
+              seatsTaken={funnel.publishedAt ? attendingOf(funnelId).length : null}
+              // Real people who signed up, for the "Priya registered" pop-up (newest first)
+              recentSignups={funnel.publishedAt ? attendingOf(funnelId).slice(0, 10) : []}
+            />
           )}
         </div>
       </main>

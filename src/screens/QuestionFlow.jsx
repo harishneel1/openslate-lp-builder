@@ -263,7 +263,8 @@ export default function QuestionFlow({
                 onShow={footnote.show}
               />
             ) : (
-              question.question
+              // questionFor(answers): a title that depends on earlier answers (live or recorded)
+              question.questionFor?.(answers) ?? question.question
             )}
             {question.info && <InfoTip info={question.info} />}
           </h1>

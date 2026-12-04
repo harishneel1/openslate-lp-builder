@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Check, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUp, Check, Highlighter, RefreshCw, RotateCcw, Sparkles, X } from 'lucide-react';
+import { highlightRange, withHighlight, wordRange } from '../utils/highlight';
 import { getHeadlinePairs } from '../data/mockSuggestions';
+import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import './QuestionInput.css';   // reuses .qinput__text, .qinput__blank, .qinput__label
 import './SuggestionPicker.css'; // reuses the suggestion panel, cards and links
 import './HeadlinePicker.css';
@@ -9,15 +11,163 @@ const isFilled = (v) => String(v ?? '').trim() !== '';
 const COUNT_FROM_END = 20; // only show the character count this close to the limit
 
 
-// Headline and the line under it, on one screen.
-// Two boxes at the top; AI pairs below. Picking a pair fills both boxes.
-// Each box still saves under its own id (headline, subheadline),
-// so the page, the preview and the funnel name work as before.
+// Two boxes on one screen, with AI pairs below. Picking a pair fills both boxes.
+// Used for the headline + the line under it, and for the turnaround.
+// Each box saves under its own field id. A pair's keys are those ids,
+// e.g. { headline, subheadline } or { turnText, turnLast }.
+// Optional on the question:
+//   getPairs(answers, round)  where the pairs come from (default: headlines)
+//   loadingLabel              shown while they're written
+//   prefill(answers)          values for empty boxes on arrival (e.g. older saves)
+// A field with highlight: true lets them mark one phrase (select words,
+// then tap Highlight or press Cmd/Ctrl+B). It's saved on its own under
+// `${field.id}Highlight` (headline → headlineHighlight), and a pair can
+// bring one with it, so suggestions arrive already highlighted.
+
+// The styles a mirror needs to wrap text exactly like the textarea
+const MIRROR_STYLES = [
+  'boxSizing', 'width', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight',
+  'letterSpacing', 'wordSpacing', 'textTransform', 'paddingTop', 'paddingRight', 'paddingBottom',
+  'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+];
+const copyStyles = (from, to) => {
+  const cs = getComputedStyle(from);
+  MIRROR_STYLES.forEach((k) => {
+    to.style[k] = cs[k];
+  });
+};
+
+// Where the selected words start inside the textarea, in px from its
+// top-left. The whole text goes in the probe, so it wraps like the box.
+function caretPoint(textarea, index, end) {
+  const probe = document.createElement('div');
+  copyStyles(textarea, probe);
+  Object.assign(probe.style, {
+    position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
+    borderStyle: 'solid', top: '0', left: '-9999px',
+  });
+  probe.textContent = textarea.value.slice(0, index);
+  const mark = document.createElement('span');
+  mark.textContent = textarea.value.slice(index, end);
+  probe.appendChild(mark);
+  probe.appendChild(document.createTextNode(textarea.value.slice(end)));
+  document.body.appendChild(probe);
+  const point = { top: mark.offsetTop - textarea.scrollTop, left: mark.offsetLeft };
+  document.body.removeChild(probe);
+  return point;
+}
+
+// A textarea with one highlighted phrase drawn behind its text.
+// The mirror underneath wraps the same text the same way; the textarea on
+// top has a clear background, so the marker shows through.
+function HighlightTextarea({ value, phrase, onPhrase, textareaRef, className, ...rest }) {
+  const mirrorRef = useRef(null);
+  const [tool, setTool] = useState(null); // { top, left, range, remove } while words are selected
+
+  // Keep the mirror's font, padding and width in step with the box
+  useLayoutEffect(() => {
+    const box = textareaRef.current;
+    const mirror = mirrorRef.current;
+    if (!box || !mirror) return undefined;
+    const sync = () => {
+      copyStyles(box, mirror);
+      mirror.style.height = `${box.offsetHeight}px`;
+      mirror.scrollTop = box.scrollTop;
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [textareaRef]);
+
+  const current = highlightRange(value, phrase);
+
+  // Selected words → where to show the floating button, and what it does
+  const readSelection = () => {
+    const box = textareaRef.current;
+    if (!box || document.activeElement !== box) return setTool(null);
+    const range = wordRange(box.value, box.selectionStart, box.selectionEnd);
+    if (!range) return setTool(null);
+    const overlaps = current && range.start < current.end && range.end > current.start;
+    const at = caretPoint(box, range.start, range.end);
+    setTool({
+      top: Math.max(at.top - 40, -44),
+      left: Math.min(Math.max(at.left - 8, 0), box.clientWidth - 170),
+      range,
+      remove: Boolean(overlaps),
+    });
+  };
+
+  const apply = (t = tool) => {
+    if (!t) return;
+    onPhrase(t.remove ? '' : value.slice(t.range.start, t.range.end));
+    setTool(null);
+  };
+
+  return (
+    <div className="hpick__hl">
+      <div ref={mirrorRef} className="hpick__mirror" aria-hidden="true">
+        {withHighlight(value, phrase, 'hpick__mark')}
+        {'\u200b'}
+      </div>
+      <textarea
+        {...rest}
+        ref={textareaRef}
+        className={`${className} hpick__hl-input`}
+        value={value}
+        onSelect={readSelection}
+        onBlur={() => setTool(null)}
+        onScroll={(e) => {
+          if (mirrorRef.current) mirrorRef.current.scrollTop = e.target.scrollTop;
+          setTool(null);
+        }}
+        onKeyDown={(e) => {
+          // Cmd+B / Ctrl+B, like bold in Docs or WhatsApp
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+            e.preventDefault();
+            const box = e.currentTarget;
+            const range = wordRange(box.value, box.selectionStart, box.selectionEnd);
+            if (!range) return;
+            const overlaps = current && range.start < current.end && range.end > current.start;
+            apply({ range, remove: Boolean(overlaps) });
+            return;
+          }
+          rest.onKeyDown?.(e);
+        }}
+      />
+      {tool && (
+        <button
+          type="button"
+          className="hpick__tool"
+          style={{ top: tool.top, left: tool.left }}
+          // Keeps the selection: the box doesn't lose focus on press
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => apply()}
+        >
+          {tool.remove ? <X size={14} /> : <Highlighter size={14} />}
+          {tool.remove ? 'Remove highlight' : 'Highlight'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function HeadlinePicker({ question, answers, onChange, onSubmit }) {
   const [titleField, subField] = question.fields;
+  const getPairs = question.getPairs ?? getHeadlinePairs;
+  // Where a field's highlighted phrase is saved, if it has one
+  const hlKey = (f) => (f.highlight ? `${f.id}Highlight` : null);
+  const hlKeys = [titleField, subField].map(hlKey).filter(Boolean);
   const current = {
     [titleField.id]: answers[titleField.id] ?? '',
     [subField.id]: answers[subField.id] ?? '',
+    ...Object.fromEntries(hlKeys.map((k) => [k, answers[k] ?? ''])),
+  };
+  // Saves a pair (or their own draft): both texts and any highlights
+  const fillFrom = (o) => {
+    onChange(o[titleField.id], titleField.id);
+    onChange(o[subField.id], subField.id);
+    hlKeys.forEach((k) => onChange(o[k] ?? '', k));
   };
 
   const [options, setOptions] = useState([]);
@@ -28,14 +178,23 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
   const subRef = useRef(null);
 
   const matches = (o) =>
-    o.headline === current[titleField.id] && o.subheadline === current[subField.id];
+    o[titleField.id] === current[titleField.id] && o[subField.id] === current[subField.id];
+
+  // Fill empty boxes from prefill (once, on arrival)
+  useEffect(() => {
+    if (!question.prefill) return;
+    const values = question.prefill(answers);
+    [titleField, subField].forEach((f) => {
+      if (!isFilled(answers[f.id]) && isFilled(values[f.id])) onChange(values[f.id], f.id);
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // First set on arrival; a fresh set each time they press "Write 3 new ones"
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
 
-    getHeadlinePairs(answers, round)
+    getPairs(answers, round)
       .then(({ options: pairs }) => {
         if (cancelled) return;
         // Our pick goes first, like on the other suggestion screens
@@ -57,29 +216,37 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
     };
   }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleType = (id) => (e) => {
+  const handleType = (field) => (e) => {
     const text = e.target.value.replace(/\n/g, ' ');
-    onChange(text, id);
-    setOwnDraft({ ...current, [id]: text });
+    const draft = { ...current, [field.id]: text };
+    onChange(text, field.id);
+    // Typed the highlighted words away: the highlight goes with them
+    const k = hlKey(field);
+    if (k && current[k] && !highlightRange(text, current[k])) {
+      onChange('', k);
+      draft[k] = '';
+    }
+    setOwnDraft(draft);
+  };
+
+  const setPhrase = (field) => (phrase) => {
+    onChange(phrase, hlKey(field));
+    setOwnDraft({ ...current, [hlKey(field)]: phrase });
   };
 
   // Fill both boxes, then put the cursor at the end of the headline
   // so it's obvious the text now lives in the boxes and can be edited
   const usePair = (o) => {
-    onChange(o.headline, titleField.id);
-    onChange(o.subheadline, subField.id);
+    fillFrom(o);
     requestAnimationFrame(() => {
       const box = titleRef.current;
       if (!box) return;
       box.focus();
-      box.setSelectionRange(o.headline.length, o.headline.length);
+      box.setSelectionRange(o[titleField.id].length, o[titleField.id].length);
     });
   };
 
-  const bringBack = () => {
-    onChange(ownDraft[titleField.id], titleField.id);
-    onChange(ownDraft[subField.id], subField.id);
-  };
+  const bringBack = () => fillFrom(ownDraft);
 
   const loading = status === 'loading';
   const canRestore =
@@ -91,33 +258,75 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
   const renderBox = (field, ref, onEnter, isTitle) => {
     const value = current[field.id];
     const showCount = field.maxLength && value.length >= field.maxLength - COUNT_FROM_END;
+    const k = hlKey(field);
+    const boxProps = {
+      autoFocus: isTitle,
+      rows: 2,
+      className: `qinput__text qinput__blank spick__textarea ${isTitle ? 'hpick__title' : 'hpick__sub'}`,
+      maxLength: field.maxLength,
+      placeholder: field.placeholder,
+      onChange: handleType(field),
+      // Tells the example panel which box to highlight
+      onFocus: () => window.dispatchEvent(new CustomEvent(EXAMPLE_FOCUS_EVENT, { detail: { fieldId: field.id } })),
+      onKeyDown: (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onEnter();
+        }
+      },
+    };
+    const phrase = k && highlightRange(value, current[k]) ? current[k] : '';
     return (
-      <label className="qinput__field hpick__field">
-        <span className="qinput__label">{field.label}</span>
-        <textarea
-          ref={ref}
-          autoFocus={isTitle}
-          rows={2}
-          className={`qinput__text qinput__blank spick__textarea ${
-            isTitle ? 'hpick__title' : 'hpick__sub'
-          }`}
-          value={value}
-          maxLength={field.maxLength}
-          placeholder={field.placeholder}
-          onChange={handleType(field.id)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              onEnter();
-            }
-          }}
-        />
-        {showCount && (
-          <span className="spick__count hpick__count">
-            {value.length}/{field.maxLength}
-          </span>
+      <div className="qinput__field hpick__field">
+        <label className="qinput__label" htmlFor={`hpick-${field.id}`}>{field.label}</label>
+        {k ? (
+          <HighlightTextarea
+            {...boxProps}
+            id={`hpick-${field.id}`}
+            value={value}
+            phrase={phrase}
+            onPhrase={setPhrase(field)}
+            textareaRef={ref}
+          />
+        ) : (
+          <textarea {...boxProps} id={`hpick-${field.id}`} ref={ref} value={value} />
         )}
-      </label>
+        {(k || showCount) && (
+          <div className="hpick__under">
+            {/* What's highlighted, or how to highlight */}
+            {k ? (
+              phrase ? (
+                <span className="hpick__hint">
+                  Highlighted:
+                  {/* A tag with a ✕, like a filter tag: the ✕ removes the highlight */}
+                  <span className="hpick__tag">
+                    <Highlighter size={13} aria-hidden="true" />
+                    <span className="hpick__tag-text">{phrase}</span>
+                    <button
+                      type="button"
+                      className="hpick__tag-x"
+                      aria-label="Remove highlight"
+                      title="Remove highlight"
+                      onClick={() => setPhrase(field)('')}
+                    >
+                      <X size={12} strokeWidth={2.5} />
+                    </button>
+                  </span>
+                </span>
+              ) : (
+                <span className="hpick__hint">Tip: select words to highlight them.</span>
+              )
+            ) : (
+              <span />
+            )}
+            {showCount && (
+              <span className="spick__count hpick__count">
+                {value.length}/{field.maxLength}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
     );
   };
 
@@ -148,7 +357,7 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
           <p className="spick__heading">
             <Sparkles size={16} />
             {loading
-              ? 'Writing headlines from your answers…'
+              ? question.loadingLabel ?? 'Writing headlines from your answers…'
               : 'OpenSlate AI Suggestions!'}
           </p>
 
@@ -172,8 +381,10 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
                     >
                       {/* Styled like the top of their page: big line, then the line under it */}
                       <span className="hpick__pair">
-                        <span className="hpick__headline">{o.headline}</span>
-                        <span className="hpick__subheadline">{o.subheadline}</span>
+                        <span className="hpick__headline">
+                          {withHighlight(o[titleField.id], hlKey(titleField) && o[hlKey(titleField)], 'hpick__mark')}
+                        </span>
+                        <span className="hpick__subheadline">{o[subField.id]}</span>
                       </span>
 
                       <span className="spick__footer">

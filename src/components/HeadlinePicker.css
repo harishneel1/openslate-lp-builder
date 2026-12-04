@@ -46,3 +46,141 @@
 .hpick__skeleton .spick__bar:first-child {
   height: 14px;
 }
+/* ---------- Highlighting a phrase (the headline) ---------- */
+/* The box's own background moves to the wrapper, so the marker drawn
+   by the mirror underneath shows through the clear textarea */
+.hpick__hl {
+  position: relative;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+.hpick__hl-input {
+  position: relative;
+  z-index: 1;
+  display: block;
+  background: transparent !important;
+}
+
+.hpick__mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: transparent;
+  border-style: solid;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+/* Same as on the page: a hand-drawn gold brush stroke under the words.
+   Vertical padding on an inline mark doesn't change how lines wrap,
+   so the mirror still lines up with the box. */
+.hpick__mark {
+  color: inherit;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 50 3, 120 3, 198 6' stroke='%23e9b949' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") bottom / 100% 7px no-repeat;
+  padding-bottom: 5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* In the suggestion cards the words also turn green, like the page */
+.hpick__headline .hpick__mark {
+  color: #4a6a2a;
+}
+
+.hpick__mirror .hpick__mark {
+  color: transparent;
+}
+
+/* The floating button above the selected words */
+.hpick__tool {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  background: #1f1f1f;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  animation: hpick-tool-in 0.12s ease-out;
+}
+
+.hpick__tool:hover {
+  background: #000;
+}
+
+@keyframes hpick-tool-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Under the box: what's highlighted (or the tip), and the count */
+.hpick__under {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.hpick__hint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.hpick__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 5px 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5a4410;
+  background: #fff7e0;
+  border: 1px solid #f0d58a;
+  border-radius: 999px;
+}
+
+.hpick__tag-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hpick__tag-x {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: #5a4410;
+  background: #f3e1a6;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.hpick__tag-x:hover {
+  color: #fff;
+  background: #b8861b;
+}

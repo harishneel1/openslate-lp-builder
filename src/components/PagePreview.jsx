@@ -1,15 +1,19 @@
 import { useEffect, useRef } from 'react';
-import { CalendarDays, Clock, Globe, Video, Check } from 'lucide-react';
+import { CalendarDays, Clock, Globe, Video, Check, Users } from 'lucide-react';
 import PreviewFrame from './PreviewFrame';
 import { landingSections, defaultCtaLabel } from '../data/webinarQuestions';
+import { learnHeadingOf } from '../data/buildPageJson';
+import { numbersOf, qualificationsOf } from '../data/hostStats';
 import { initials } from '../utils/initials';
 import googleIcon from '../assets/google-g.svg';
 import './PagePreview.css';
+import { withHighlight } from '../utils/highlight';
 
 const isFilled = (v) =>
   Array.isArray(v) ? v.length > 0 : String(v ?? '').trim() !== '';
 
-// Lists (learnings, personas...) only count entries whose main field is filled
+
+// Lists (learnings, pain points...) only count entries whose main field is filled
 const filledItems = (list, key) =>
   Array.isArray(list) ? list.filter((item) => isFilled(item?.[key])) : [];
 
@@ -37,7 +41,7 @@ function renderHero(a) {
   if (!isFilled(a.headline)) return null;
   return (
     <>
-      <h1 className="pv__headline">{a.headline}</h1>
+      <h1 className="pv__headline">{withHighlight(a.headline, a.headlineHighlight, 'pv__mark')}</h1>
       {isFilled(a.subheadline) && <p className="pv__sub">{a.subheadline}</p>}
     </>
   );
@@ -50,6 +54,7 @@ function renderEvent(a) {
     isFilled(a.duration) && { icon: Clock, text: a.duration },
     isFilled(a.language) && { icon: Globe, text: a.language },
     isFilled(a.format) && { icon: Video, text: a.format },
+    Number(a.seatLimit) > 0 && { icon: Users, text: `${a.seatLimit} seats` },
   ].filter(Boolean);
 
   if (!chips.length) return null;
@@ -80,16 +85,47 @@ function renderCta(a) {
   );
 }
 
+function renderPain(a) {
+  const items = filledItems(a.painPoints, 'text');
+  if (!items.length) return null;
+  return (
+    <>
+      <h2 className="pv__h2">Does this sound familiar?</h2>
+      <div className="pv__stack">
+        {items.map((item, i) => (
+          <div key={i} className="pv__card">{item.text}</div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function renderTurn(a) {
+  // The two boxes, or the three lines older webinars saved
+  const lines = (isFilled(a.turnText) || isFilled(a.turnLast)
+    ? [a.turnText, a.turnLast]
+    : [a.turnLine1, a.turnLine2, a.turnLine3]
+  ).filter(isFilled);
+  if (!lines.length) return null;
+  return (
+    <div className="pv__turn">
+      {lines.map((line, i) => (
+        <p key={i} className={i === lines.length - 1 ? 'pv__turn-last' : ''}>{line}</p>
+      ))}
+    </div>
+  );
+}
+
 function renderLearn(a) {
   const items = filledItems(a.learnings, 'title');
   if (!items.length) return null;
   return (
     <>
-      <h2 className="pv__h2">What you'll learn</h2>
+      <h2 className="pv__h2">{learnHeadingOf(a)}</h2>
       <ul className="pv__list">
         {items.map((item, i) => (
           <li key={i} className="pv__item">
-            <Check size={15} className="pv__check" />
+            <span className="pv__step">{i + 1}</span>
             <div>
               <strong>{item.title}</strong>
               {isFilled(item.description) && <p className="pv__muted">{item.description}</p>}
@@ -97,24 +133,6 @@ function renderLearn(a) {
           </li>
         ))}
       </ul>
-    </>
-  );
-}
-
-function renderAudience(a) {
-  const items = filledItems(a.personas, 'title');
-  if (!items.length) return null;
-  return (
-    <>
-      <h2 className="pv__h2">Who it's for</h2>
-      <div className="pv__stack">
-        {items.map((p, i) => (
-          <div key={i} className="pv__card">
-            <strong>{p.title}</strong>
-            {isFilled(p.text) && <p className="pv__muted">{p.text}</p>}
-          </div>
-        ))}
-      </div>
     </>
   );
 }
@@ -138,6 +156,22 @@ function renderHost(a) {
             {isFilled(a.hostRole) && <p className="pv__muted">{a.hostRole}</p>}
           </div>
         </div>
+        {qualificationsOf(a).length > 0 && (
+          <div className="pv__chips">
+            {qualificationsOf(a).map((c) => (
+              <span key={c} className="pv__chip">{c}</span>
+            ))}
+          </div>
+        )}
+        {numbersOf(a).length > 0 && (
+          <div className="pv__stats">
+            {numbersOf(a).map((n) => (
+              <span key={`${n.value}-${n.label}`}>
+                <strong>{n.value}</strong> {n.label}
+              </span>
+            ))}
+          </div>
+        )}
         {isFilled(a.hostBio) && <p className="pv__bio">{a.hostBio}</p>}
       </div>
     </>
@@ -172,11 +206,34 @@ function renderProof(a) {
             <p>“{t.quote}”</p>
             <div className="pv__reviewer">
               <ReviewerPicture review={t} />
-              <p className="pv__muted">{[t.name, t.from].filter(isFilled).join(', ')}</p>
+              <div>
+                <p className="pv__muted">{[t.name, t.from].filter(isFilled).join(', ')}</p>
+                {isFilled(t.before) && isFilled(t.after) && (
+                  <p className="pv__muted">{t.before} → now: {t.after}</p>
+                )}
+              </div>
             </div>
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+function renderBonuses(a) {
+  const items = filledItems(a.bonuses, 'title');
+  if (!items.length) return null;
+  return (
+    <>
+      <h2 className="pv__h2">{a.format === 'Pre-recorded' ? 'What you get' : 'Join live and get these'}</h2>
+      <ul className="pv__list">
+        {items.map((item, i) => (
+          <li key={i} className="pv__item">
+            <Check size={15} className="pv__check" />
+            <div>{item.title}</div>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -216,10 +273,12 @@ const RENDERERS = {
   hero: renderHero,
   event: renderEvent,
   cta: renderCta,
+  pain: renderPain,
+  turn: renderTurn,
   learn: renderLearn,
-  audience: renderAudience,
   host: renderHost,
   proof: renderProof,
+  bonuses: renderBonuses,
   faq: renderFaq,
   finalCta: renderFinalCta,
 };
@@ -229,9 +288,10 @@ const PLACEHOLDERS = {
   hero: 'hero',
   cta: 'button',
   finalCta: 'button',
+  pain: 'list',
   learn: 'list',
-  audience: 'list',
   proof: 'list',
+  bonuses: 'list',
   faq: 'list',
 };
 

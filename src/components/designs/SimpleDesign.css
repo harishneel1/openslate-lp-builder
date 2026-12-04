@@ -30,6 +30,16 @@
   letter-spacing: var(--sd-tracking);
 }
 
+/* The phrase they highlighted in the headline: accent colour with a
+   hand-drawn gold brush stroke under it (each line gets its own stroke) */
+.sd__mark {
+  color: var(--sd-accent);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 50 3, 120 3, 198 6' stroke='%23e9b949' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") bottom / 100% 0.26em no-repeat;
+  padding-bottom: 0.08em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 .sd__sub {
   max-width: 46ch;
   margin-top: 14px;
@@ -139,6 +149,14 @@
   border-radius: var(--sd-button-radius);
 }
 
+/* Button text and its arrow sit together */
+.sd__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* ---------- Centred hero (Sunrise) ---------- */
 .sd--hero-centered .sd__hero {
   justify-items: center;
@@ -155,13 +173,6 @@
   text-align: left;
 }
 
-/* TEMPORARY placeholder for the sections still to come */
-.sd__todo {
-  padding: 40px 22px;
-  font-size: 14px;
-  text-align: center;
-  color: var(--sd-muted);
-}
 
 /* ---------- Wide (desktop frame) ---------- */
 @container (min-width: 700px) {
@@ -208,4 +219,638 @@
 .sd__button--link:focus-visible {
   outline: 3px solid var(--sd-accent);
   outline-offset: 3px;
+}
+/* ------------------------------------------------------------
+   The sections below the hero, in the order of Sudharsan's page.
+   Themes can colour the strips with band-* tokens (herbal does);
+   without them, they fall back to soft, accent and page.
+   ------------------------------------------------------------ */
+
+/* ---------- Urgency bar (top) ---------- */
+.sd__topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 9px 16px;
+  font-size: 13px;
+  color: var(--sd-band-deep-text, var(--sd-accent-text));
+  background: var(--sd-band-deep, var(--sd-accent));
+}
+
+.sd__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sd__live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4d4d;
+}
+
+.sd__seats {
+  color: var(--sd-bar, inherit);
+}
+
+/* ---------- Hero additions ---------- */
+.sd__eyebrow {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sd-soft-text);
+  background: var(--sd-soft);
+  border-radius: var(--sd-chip-radius);
+}
+
+.sd__boxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sd__box {
+  padding: 8px 12px;
+  background: var(--sd-soft);
+  border-radius: var(--sd-chip-radius);
+}
+
+.sd__box dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sd-soft-text);
+}
+
+.sd__box dd {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Button + trust line share one block, so the line is exactly as wide
+   as the button: first item on its left edge, second on its right edge */
+.sd__cta-stack {
+  display: inline-grid;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.sd__cta-stack > .sd__button {
+  width: 100%;
+}
+
+.sd__trust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sd-muted);
+}
+
+.sd__trust-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.sd__trust-icon {
+  flex-shrink: 0;
+  color: var(--sd-accent);
+}
+
+.sd__trust-dot {
+  flex-shrink: 0;
+  width: 3px;
+  height: 3px;
+  margin: 0 10px 0 12px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+@container (max-width: 768px) {
+  .sd__trust { font-size: 12.5px; }
+  .sd__trust-item { gap: 4px; }
+  .sd__trust-dot { margin: 0 6px 0 8px; }
+}
+
+/* Very small phones: stack the two, no dot */
+@container (max-width: 359px) {
+  .sd__trust { flex-direction: column; gap: 4px; }
+  .sd__trust-dot { display: none; }
+}
+
+/* ---------- Recent sign-ups pop-up ---------- */
+.sd__toast {
+  position: fixed;
+  left: 16px;
+  bottom: 84px; /* above the bar at the bottom */
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 300px;
+  padding: 9px 14px 9px 9px;
+  background: var(--sd-card-bg);
+  border: 1px solid var(--sd-line);
+  border-radius: var(--sd-radius);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 10px 26px rgba(0, 0, 0, 0.14);
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.sd__toast--shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sd__toast-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-weight: 700;
+  color: var(--sd-accent-text);
+  background: var(--sd-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--sd-soft);
+}
+
+.sd__toast-body {
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.sd__toast-line {
+  font-size: 14px;
+  color: var(--sd-muted);
+}
+
+.sd__toast-line strong {
+  color: var(--sd-text);
+}
+
+.sd__toast-time {
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sd-soft-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd__toast,
+  .sd__toast--shown {
+    transform: none;
+    transition: opacity 0.3s ease;
+  }
+}
+
+/* ---------- Section strips ---------- */
+.sd__band {
+  padding: 48px 22px;
+  background: var(--sd-page);
+}
+
+.sd__band--soft {
+  background: var(--sd-band-soft, var(--sd-soft));
+}
+
+.sd__band--ivory {
+  background: var(--sd-band-ivory, var(--sd-page));
+}
+
+.sd__band--deep {
+  color: var(--sd-band-deep-text, var(--sd-accent-text));
+  background: var(--sd-band-deep, var(--sd-accent));
+}
+
+.sd__inner {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.sd__h2 {
+  margin-bottom: 24px;
+  font-family: var(--sd-display);
+  font-size: 26px;
+  font-weight: var(--sd-display-weight);
+  line-height: 1.2;
+  letter-spacing: var(--sd-tracking);
+  text-align: center;
+}
+
+/* A heading with a short line under it (bonuses: "Live on Zoom · 90 minutes") */
+.sd__h2--tight {
+  margin-bottom: 6px;
+}
+
+.sd__h2-sub {
+  margin: 0 0 24px;
+  font-size: 15px;
+  text-align: center;
+  opacity: 0.75;
+}
+
+.sd__h2--left {
+  margin-bottom: 6px;
+  text-align: left;
+}
+
+.sd__h3 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sd__muted {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--sd-muted);
+}
+
+/* ---------- Does this sound familiar? ---------- */
+.sd__pain {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.sd__pain-item {
+  padding: 14px 16px 14px 44px;
+  position: relative;
+  font-size: 16px;
+  background: var(--sd-card-bg);
+  border: var(--sd-card-border);
+  border-radius: var(--sd-radius);
+}
+
+.sd__pain-item::before {
+  content: '?';
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sd-accent-text);
+  background: var(--sd-accent);
+  border-radius: 50%;
+}
+
+/* ---------- Turnaround ---------- */
+.sd__turn {
+  text-align: center;
+}
+
+.sd__turn p {
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+.sd__turn .sd__turn-last {
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--sd-bar, inherit);
+}
+
+/* ---------- Numbered steps ---------- */
+.sd__steps {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+}
+
+.sd__step {
+  display: flex;
+  gap: 16px;
+  padding: 18px;
+  background: var(--sd-card-bg);
+  border: var(--sd-card-border);
+  border-radius: var(--sd-radius);
+}
+
+.sd__step-num {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-family: var(--sd-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--sd-accent-text);
+  background: var(--sd-highlight, var(--sd-accent));
+  border-radius: 50%;
+}
+
+/* ---------- Teacher ---------- */
+.sd__teacher {
+  display: grid;
+  gap: 24px;
+}
+
+.sd__teacher-side {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.sd__teacher-photo {
+  width: 180px;
+  height: 180px;
+  object-fit: cover;
+  border-radius: var(--sd-radius);
+}
+
+.sd__teacher-photo--initials {
+  display: grid;
+  place-items: center;
+  font-size: 48px;
+  font-weight: 800;
+  color: var(--sd-accent-text);
+  background: var(--sd-accent);
+}
+
+.sd__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+}
+
+.sd__badges li {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sd-soft-text);
+  background: var(--sd-soft);
+  border-radius: var(--sd-chip-radius);
+}
+
+.sd__role {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sd-muted);
+}
+
+.sd__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+  list-style: none;
+}
+
+.sd__stats li {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sd-highlight, var(--sd-accent));
+  background: var(--sd-card-bg);
+  border: var(--sd-card-border);
+  border-radius: var(--sd-radius);
+}
+
+.sd__para {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.sd__signoff {
+  margin-top: 14px;
+  font-style: italic;
+  font-weight: 600;
+  color: var(--sd-muted);
+}
+
+/* The number big, the word small: "4,500+ students" */
+.sd__stats strong {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* ---------- Reviews ---------- */
+.sd__reviews {
+  display: grid;
+  gap: 14px;
+}
+
+.sd__review {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: var(--sd-card-bg);
+  border: var(--sd-card-border);
+  border-radius: var(--sd-radius);
+}
+
+.sd__reviewer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sd__reviewer-pic {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--sd-soft-text);
+  background: var(--sd-soft);
+  border-radius: 50%;
+}
+
+.sd__change {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--sd-muted);
+}
+
+.sd__change strong {
+  color: var(--sd-accent);
+}
+
+.sd__quote {
+  font-size: 15px;
+}
+
+/* ---------- What they get ---------- */
+.sd__bonuses {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 22px;
+  list-style: none;
+  background: var(--sd-card-bg);
+  border: var(--sd-card-border);
+  border-radius: var(--sd-radius);
+}
+
+.sd__bonuses li {
+  display: flex;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.sd__tick {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--sd-icon);
+}
+
+/* ---------- FAQ ---------- */
+.sd__faq {
+  display: grid;
+  gap: 10px;
+}
+
+.sd__faq-item {
+  padding: 14px 18px;
+  background: var(--sd-card-bg);
+  border: var(--sd-card-border);
+  border-radius: var(--sd-radius);
+}
+
+.sd__faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.sd__faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.sd__faq-icon {
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+
+.sd__faq-item[open] .sd__faq-icon {
+  transform: rotate(180deg);
+}
+
+/* ---------- Final call to action ---------- */
+.sd__final {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.sd__final .sd__h2 {
+  margin-bottom: 0;
+}
+
+.sd__final .sd__boxes {
+  width: 100%;
+}
+
+
+/* ---------- Bar that stays at the bottom ---------- */
+.sd__sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  color: var(--sd-text);
+  background: var(--sd-card-bg);
+  border-top: 1px solid var(--sd-line);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.08);
+}
+
+.sd__sticky-left {
+  display: grid;
+}
+
+.sd__sticky-when {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sd-muted);
+}
+
+.sd__sticky-price {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.sd__sticky-price s {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sd-muted);
+}
+
+.sd__button--small {
+  padding: 10px 16px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+@container (min-width: 700px) {
+  .sd__band {
+    padding: 72px 48px;
+  }
+
+  .sd__h2 {
+    font-size: 34px;
+  }
+
+  .sd__boxes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sd__hero .sd__boxes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sd__steps,
+  .sd__reviews {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sd__teacher {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .sd__teacher-photo {
+    width: 220px;
+    height: 260px;
+  }
+
+  .sd__sticky {
+    justify-content: center;
+    gap: 32px;
+  }
 }

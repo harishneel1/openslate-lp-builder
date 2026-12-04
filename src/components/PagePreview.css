@@ -381,3 +381,57 @@ background: #3a3a3a;
 .pv__reviewer .pv__muted {
   margin-top: 0;
 }
+
+/* ---------- Sudharsan-style sections ---------- */
+/* The turnaround: a dark strip right after the pain points */
+.pv__section--turn {
+  color: #fff;
+  background: #3a3a3a;
+  text-align: center;
+}
+
+.pv__turn p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.pv__turn .pv__turn-last {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+/* Numbered steps in "What you'll learn" */
+.pv__step {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: #555;
+  border-radius: 50%;
+}
+
+/* The host's numbers: "4,500+ students" */
+.pv__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.pv__host-grid > .pv__chips {
+  margin-top: 10px;
+}
+
+/* The headline's highlighted phrase */
+.pv__mark {
+  color: inherit;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 50 3, 120 3, 198 6' stroke='%23e9b949' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") bottom / 100% 0.3em no-repeat;
+  padding-bottom: 0.18em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

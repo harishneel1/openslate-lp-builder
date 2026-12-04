@@ -1,3 +1,5 @@
+import { getTurnaroundPairs } from './mockSuggestions';
+import { splitStats } from './hostStats';
 // ------------------------------------------------------------
 // Sections of an opinionated webinar landing page, in order.
 // themeSection: which section `type` in the theme JSON this renders
@@ -7,10 +9,14 @@ export const landingSections = [
   { id: 'hero', name: 'Headline', themeSection: 'hero' },
   { id: 'event', name: 'Event details', themeSection: 'hero' },
   { id: 'cta', name: 'Sign-up button', themeSection: 'hero' },
+  // The flow below follows Sudharsan's yoga page, now the default for every niche:
+  // pain → turnaround → method → teacher → reviews → bonuses → FAQ → final button
+  { id: 'pain', name: 'Does this sound familiar?', themeSection: 'pain' },
+  { id: 'turn', name: 'The turnaround', themeSection: 'turn' },
   { id: 'learn', name: "What you'll learn", themeSection: 'pillars' },
-  { id: 'audience', name: "Who it's for", themeSection: 'personas' },
   { id: 'host', name: 'About you, the host', themeSection: 'instructor' },
   { id: 'proof', name: 'Reviews', themeSection: 'testimonials' },
+  { id: 'bonuses', name: 'What they get', themeSection: 'bonuses' },
   { id: 'faq', name: 'Common questions', themeSection: 'faq' },
   { id: 'finalCta', name: 'Final sign-up button', themeSection: 'finalCta', auto: true },
 ];
@@ -39,6 +45,32 @@ function twoWeeksFromToday() {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// How many items have their main field filled
+const filledCount = (list, key) =>
+  (Array.isArray(list) ? list : []).filter((item) => String(item?.[key] ?? '').trim() !== '').length;
+
+// The hover on a locked Next for "at least `min`, in pairs" lists:
+// counts what's missing. 3 of 4 → "Add 1 more problem to continue (4 needed)",
+// 5 → "Add 1 more problem to continue (6 needed)", 0 → "Add 4 problems…"
+// An odd count past the minimum names both ways out:
+// 5 → "Add 1 more or remove 1. Problems show in pairs (4 or 6)."
+const pairsHint = (n, min, noun, pairs) => {
+  if (n >= min && n % 2 === 1) return oddNote(noun, pairs);
+  const diff = min - n;
+  return `Add ${diff}${n > 0 ? ' more' : ''} ${noun}${diff === 1 ? '' : 's'} to continue (${min} needed)`;
+};
+const oddNote = (noun, pairs) =>
+  `Add 1 more or remove 1. ${noun[0].toUpperCase()}${noun.slice(1)}s show in pairs${pairs ? ` (${pairs})` : ''}.`;
+
+// Reviews: how many have anything typed (started) and how many have
+// both a name and what they said (done)
+const reviewCounts = (list) => {
+  const items = Array.isArray(list) ? list : [];
+  const has = (v) => String(v ?? '').trim() !== '';
+  const started = items.filter((t) => has(t?.name) || has(t?.quote) || has(t?.before) || has(t?.after) || has(t?.photo));
+  return { started: started.length, done: started.filter((t) => has(t.name) && has(t.quote)).length };
+};
 
 export const webinarQuestions = [
   // ---------- About you (context for AI + theme picks) ----------
@@ -161,11 +193,14 @@ export const webinarQuestions = [
         placeholder: 'Pick one below, or write your own',
         maxLength: 120,
         required: true,
+        // They can mark one phrase (saved as headlineHighlight); the page
+        // shows it with a marker, like "4-Step Ayurvedic Method"
+        highlight: true,
       },
       {
         id: 'subheadline',
         target: 'hero.subtitle',
-        label: 'The line under the headline',
+        label: 'Subheadline',
         placeholder: 'A line that backs up your headline',
         maxLength: 200,
         required: true,
@@ -244,11 +279,34 @@ export const webinarQuestions = [
         default: 'Live',
         required: true,
       },
+      {
+        // Shows "62 of 150 seats claimed" at the top of the page, counted
+        // from real sign-ups (never a made-up number)
+        id: 'seatLimit',
+        card: 'Format',
+        target: 'event.seatLimit',
+        type: 'choice',
+        label: 'Seats',
+        options: ['No limit', '50', '100', '150', '200', '500'],
+        default: 'No limit',
+        required: true,
+        // Hidden for now: it moves to its own "get more sign-ups" step later.
+        // Saved limits still work; new webinars default to No limit.
+        hidden: true,
+      },
     ],
     required: true,
   },
 
   // ---------- 3. Price & sign-up button ----------
+  // Free or paid, the price (only for Paid) and the button text, on one
+  // screen. The price boxes appear under Paid; a discount only if ticked
+  // (PriceWithDiscount in CallDetailsInput.jsx, as in Contracts and the
+  // 1:1 call). Saved as before:
+  //   no discount   price = the price, oldPrice = ''
+  //   discount      oldPrice = the price (shown crossed out),
+  //                 price = the discounted price (what they pay)
+  // `fields` describes what's saved, for buildPageJson and the review rows.
   {
     id: 'pricing',
     reviewLabel: 'Free or paid',
@@ -257,32 +315,24 @@ export const webinarQuestions = [
     question: 'Is it free or paid?',
     options: ['Free', 'Paid'],
     buttonText: true,
-    required: true,
-  },
-    // The price, and a discount only if they tick it, as in Contracts and
-  // the 1:1 call (PriceWithDiscount in CallDetailsInput.jsx). Saved as before:
-  //   no discount   price = the price, oldPrice = ''
-  //   discount      oldPrice = the price (shown crossed out),
-  //                 price = the discounted price (what they pay)
-  // `fields` describes what's saved, for buildPageJson and the review rows.
-  {
-    id: 'priceDetails',
-    reviewLabel: 'Price',
-    section: 'cta',
-    type: 'priceDiscount',
-    ids: { price: 'price', compare: 'oldPrice' },
+    // The price boxes, shown when they pick Paid
+    priceWhen: 'Paid',
+    priceIds: { price: 'price', compare: 'oldPrice' },
     priceLabel: 'Price',
-    question: 'Set your price',
-    helper: 'You can change it any time.',
-    nextHint: (answers) =>
-      String(answers.oldPrice ?? '').trim() !== '' ? 'Add a discounted price lower than your price, or untick it' : 'Add your price to continue',
-    showIf: { field: 'pricing', equals: 'Paid' },
-    // A price, and a discount (if ticked) lower than it
+    // Free: done. Paid: a price, and a discount (if ticked) lower than it
     isComplete: (answers) => {
+      if (answers.pricing === 'Free') return true;
+      if (answers.pricing !== 'Paid') return false;
       const pay = Number(answers.price) || 0;
       const regular = Number(answers.oldPrice) || 0;
       return pay > 0 && (regular === 0 || pay < regular);
     },
+    nextHint: (answers) =>
+      !answers.pricing
+        ? 'Pick free or paid to continue'
+        : String(answers.oldPrice ?? '').trim() !== ''
+          ? 'Add a discounted price lower than your price, or untick it'
+          : 'Add your price to continue',
     fields: [
       {
         id: 'price',
@@ -290,20 +340,106 @@ export const webinarQuestions = [
         type: 'number',
         label: 'What people pay',
         example: '499',
-        required: true,
       },
       {
         id: 'oldPrice',
         target: 'pricing.oldPrice',
         type: 'number',
         label: 'Price before the discount (shown crossed out)',
-        required: false,
       },
     ],
     required: true,
   },
 
-  // ---------- 4. What you'll learn ----------
+  // Shown under the sign-up buttons as "100% money-back guarantee".
+  // Only when they say yes: it's a promise they have to keep.
+  {
+    id: 'guarantee',
+    reviewLabel: 'Money-back guarantee',
+    section: 'cta',
+    type: 'choice',
+    question: 'Do you offer a money-back guarantee?',
+    helper: 'Almost no one asks for their money back, but the promise helps more people say yes. It shows under your sign-up buttons.',
+    options: ['Yes', 'No'],
+    recommended: 'Yes', // gets a "Recommended" tag on its button
+    default: 'Yes',
+    showIf: { field: 'pricing', equals: 'Paid' },
+    required: true,
+  },
+
+  // ---------- 4. Does this sound familiar? ----------
+  {
+    id: 'painPoints',
+    reviewLabel: 'Their problems',
+    section: 'pain',
+    target: 'pain.items',
+    type: 'items',
+    question: 'What problems do your customers face?',
+    helper: 'Write 4 or 6 problems. Start each one with "You", like "You wake up tired every day." Stuck? Tap an idea below.',
+    mainField: 'text',
+    itemLabel: 'Problem', // cards read "Problem 1", "Problem 2"
+    itemFields: [
+      { id: 'text', label: 'The problem', example: 'You wake up tired every day.', maxLength: 140 },
+    ],
+    // 4 or 6, so they line up in pairs on the page. Opens with 4 empty
+    // cards; tapping an idea fills the next empty one.
+    startItems: 4,
+    minItems: 4,
+    maxItems: 6,
+    suggest: true,
+    suggestLabel: 'problems', // "Writing problems from your answers…"
+    required: true,
+    isComplete: (a) => {
+      const n = filledCount(a.painPoints, 'text');
+      return n >= 4 && n % 2 === 0;
+    },
+    nextHint: (a) => pairsHint(filledCount(a.painPoints, 'text'), 4, 'problem', '4 or 6'),
+    listNote: (list) => {
+      const n = filledCount(list, 'text');
+      return n > 4 && n % 2 === 1 ? oddNote('problem', '4 or 6') : null;
+    },
+  },
+
+  // ---------- 5. The turnaround (the dark strip after the problems) ----------
+  // Works like the headline screen: two boxes, and 3 written versions to pick
+  // from, built from their struggle and approach answers (getTurnaroundPairs).
+  // Older webinars saved three lines (turnLine1-3); prefill carries them over.
+  {
+    id: 'turnaround',
+    reviewLabel: 'It’s not their fault',
+    section: 'turn',
+    type: 'headlinePair',
+    question: 'Tell your customers it’s not their fault',
+    helper: 'This shows right after their problems. Pick one from below or write your own.',
+    nextHint: 'Fill in both boxes to continue',
+    getPairs: getTurnaroundPairs,
+    loadingLabel: 'Writing these from your answers…',
+    prefill: (a) => ({
+      turnText: [a.turnLine1, a.turnLine2].map((v) => String(v ?? '').trim()).filter(Boolean).join(' '),
+      turnLast: String(a.turnLine3 ?? '').trim() || 'That’s what this webinar is for.',
+    }),
+    fields: [
+      {
+        id: 'turnText',
+        target: 'turn.lines',
+        label: 'What you tell them',
+        placeholder: 'e.g. It’s not bad luck, and it’s not your fault. Nobody showed you how this really works.',
+        maxLength: 180,
+        required: true,
+      },
+      {
+        id: 'turnLast',
+        target: 'turn.lines',
+        label: 'Your last line',
+        placeholder: 'That’s what this webinar is for.',
+        maxLength: 90,
+        required: true,
+      },
+    ],
+    required: true,
+  },
+
+  // ---------- 6. What you'll learn ----------
   {
     id: 'learnings',
     reviewLabel: "What they'll learn",
@@ -311,44 +447,26 @@ export const webinarQuestions = [
     target: 'pillars.items',
     type: 'items',
     question: 'What will people learn?',
-    helper: 'Add 3 to 7 things people will learn. Stuck? Pick from the ideas below.',
+    // Shown on the page as numbered steps: "Here's what you'll discover in 90 min"
+    helper: 'Add 3 to 7 steps or ideas, in the order you’ll teach them. They show as numbered steps. Stuck? Pick from the ideas below.',
     mainField: 'title', // an item counts once this is filled
-    itemLabel: 'Point', // cards read "Point 1", "Point 2"
+    itemLabel: 'Step', // cards read "Step 1", "Step 2"
     itemFields: [
       { id: 'title', label: 'Title', example: 'The money corner of your home', maxLength: 60 },
       { id: 'description', label: 'One line about it', example: 'Where it is, and what should never be kept there', maxLength: 100 },
     ],
     minItems: 3,
     maxItems: 7,
+    // The section heading, shown above the steps (LearnHeadingInput in ItemsInput):
+    // Built from the method their headline names → "Here's the 4-Step Ayurvedic
+    // Method you'll discover in 90 minutes"; learnHeading, once they edit it, replaces it.
+    headingBox: true,
     suggest: true,
     suggestLabel: 'learning points',
     required: true,
   },
 
-  // ---------- 5. Who it's for ----------
-    {
-    id: 'personas',
-    reviewLabel: "Who it's for",
-    section: 'audience',
-    target: 'personas.items',
-    mainField: 'title',
-    itemLabel: 'Person', // cards read "Person 1", "Person 2"
-    type: 'items',
-    question: 'Who is this webinar for?',
-        helper: 'Describe 2 to 4 kinds of people this is for. Stuck? Pick from the ideas below.',
-    itemFields: [
-      { id: 'title', label: 'Who they are', example: 'The new homeowner', maxLength: 40 },
-      { id: 'text', label: 'Their situation', example: "You've just moved in and want to start right.", maxLength: 90 },
-    ],
-    minItems: 2,
-    maxItems: 4,
-    suggest: true,
-    suggestLabel: 'profiles', // "Writing profiles from your answers…"
-    required: true,
-  },
-
-  // ---------- 6. Host ----------
-    // ---------- 6. Host (one screen) ----------
+    // ---------- 7. Host (one screen) ----------
   {
     id: 'hostDetails',
     reviewLabel: 'About the speaker',
@@ -376,18 +494,48 @@ export const webinarQuestions = [
         required: true,
       },
       {
+        id: 'hostRole',
+        target: 'instructor.role',
+        type: 'text',
+        label: 'Your title',
+        example: 'Yoga Therapist · Founder, Sudharsan Yoga',
+        maxLength: 80,
+      },
+      {
+        // One short box each, "+ Add another" up to 4 (ListField)
+        id: 'hostQualifications',
+        target: 'instructor.credentials',
+        type: 'list',
+        label: 'Qualifications',
+        example: 'M.Sc in Yoga, SVYASA University',
+        maxLength: 70,
+        max: 4,
+        // Older saves: one big box, one per line
+        fromOld: (a) => (String(a.hostCredentials ?? '').trim() ? String(a.hostCredentials).split(/\n+/).map((t) => t.trim()).filter(Boolean).slice(0, 4) : null),
+      },
+      {
+        // Number + word, side by side, up to 3 (PairsField)
+        id: 'hostNumbers',
+        target: 'instructor.stats',
+        type: 'pairs',
+        label: 'Your numbers (optional)',
+        examples: ['4,500+', 'students'],
+        max: 3,
+        fromOld: (a) => (String(a.hostStats ?? '').trim() ? splitStats(a.hostStats) : null),
+      },
+      {
         id: 'hostBio',
         target: 'instructor.paragraphs',
         type: 'textarea',
         label: 'Bio',
-        example: "I've practised Vasthu for 15 years and consulted on more than 3,000 homes...",
-        maxLength: 600,
+        example: 'Why you started, your training, and who you’ve helped.',
+        maxLength: 900,
         required: true,
       },
     ],
     required: true,
   },
-  // ---------- 7. Reviews ----------
+  // ---------- 8. Reviews ----------
     {
     id: 'testimonials',
     reviewLabel: 'Reviews',
@@ -396,22 +544,69 @@ export const webinarQuestions = [
     mainField: 'quote',
     type: 'items',
     question: 'Add your reviews',
-        helper: 'Copy real reviews from Google, WhatsApp or Instagram. Add their photo if you have it. No reviews yet? Skip and add them later.',
+    helper: 'Add at least 2 real reviews from Google, WhatsApp or Instagram.',
     addLabel: 'Add a review',
+    groupLink: 'Add their before → after (optional)',
     itemLabel: 'Review', // cards read "Review 1", "Review 2"
        itemFields: [
       { id: 'name', label: 'Name', example: 'Priya R.', besidePicture: true },
-      { id: 'from', label: 'Who they are', example: 'Homeowner, Chennai', besidePicture: true },
+      // No longer asked; older reviews keep it, and the page shows it when there's no before → now
+      { id: 'from', label: 'Who they are', hidden: true },
       { id: 'quote', label: 'What they said', example: 'Within a month of moving the tijori, things felt calmer at home' },
+      // Optional "before → now" line under their name, behind groupLink
+      { id: 'before', label: 'Before', example: 'Money never stayed', maxLength: 40, group: 'change', focusPart: 'change' },
+      { id: 'after', label: 'Now', example: 'Saving every month', maxLength: 40, group: 'change', focusPart: 'change' },
       { id: 'photo', label: 'Photo', type: 'image' },
     ],
-    minItems: 0,
+    // At least 2, and always an even number so the cards line up in pairs
+    // on the page. A review counts once it has a name and what they said.
+    startItems: 2,
+    minItems: 2,
     maxItems: 6,
     suggest: false, // never generate reviews: they must be real
-    required: false,
+    required: true,
+    isComplete: (a) => {
+      const r = reviewCounts(a.testimonials);
+      return r.started === r.done && r.done >= 2 && r.done % 2 === 0;
+    },
+    nextHint: (a) => {
+      const r = reviewCounts(a.testimonials);
+      if (r.started > r.done) return 'Add a name and what they said to each review';
+      return pairsHint(r.done, 2, 'review');
+    },
+    listNote: (list) => {
+      const r = reviewCounts(list);
+      return r.started === r.done && r.done >= 2 && r.done % 2 === 1
+        ? oddNote('review')
+        : null;
+    },
   },
 
-  // ---------- 8. Common questions ----------
+  // ---------- 9. What they get (bonuses) ----------
+  {
+    id: 'bonuses',
+    reviewLabel: 'What they get',
+    section: 'bonuses',
+    target: 'bonuses.items',
+    mainField: 'title',
+    type: 'items',
+    question: 'What bonuses do they get for joining live?',
+    // A recorded webinar has no "live" to join
+    questionFor: (a) =>
+      (a.format || 'Live') === 'Live' ? 'What bonuses do they get for joining live?' : 'What bonuses do they get for joining?',
+    helper: 'Like a checklist or a live Q&A. Add 2 to 6.',
+    itemLabel: 'Bonus', // cards read "Bonus 1", "Bonus 2", like the page
+    itemFields: [
+      { id: 'title', label: 'What they get', example: 'A one-page checklist to check your own home', maxLength: 90 },
+    ],
+    minItems: 2,
+    maxItems: 6,
+    suggest: true,
+    suggestLabel: 'ideas',
+    required: true,
+  },
+
+  // ---------- 10. Common questions ----------
   {
     id: 'faqs',
     reviewLabel: 'FAQs',
@@ -433,7 +628,7 @@ export const webinarQuestions = [
     required: true,
   },
 
-  // 9. Final sign-up button: auto, built from event details + price.
+  // 11. Final sign-up button: auto, built from event details + price.
 ];
 
 // The flow runs in two parts with a checkpoint in between

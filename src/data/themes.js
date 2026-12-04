@@ -6,6 +6,9 @@
 // layout.card: 'ticket' | 'plain'
 // name: how the style feels, shown to the user
 // description: who it's best for, shown to the user
+// Optional band tokens (band-soft, band-deep, band-deep-text, band-ivory,
+// highlight, bar) colour the section strips; themes without them fall
+// back to soft, accent and page (see SimpleDesign.css).
 //
 // The style is picked for them from their category when the page is
 // built. They only see the picker if they choose "Change" in the editor.
@@ -27,12 +30,12 @@ export const themes = [
   {
     id: 'heritage',
     name: 'Warm & traditional',
-    description: 'Best for niches like spirituality, astrology, yoga and holistic health',
+    description: 'Best for niches like spirituality, astrology and Vedic traditions',
     fontUrl: INTER,
     layout: { hero: 'centered', card: 'plain' },
     tokens: {
       ...typeScale,
-      'hero-bg': '#faf5ec',
+      'hero-bg': 'linear-gradient(180deg, #f5e6c8 0%, #faf5ec 520px)',
       'hero-text': '#2b1d14',
       'hero-muted': '#5c4a3d',
       accent: '#8a1c1c', // maroon
@@ -50,6 +53,48 @@ export const themes = [
       'button-radius': '8px',
       'chip-radius': '10px',
       'display-weight': '800',
+      // Section strips, from the heritage version of Sudharsan's page
+      'band-soft': 'linear-gradient(180deg, #f5e6c8 0%, #f8eedb 100%)',
+      'band-deep': 'radial-gradient(ellipse 70% 120% at 50% 0%, #8f2323 0%, #6e1414 60%, #5a1010 100%)',
+      'band-deep-text': '#fff6e6',
+      'band-ivory': '#fffcf6',
+      highlight: '#b7791f', // gold: step numbers, stats
+      bar: '#ffd27a', // the urgency bar's highlight
+    },
+  },
+  {
+    id: 'herbal',
+    name: 'Natural & grounded',
+    description: 'Best for niches like yoga, Ayurveda, wellness and holistic health',
+    fontUrl: INTER,
+    layout: { hero: 'centered', card: 'plain' },
+    tokens: {
+      ...typeScale,
+      'hero-bg': 'linear-gradient(180deg, #e9ead0 0%, #f8f6ec 520px)',
+      'hero-text': '#22281a',
+      'hero-muted': '#525843',
+      accent: '#4a6a2a', // olive green
+      'accent-text': '#ffffff',
+      page: '#f8f6ec',
+      text: '#22281a',
+      muted: '#525843',
+      soft: '#eff1dd',
+      'soft-text': '#6f5410', // dark gold, labels
+      line: '#e3e3cb',
+      icon: '#4a6a2a',
+      'card-bg': '#ffffff',
+      'card-border': '1px solid #e3e3cb',
+      radius: '12px',
+      'button-radius': '8px',
+      'chip-radius': '10px',
+      'display-weight': '800',
+      // Section strips, as on Sudharsan's page
+      'band-soft': 'linear-gradient(180deg, #ecedd5 0%, #f2f2e2 100%)',
+      'band-deep': 'radial-gradient(ellipse 70% 120% at 50% 0%, #5b7a34 0%, #445e25 60%, #36491c 100%)',
+      'band-deep-text': '#f8f4e2',
+      'band-ivory': '#fffdf6',
+      highlight: '#b8861b', // gold: step numbers, stats
+      bar: '#ffd27a', // the urgency bar's highlight
     },
   },
   {
@@ -199,8 +244,8 @@ const DEFAULT_THEME_ID = 'professional';
 // The style we pick for each topic (the category answer)
 const CATEGORY_THEME = {
   'Spirituality, Astrology & Energy Healing': 'heritage',
-  'Yoga, Fitness & Meditation': 'heritage',
-  'Health, Nutrition & Holistic Medicine': 'heritage',
+  'Yoga, Fitness & Meditation': 'herbal',
+  'Health, Nutrition & Holistic Medicine': 'herbal',
   'Mental Health & Emotional Healing': 'calm',
   'Life Coaching & Personal Growth': 'calm',
   'Parenting & Relationships': 'rose',

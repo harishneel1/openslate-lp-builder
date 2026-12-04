@@ -1,4 +1,6 @@
 import { defaultCtaLabel } from './webinarQuestions';
+import { numbersOf, qualificationsOf } from './hostStats';
+import { highlightRange } from '../utils/highlight';
 
 // ------------------------------------------------------------
 // Turns the flat answers into a basic page JSON, one key per
@@ -34,6 +36,43 @@ function formatTime(time) {
   return `${h % 12 || 12}:${String(min).padStart(2, '0')} ${suffix}`;
 }
 
+// Text with one entry per line → a list, at most `max` entries
+const lines = (v, max) => text(v).split(/\n+/).map(text).filter(Boolean).slice(0, max);
+
+// '90 min' → '90 minutes'; '2 hours' stays as it is
+export const durationWords = (v) => text(v).replace(/\bmin\b\.?$/i, 'minutes');
+
+// A method name from the headline, to suggest: "the 4-Step Ayurvedic Method …"
+// → "Ayurvedic Method". null when the headline doesn't name one.
+export function methodFromHeadline(headline) {
+  const m = text(headline).match(/\d+[-\s]?step\s+((?:[A-Za-z’'-]+\s+){0,3}?(?:method|system|formula|framework|plan|blueprint|roadmap))\b/i);
+  return m ? m[1].replace(/\b\w/g, (c) => c.toUpperCase()) : null;
+}
+
+// The heading above the learning steps:
+//   their own (learnHeading), or
+//   with a method name (methodName from older saves, else the one their
+//   headline names): "Here's the 4-Step Ayurvedic Method you'll discover in 90 minutes"
+//   without:            "Here's what you'll discover in 90 minutes"
+// The number is how many steps they've added, so it stays right.
+export function learnHeadingOf(a) {
+  if (text(a.learnHeading)) return text(a.learnHeading);
+  const steps = Array.isArray(a.learnings) ? a.learnings.filter((i) => text(i?.title)).length : 0;
+  const name = (text(a.methodName) || text(methodFromHeadline(a.headline)))
+    .replace(/^the\s+/i, '')
+    .replace(/^\d+[-\s]?step\s+/i, '');
+  const when = text(a.duration) ? ` in ${durationWords(a.duration)}` : '';
+  if (name && steps > 0) return `Here’s the ${steps}-Step ${name} you’ll discover${when}`;
+  if (name) return `Here’s the ${name} you’ll discover${when}`;
+  return `Here’s what you’ll discover${when}`;
+}
+
+// '150' → 150; 'No limit' or anything else → null
+const seatLimitOf = (v) => {
+  const n = parseInt(text(v), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
 // date + time both target event.start, so they're combined here
 function buildEvent(a) {
   const date = text(a.date);
@@ -48,6 +87,14 @@ function buildEvent(a) {
     start: date ? (time ? `${date}T${time}` : date) : null,
     timeZone,
     label: when || null, // "Tue, 20 Oct at 7:00 pm IST"
+    // The parts on their own, for the detail boxes (Date, Time, Duration, Language)
+    date: date ? formatDate(date) : null, // "Tue, 20 Oct"
+    time: time ? `${formatTime(time)} ${timeZone}` : null, // "7:00 pm IST"
+    duration: text(a.duration) || null,
+    language: text(a.language) || null,
+    isLive: text(a.format || 'Live') === 'Live',
+    // How many can join; the page shows real sign-ups against it
+    seatLimit: seatLimitOf(a.seatLimit),
   };
 }
 
@@ -64,6 +111,8 @@ function buildPricing(a) {
     oldPrice: price !== null && oldPrice !== null && oldPrice > price ? oldPrice : null,
     // Their own button text, or the Free/Paid default
     ctaLabel: text(a.ctaLabel) || defaultCtaLabel(a.pricing),
+    // "100% money-back guarantee" under the buttons, only when they offer one
+    guarantee: isPaid && a.guarantee === 'Yes',
   };
 }
 
@@ -79,7 +128,13 @@ export function buildPageJson(a, themeId = null) {
     },
 
     hero: {
+      // The small line above the headline: "Live webinar with Sudharsan"
+      eyebrow: [text(a.format || 'Live') === 'Live' ? 'Live webinar' : 'Webinar', text(a.hostName)]
+        .filter(Boolean)
+        .join(' with '),
       title: text(a.headline),
+      // The phrase they marked, only while it's still in the headline
+      highlight: highlightRange(text(a.headline), a.headlineHighlight) ? text(a.headlineHighlight) : null,
       subtitle: text(a.subheadline),
       // duration, language and format all show as chips at the top
       details: [a.duration, a.language, a.format].map(text).filter(Boolean),
@@ -88,24 +143,53 @@ export function buildPageJson(a, themeId = null) {
     event,
     pricing,
 
-    pillars: {
-      items: cleanItems(a.learnings, 'title', ['title', 'description']),
+    // "Does this sound familiar?"
+    pain: {
+      title: 'Does this sound familiar?',
+      items: cleanItems(a.painPoints, 'text', ['text']).map((item) => item.text),
     },
 
-    personas: {
-      items: cleanItems(a.personas, 'title', ['title', 'text']),
+    // The dark strip after the pain points: short lines, the last one stands out
+    // (turnLine1-3: how older webinars saved it, before the two boxes)
+    turn: {
+      lines: (text(a.turnText) || text(a.turnLast)
+        ? [a.turnText, a.turnLast]
+        : [a.turnLine1, a.turnLine2, a.turnLine3]
+      ).map(text).filter(Boolean),
+    },
+
+    // Numbered steps
+    pillars: {
+      title: learnHeadingOf(a),
+      items: cleanItems(a.learnings, 'title', ['title', 'description']),
     },
 
     instructor: {
       name: text(a.hostName),
-      role: text(a.hostRole) || null, // no longer asked, kept in case it exists
+      role: text(a.hostRole) || null,
       photo: text(a.hostPhoto) || null,
+      credentials: qualificationsOf(a), // the list under their photo
+      stats: numbersOf(a), // [{ value: '4,500+', label: 'students' }]
       // Each line break in the bio starts a new paragraph
       paragraphs: text(a.hostBio).split(/\n+/).map(text).filter(Boolean),
     },
 
     testimonials: {
-      items: cleanItems(a.testimonials, 'quote', ['quote', 'name', 'from', 'photo', 'source']),
+      items: cleanItems(a.testimonials, 'quote', ['quote', 'name', 'from', 'before', 'after', 'photo', 'source']),
+    },
+
+    // "Join live and get these"
+    bonuses: {
+      title: text(a.format || 'Live') === 'Live' ? 'Join live and get these' : 'What you get',
+      items: cleanItems(a.bonuses, 'title', ['title']).map((item) => item.title),
+      // The line under the heading, built from their event details:
+      // "Live on Zoom · 90 minutes" (Zoom, like the "Where" box at the end)
+      subtitle: [
+        text(a.format || 'Live') === 'Live' ? 'Live on Zoom' : 'Watch online',
+        text(a.duration) && durationWords(a.duration),
+      ]
+        .filter(Boolean)
+        .join(' · '),
     },
 
     faq: {
@@ -114,9 +198,18 @@ export function buildPageJson(a, themeId = null) {
 
     // Built for them from the event and price
     finalCta: {
-      title: 'Save your seat',
+      title: text(a.duration)
+        ? `You can keep guessing. Or you can spend ${durationWords(a.duration)} getting a clear plan.`
+        : 'You can keep guessing. Or you can get a clear plan.',
       when: event.label,
       ctaLabel: pricing.ctaLabel,
+    },
+
+    // The bar at the top (live, date, seats) and the one that stays at the
+    // bottom of the screen (date, price, button): built from the above
+    urgency: {
+      label: event.isLive ? 'Live' : null,
+      when: event.label,
     },
   };
 }

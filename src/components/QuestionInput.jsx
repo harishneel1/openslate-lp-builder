@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Upload, User } from 'lucide-react';
+import { ChevronDown, Lock, Plus, Upload, User, X } from 'lucide-react';
+import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import './QuestionInput.css';
 import SuggestionPicker from './SuggestionPicker';
 import ItemsInput from './ItemsInput';
@@ -54,17 +55,43 @@ function ButtonTextLine({ pricing, answers, onChange }) {
     onChange('', 'ctaLabel');
   };
 
+  // Paid: the page button adds " for ₹49" (what they pay, after any
+  // discount). It shows joined to the box as a locked grey block, so the
+  // field reads like the button. Only the words are editable.
+  const paid = pricing === 'Paid';
+  const pay = Number(answers.price) || 0;
+  const suffix = paid ? `for ${pay > 0 ? `₹${pay.toLocaleString('en-IN')}` : '₹…'}` : null;
+
   return (
     <label className="qinput__field qinput__cta-text">
       <span className="qinput__label">Button text</span>
-      <input
-        className="qinput__text qinput__cta-input"
-        value={draft}
-        maxLength={CTA_MAX}
-        placeholder={fallback}
-        onChange={handleType}
-        onBlur={handleBlur}
-      />
+      {suffix ? (
+        // Two joined parts: their words (editable), then the price in a
+        // grey block with a lock, like the ₹ beside the price box
+        <span className="qinput__cta-group">
+          <input
+            className="qinput__text qinput__cta-input qinput__cta-words"
+            value={draft}
+            maxLength={CTA_MAX}
+            placeholder={fallback}
+            onChange={handleType}
+            onBlur={handleBlur}
+            aria-describedby="cta-price"
+          />
+          <span id="cta-price" className="qinput__cta-price" title="Added from your price">
+            <Lock size={13} aria-hidden="true" /> {suffix}
+          </span>
+        </span>
+      ) : (
+        <input
+          className="qinput__text qinput__cta-input"
+          value={draft}
+          maxLength={CTA_MAX}
+          placeholder={fallback}
+          onChange={handleType}
+          onBlur={handleBlur}
+        />
+      )}
       <span className="qinput__cta-under">
         {custom ? (
           <button type="button" className="qinput__change" onClick={useDefault}>
@@ -170,6 +197,9 @@ function NumberInput({ question, value, answers, onChange, onSubmit }) {
   );
 }
 
+// Tells the example panel which part to highlight
+const focusExample = (fieldId) => window.dispatchEvent(new CustomEvent(EXAMPLE_FOCUS_EVENT, { detail: { fieldId } }));
+
 function ChoiceInput({ question, value, answers, onChange }) {
   return (
     <>
@@ -180,16 +210,39 @@ function ChoiceInput({ question, value, answers, onChange }) {
             type="button"
             aria-pressed={value === option}
             className={`qinput__choice ${value === option ? 'qinput__choice--selected' : ''}`}
-            onClick={() => onChange(option)}
+            onClick={() => {
+              onChange(option);
+              // Picking Paid points at the price; Free at the button
+              if (question.priceWhen) focusExample(option === question.priceWhen ? 'price' : 'button');
+            }}
           >
             {option}
+            {question.recommended === option && <span className="qinput__recommended">Recommended</span>}
           </button>
         ))}
       </div>
 
+      {/* priceWhen: the price boxes, right under the pick that needs them (Paid) */}
+      {question.priceWhen && value === question.priceWhen && (
+        <section
+          className="qinput__card qinput__card--prices qinput__choice-extra"
+          onFocusCapture={() => focusExample('price')}
+        >
+          <PriceWithDiscount
+            answers={answers}
+            onChange={onChange}
+            ids={question.priceIds}
+            label={question.priceLabel}
+            example="999"
+          />
+        </section>
+      )}
+
       {/* Appears once they've picked, since the default depends on the pick */}
       {question.buttonText && value && (
-        <ButtonTextLine pricing={value} answers={answers} onChange={onChange} />
+        <div className="qinput__fieldwrap" onFocusCapture={() => focusExample('button')}>
+          <ButtonTextLine pricing={value} answers={answers} onChange={onChange} />
+        </div>
       )}
     </>
   );
@@ -296,20 +349,122 @@ function PhotoField({ field, value, initial, onChange }) {
   );
 }
 
+// A short list of one-line entries (qualifications): one box per entry,
+// "+ Add another" up to field.max, × to remove. Saved as an array of strings.
+function ListField({ field, value, onChange }) {
+  const rows = Array.isArray(value) && value.length ? value : [''];
+  const set = (next) => onChange(next);
+  return (
+    <div className="qinput__field">
+      <span className="qinput__label">{field.label}</span>
+      {rows.map((row, i) => (
+        <div key={i} className="qinput__listrow">
+          <input
+            className="qinput__text qinput__field-input"
+            value={row}
+            maxLength={field.maxLength}
+            placeholder={i === 0 && field.example ? `e.g. ${field.example}` : ''}
+            onChange={(e) => set(rows.map((r, j) => (j === i ? e.target.value : r)))}
+          />
+          {rows.length > 1 && (
+            <button type="button" className="qinput__listremove" aria-label="Remove" onClick={() => set(rows.filter((_, j) => j !== i))}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      ))}
+      {rows.length < (field.max ?? 4) && (
+        <button type="button" className="qinput__listadd" onClick={() => set([...rows, ''])}>
+          <Plus size={15} /> Add another
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Number + word pairs ("4,500+" "students"): same as ListField, two boxes
+// per row. Saved as [{ value, label }].
+function PairsField({ field, value, onChange }) {
+  const blank = { value: '', label: '' };
+  const rows = Array.isArray(value) && value.length ? value : [blank];
+  const set = (next) => onChange(next);
+  const [numEx, wordEx] = field.examples ?? [];
+  const update = (i, patch) => set(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="qinput__field">
+      <span className="qinput__label">{field.label}</span>
+      {rows.map((row, i) => (
+        <div key={i} className="qinput__listrow">
+          <input
+            className="qinput__text qinput__field-input qinput__pairnum"
+            value={row.value}
+            maxLength={12}
+            placeholder={i === 0 && numEx ? `e.g. ${numEx}` : 'Number'}
+            onChange={(e) => update(i, { value: e.target.value })}
+          />
+          <input
+            className="qinput__text qinput__field-input"
+            value={row.label}
+            maxLength={30}
+            placeholder={i === 0 && wordEx ? `e.g. ${wordEx}` : 'What it counts'}
+            onChange={(e) => update(i, { label: e.target.value })}
+          />
+          {rows.length > 1 && (
+            <button type="button" className="qinput__listremove" aria-label="Remove" onClick={() => set(rows.filter((_, j) => j !== i))}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      ))}
+      {rows.length < (field.max ?? 3) && (
+        <button type="button" className="qinput__listadd" onClick={() => set([...rows, blank])}>
+          <Plus size={15} /> Add another
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Several small fields on one screen; each saves under its own id
 function GroupInput({ question, answers, onChange }) {
   const [open, setOpen] = useState({}); // which collapsible fields are expanded
   const valueOf = (f) => answers[f.id] ?? f.default ?? '';
 
-  // Save defaults (IST, Live) right away so the preview shows them
+  // Save defaults (IST, Live) right away so the preview shows them.
+  // fromOld(answers): a field's value from how older saves kept it
   useEffect(() => {
     question.fields.forEach((f) => {
-      if (f.default !== undefined && answers[f.id] === undefined) onChange(f.default, f.id);
+      if (answers[f.id] !== undefined) return;
+      const old = f.fromOld?.(answers);
+      if (old !== undefined && old !== null) onChange(old, f.id);
+      else if (f.default !== undefined) onChange(f.default, f.id);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const renderField = (f) => {
+  // Tells the example panel which field is being worked on, so it
+  // highlights just that part (when the annotation has parts)
+  const focusField = (id) => window.dispatchEvent(new CustomEvent(EXAMPLE_FOCUS_EVENT, { detail: { fieldId: id } }));
+
+  const renderField = (f) => (
+    <div
+      key={f.id}
+      className="qinput__fieldwrap"
+      onFocusCapture={() => focusField(f.id)}
+      onPointerDownCapture={() => focusField(f.id)}
+    >
+      {renderFieldInner(f)}
+    </div>
+  );
+
+  const renderFieldInner = (f) => {
     const value = valueOf(f);
+
+    if (f.type === 'list') {
+      return <ListField field={f} value={answers[f.id]} onChange={(v) => onChange(v, f.id)} />;
+    }
+    if (f.type === 'pairs') {
+      return <PairsField field={f} value={answers[f.id]} onChange={(v) => onChange(v, f.id)} />;
+    }
 
         if (f.type === 'image') {
       // The letter shown before a photo: from the name field (initialFrom), or the host's name
@@ -445,9 +600,10 @@ function GroupInput({ question, answers, onChange }) {
     });
   };
 
-  // Fields with the same `card` sit together in one card, in the order they appear
+  // Fields with the same `card` sit together in one card, in the order they appear.
+  // hidden: kept in the data, not shown on this screen (seats, for now)
   const cards = [];
-  question.fields.forEach((f) => {
+  question.fields.filter((f) => !f.hidden).forEach((f) => {
     const name = f.card ?? '';
     const existing = cards.find((c) => c.name === name);
     if (existing) existing.fields.push(f);

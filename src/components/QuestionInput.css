@@ -123,6 +123,38 @@
   font-size: 16px;
 }
 
+/* Paid: their words (editable), joined to a locked grey price block */
+.qinput__cta-group {
+  display: flex;
+  max-width: 420px;
+}
+
+.qinput__cta-group .qinput__cta-words {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.qinput__cta-price {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #6b6b6b;
+  white-space: nowrap;
+  background: #f1f1f1;
+  border: 1px solid var(--color-border);
+  border-left: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  cursor: default;
+  user-select: none;
+}
+
 .qinput__cta-under {
   display: flex;
   justify-content: space-between;
@@ -476,4 +508,76 @@
   font-size: 14px;
   font-weight: 600;
   color: #1e8e3e;
+}
+/* "Recommended" tag inside a choice button (question.recommended) */
+.qinput__recommended {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+  color: #1f7a3d;
+  background: #e3f4e8;
+  border-radius: var(--radius-pill);
+}
+
+/* Each group field sits in a wrapper that tells the example panel it's
+   being worked on; it takes no space of its own */
+.qinput__fieldwrap {
+  display: contents;
+}
+
+/* ---------- List and pair fields (qualifications, numbers) ---------- */
+.qinput__listrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qinput__pairnum {
+  flex: 0 0 34%;
+}
+
+.qinput__listremove {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.qinput__listremove:hover {
+  color: var(--color-text);
+  background: var(--color-border);
+}
+
+.qinput__listadd {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+/* The price boxes under Free / Paid, when Paid is picked */
+.qinput__choice-extra {
+  margin-top: 20px;
+  animation: qinput-extra-in 0.18s ease-out;
+}
+
+@keyframes qinput-extra-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* With the price block, the counter lines up with the wider field */
+.qinput__cta-group ~ .qinput__cta-under {
+  max-width: 420px;
 }
