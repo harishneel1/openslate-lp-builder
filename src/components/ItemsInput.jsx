@@ -7,6 +7,8 @@ import { readPhoto } from '../utils/readPhoto';
 import { initials } from '../utils/initials';
 import googleIcon from '../assets/google-g.svg'; // Google's official "G" icon
 import './SuggestionPicker.css'; // reuses .spick__panel, .spick__heading, .spick__cards, .spick__status, .spick__skeleton, .spick__bar, .spick__link
+import BoldTextarea from './BoldTextarea';
+import { withBold } from '../utils/highlight';
 import './ItemsInput.css';
 
 const isFilled = (v) => String(v ?? '').trim() !== '';
@@ -349,6 +351,61 @@ export default function ItemsInput({ question, answers, onChange }) {
   // Ideas already in the list are hidden; removing one brings it back
   const ideas = pool.filter((idea) => !list.some((item) => same(item[mainField], idea[mainField])));
 
+  // compact (problems): each item is one box, no header or label:
+  // "01" on the left, their words, × on the right. A field with bold: true
+  // lets them make words bold (BoldTextarea), saved as `${id}Bold`.
+  const renderCompact = (item, index) => {
+    const f = fields[0];
+    const boxId = `${item.id}-${f.id}`;
+    const boxProps = {
+      id: boxId,
+      rows: 1,
+      className: 'items__input items__input--row',
+      maxLength: f.maxLength,
+      placeholder: f.example ? `e.g. ${f.example}` : '',
+      'aria-label': `${itemLabel} ${index + 1}`,
+      onFocus: () => focusPart(f.focusPart ?? f.id),
+      onKeyDown: (e) => e.key === 'Enter' && e.preventDefault(),
+    };
+    const focusRef = (el) => {
+      if (el && focusId.current === item.id) {
+        el.focus();
+        focusId.current = null;
+      }
+    };
+    return (
+      <div key={item.id} className="items__row" onClick={(e) => e.target === e.currentTarget && focusAtEnd(boxId)}>
+        <span className="items__num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+        <div className="items__row-text">
+          {f.bold ? (
+            <BoldTextarea
+              {...boxProps}
+              boxRef={focusRef}
+              value={item[f.id] ?? ''}
+              phrases={item[`${f.id}Bold`]}
+              onChange={(text, phrases) => updateItem(item.id, { [f.id]: text, [`${f.id}Bold`]: phrases })}
+            />
+          ) : (
+            <textarea
+              {...boxProps}
+              ref={focusRef}
+              value={item[f.id] ?? ''}
+              onChange={(e) => updateItem(item.id, { [f.id]: e.target.value.replace(/\n/g, ' ') })}
+            />
+          )}
+        </div>
+        <button
+          type="button"
+          className="items__remove items__row-remove"
+          aria-label={`Remove ${itemLabel.toLowerCase()} ${index + 1}`}
+          onClick={() => removeItem(item.id)}
+        >
+          <X size={16} />
+        </button>
+      </div>
+    );
+  };
+
   // One box with its label tucked inside at the top ("Who they are"),
   // their text under it, and "e.g. …" as the hint while it's empty.
   // The first field is a little heavier and gets the cursor after "Add your own".
@@ -408,8 +465,14 @@ export default function ItemsInput({ question, answers, onChange }) {
 
       {/* ---------- Their list ---------- */}
       {list.length > 0 && (
-        <div className="items__list">
-          {list.map((item, index) => (
+        <div className={`items__list ${question.compact ? 'items__list--compact' : ''}`}>
+          {fields[0].bold && (
+            <p className="items__bold-tip">
+              <span className="items__bold-tip-b" aria-hidden="true">B</span>
+              Select a few words and tap Bold to make them stand out, like on the page.
+            </p>
+          )}
+          {list.map((item, index) => question.compact ? renderCompact(item, index) : (
             <div key={item.id} className="items__card">
               {/* "Person 1" on the left, × on the right */}
               <div className="items__card-head">
@@ -519,7 +582,9 @@ export default function ItemsInput({ question, answers, onChange }) {
                 onClick={() => addIdea(idea)}
               >
                 <span className="items__idea-body">
-                  <span className="items__idea-title">{idea[fields[0].id]}</span>
+                  <span className={`items__idea-title ${fields[0].bold ? 'items__idea-title--plain' : ''}`}>
+                    {fields[0].bold ? withBold(idea[fields[0].id], idea[`${fields[0].id}Bold`], 'items__idea-bold') : idea[fields[0].id]}
+                  </span>
                   {fields.slice(1).map((f) =>
                     isFilled(idea[f.id]) ? (
                       <span key={f.id} className="items__idea-text">{idea[f.id]}</span>

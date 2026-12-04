@@ -1,6 +1,7 @@
+import { urgencyOf } from './urgency';
 import { defaultCtaLabel } from './webinarQuestions';
 import { numbersOf, qualificationsOf } from './hostStats';
-import { highlightRange } from '../utils/highlight';
+import { highlightRange, keepBold } from '../utils/highlight';
 
 // ------------------------------------------------------------
 // Turns the flat answers into a basic page JSON, one key per
@@ -72,12 +73,6 @@ export function learnHeadingOf(a) {
 }
 
 // date + time both target event.start, so they're combined here
-// '150' → 150; 'No limit' or anything else → null
-const seatLimitOf = (v) => {
-  const n = parseInt(text(v), 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
-
 function buildEvent(a) {
   const date = text(a.date);
   const time = text(a.time);
@@ -97,8 +92,9 @@ function buildEvent(a) {
     duration: text(a.duration) || null,
     language: text(a.language) || null,
     isLive: text(a.format || 'Live') === 'Live',
-    // How many can join; the page shows real sign-ups against it
-    seatLimit: seatLimitOf(a.seatLimit),
+    // How many can join, when "Show seats left" is on (Create urgency step).
+    // The page shows sign-ups against it: sample numbers in the prototype.
+    seatLimit: urgencyOf(a).showSeats ? urgencyOf(a).seatLimit : null,
   };
 }
 
@@ -151,6 +147,10 @@ export function buildPageJson(a, themeId = null) {
     pain: {
       title: 'Does this sound familiar?',
       items: cleanItems(a.painPoints, 'text', ['text']).map((item) => item.text),
+      // The bold words in each problem, in the same order as items
+      bold: (Array.isArray(a.painPoints) ? a.painPoints : [])
+        .filter((item) => text(item?.text) !== '')
+        .map((item) => keepBold(text(item.text), item.textBold)),
     },
 
     // The dark strip after the pain points: short lines, the last one stands out
@@ -217,6 +217,8 @@ export function buildPageJson(a, themeId = null) {
     urgency: {
       label: event.isLive ? 'Live' : null,
       when: event.label,
+      // "Priya just signed up" pop-ups at the bottom left (Create urgency step)
+      popups: urgencyOf(a).showPopups,
     },
   };
 }

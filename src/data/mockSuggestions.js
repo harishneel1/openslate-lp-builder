@@ -26,20 +26,20 @@ const MOCKS = {
   ],
 
   // Pain points, written to the visitor ("You…") so they recognise themselves.
+  // textBold: the words shown bold on the page (they can change them)
   // The real version drafts these from the "What are they struggling with?" answer.
   painPoints: [
-    { text: 'You earn well, but by the 20th of the month the money is already gone.' },
-    { text: 'There’s tension at home most evenings, and nobody can say why.' },
-    { text: 'You’ve spent on remedies and pujas, and nothing really changed.' },
-    { text: 'You walk into your own home and it doesn’t feel restful.' },
-    { text: 'You’re about to buy or build, and you’re worried you’ll get it wrong.' },
-    { text: 'Every expert says something different, and you don’t know whom to trust.' },
+    { text: 'You earn well, but by the 20th of the month the money is already gone.', textBold: ['the money is already gone'] },
+    { text: 'There’s tension at home most evenings, and nobody can say why.', textBold: ['tension at home most evenings'] },
+    { text: 'You’ve spent on remedies and pujas, and nothing really changed.', textBold: ['nothing really changed'] },
+    { text: 'You walk into your own home and it doesn’t feel restful.', textBold: ['it doesn’t feel restful'] },
+    { text: 'You’re about to buy or build, and you’re worried you’ll get it wrong.', textBold: ['worried you’ll get it wrong'] },
+    { text: 'Every expert says something different, and you don’t know whom to trust.', textBold: ['you don’t know whom to trust'] },
   ],
 
-  // What they get. The session itself comes first, built from their answers.
+  // What they get on top of the session (the session itself isn't a bonus)
   bonuses: (a) =>
     [
-      { title: [a.duration, a.format === 'Pre-recorded' ? 'recorded session' : 'live session'].filter(Boolean).join(' ') },
       a.format !== 'Pre-recorded' && { title: 'Live Q&A: ask your own questions' },
       { title: 'A one-page checklist to check your own home' },
       { title: 'A room-by-room map of the common mistakes' },

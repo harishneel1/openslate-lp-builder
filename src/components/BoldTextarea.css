@@ -1,0 +1,74 @@
+/* A textarea whose bold words show in the box (BoldTextarea.jsx) */
+.bta {
+  position: relative;
+}
+
+/* The real box: clear text on top, so the mirror's text shows through.
+   The cursor and selection still come from the box. */
+.bta__input {
+  position: relative;
+  z-index: 1;
+  color: transparent !important;
+  caret-color: var(--color-text);
+  background: transparent !important;
+}
+
+.bta__input::selection {
+  color: transparent;
+  background: rgba(232, 116, 46, 0.22);
+}
+
+/* The copy underneath that draws the text */
+.bta__mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--color-text);
+  border-style: solid;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+/* Bold words: thickened with an outline instead of a heavier font, so
+   every letter keeps its width and the cursor stays in the right place */
+.bta__bold {
+  font-weight: inherit;
+  color: #111;
+  -webkit-text-stroke: 0.7px currentColor;
+  paint-order: stroke fill;
+}
+
+/* The floating button above the selected words */
+.bta__tool {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  background: #1f1f1f;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  animation: bta-tool-in 0.12s ease-out;
+}
+
+.bta__tool:hover {
+  background: #000;
+}
+
+@keyframes bta-tool-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

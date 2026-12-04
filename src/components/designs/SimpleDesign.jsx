@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import './SimpleDesign.css';
 import { loadThemeFont } from '../../data/themes';
 import { initials } from '../../utils/initials';
-import { withHighlight } from '../../utils/highlight';
+import { withHighlight, withBold } from '../../utils/highlight';
+import useSignupLoop from '../../utils/useSignupLoop';
+import { seatPlan, seatsAfter, SAMPLE_NAMES } from '../../data/urgency';
 
 // One renderer for every theme. Renders ONLY from the page JSON
 // (buildPageJson); the look comes from the theme (themes.js).
@@ -161,15 +163,10 @@ const durationChip = (v) =>
   v ? String(v).replace(/\bmin\b\.?$/i, 'Minutes').replace(/\b([a-z])/g, (c) => c.toUpperCase()) : null;
 
 // ---------- Top bar ----------
-// Seats only when a limit is set (hidden for now on the event screen);
-// with real sign-ups on a published page: "62 seats claimed of 150"
-function TopBar({ urgency, event, seatsTaken }) {
+// Seats only when "Show seats left" is on (Create urgency step).
+// seats: { claimed, total } worked out in SimpleDesign, or null
+function TopBar({ urgency, event, seats }) {
   if (!urgency.when) return null;
-  const seats = event.seatLimit
-    ? Number.isFinite(seatsTaken)
-      ? { claimed: Math.min(seatsTaken, event.seatLimit), total: event.seatLimit }
-      : { total: event.seatLimit }
-    : null;
   return (
     <div className="top-status-bar">
       <div className="top-status-content">
@@ -182,15 +179,7 @@ function TopBar({ urgency, event, seatsTaken }) {
         </div>
         {seats ? (
           <div className="status-seats">
-            {seats.claimed !== undefined ? (
-              <>
-                <strong>{seats.claimed}</strong> seats claimed of <strong>{seats.total}</strong>
-              </>
-            ) : (
-              <>
-                Only <strong>{seats.total}</strong> seats
-              </>
-            )}
+            <strong>{seats.claimed}</strong> seats claimed of <strong>{seats.total}</strong>
           </div>
         ) : (
           <div className="status-seats" aria-hidden="true" />
@@ -246,7 +235,7 @@ function Pain({ pain }) {
       <div className="pain-panel">
         {pain.items.map((item, i) => (
           <div key={i} className="pain-cell">
-            <p className="pain-cell-text">{item}</p>
+            <p className="pain-cell-text">{withBold(item, pain.bold?.[i], 'pain-key')}</p>
           </div>
         ))}
       </div>
@@ -567,10 +556,10 @@ function StickyBar({ urgency, pricing, signupHref, heroCtaRef }) {
   );
 }
 
-// ---------- Recent sign-ups pop-up (bottom left) ----------
-// Real registrations only (first name + how long ago), newest first.
-// Shows one at a time: 2s after load, 5s on screen, 5s gap. It waits
-// while it would cover the hero button.
+// ---------- Sign-up pop-up (bottom left) ----------
+// "Priya just signed up" / "20 seats left". One at a time: 2s after load,
+// 5s on screen, 5s gap (useSignupLoop). It waits while it would cover the
+// hero button. Timing and numbers are worked out in SimpleDesign.
 const TOAST = { firstDelay: 2000, visibleFor: 5000, pause: 5000 };
 
 function ago(ms, now = Date.now()) {
@@ -590,53 +579,16 @@ function coversHeroButton(toast, heroCta) {
   return t.top < c.bottom + pad && t.bottom > c.top - pad && t.left < c.right && t.right > c.left;
 }
 
-function RecentSignups({ people, heroCtaRef }) {
-  const toastRef = useRef(null);
-  const [index, setIndex] = useState(0);
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    if (!people.length) return undefined;
-    let timer;
-    let i = 0;
-    const cycle = () => {
-      setIndex(i);
-      // Wait (same person) while it would cover the hero button
-      if (coversHeroButton(toastRef.current, heroCtaRef.current)) {
-        timer = setTimeout(cycle, 500);
-        return;
-      }
-      setShown(true);
-      timer = setTimeout(() => {
-        setShown(false);
-        i = (i + 1) % people.length;
-        timer = setTimeout(cycle, TOAST.pause);
-      }, TOAST.visibleFor);
-    };
-    timer = setTimeout(cycle, TOAST.firstDelay);
-    // Hide it if scrolling brings the hero button under it
-    const onScroll = () => {
-      if (coversHeroButton(toastRef.current, heroCtaRef.current)) setShown(false);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, [people, heroCtaRef]);
-
-  if (!people.length) return null;
-  const person = people[index % people.length];
-  const first = String(person.name ?? '').trim().split(/\s+/)[0] || 'Someone';
-
+function SignupToast({ toastRef, person, sub, shown }) {
+  const first = String(person?.name ?? '').trim().split(/\s+/)[0] || 'Someone';
   return (
     <div ref={toastRef} className={`sd__toast ${shown ? 'sd__toast--shown' : ''}`} aria-hidden="true">
       <span className="sd__toast-avatar">{first.charAt(0).toUpperCase()}</span>
       <div className="sd__toast-body">
         <p className="sd__toast-line">
-          <strong>{first}</strong> registered for the webinar
+          <strong>{first}</strong> just signed up
         </p>
-        <p className="sd__toast-time">{ago(person.registeredAt)}</p>
+        <p className="sd__toast-time">{sub}</p>
       </div>
     </div>
   );
@@ -645,16 +597,59 @@ function RecentSignups({ people, heroCtaRef }) {
 // signupHref: where the sign-up buttons go (a published webinar's link
 // that hasn't ended), or null for buttons that are only shown.
 // seatsTaken: how many have signed up (published pages), or null.
-// recentSignups: real registrations [{ name, registeredAt }], newest first,
-//   for the pop-up. Empty in previews, so no pop-up there.
-export default function SimpleDesign({ page, theme, signupHref = null, seatsTaken = null, recentSignups = [] }) {
+// recentSignups: real registrations [{ name, registeredAt }], newest first.
+// popups: false turns the sign-up pop-ups off (small thumbnails).
+//
+// PROTOTYPE ONLY: with no real sign-ups yet, the seats and pop-ups use
+// sample numbers (data/urgency.js): 80 of 100 claimed, then each pop-up
+// takes one seat, so the bar and the pop-ups always agree. Before launch
+// the backend passes real seatsTaken and recentSignups instead.
+export default function SimpleDesign({ page, theme, signupHref = null, seatsTaken = null, recentSignups = [], popups = true }) {
   useFonts(theme);
   const heroCtaRef = useRef(null);
+  const toastRef = useRef(null);
+
+  const limit = page.event.seatLimit;
+  const realSeats = Number.isFinite(seatsTaken) && seatsTaken > 0;
+  const realPeople = recentSignups.length > 0;
+  const plan = limit && !realSeats ? seatPlan(limit) : null;
+  const people = realPeople ? recentSignups : SAMPLE_NAMES.map((name) => ({ name }));
+  const total = realPeople ? recentSignups.length : plan ? plan.popups : SAMPLE_NAMES.length;
+
+  const popupsOn = popups && page.urgency.popups !== false && total > 0;
+  const loop = useSignupLoop({
+    enabled: popupsOn,
+    total,
+    ...TOAST,
+    canShow: () => !coversHeroButton(toastRef.current, heroCtaRef.current),
+  });
+
+  // Hide the pop-up if scrolling brings the hero button under it
+  useEffect(() => {
+    const onScroll = () => {
+      if (coversHeroButton(toastRef.current, heroCtaRef.current)) loop.hide();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const seats = !limit
+    ? null
+    : realSeats
+      ? { claimed: Math.min(seatsTaken, limit), left: Math.max(0, limit - seatsTaken), total: limit }
+      : { ...seatsAfter(plan, loop.count), total: limit };
+
+  const person = people[Math.max(0, loop.count - 1) % people.length];
+  const sub = seats
+    ? `${seats.left} seat${seats.left === 1 ? '' : 's'} left`
+    : person?.registeredAt
+      ? ago(person.registeredAt)
+      : 'just now';
 
   return (
     <div className="sd" style={themeStyle(theme)}>
       <div className="lp" data-theme={theme.id}>
-        <TopBar urgency={page.urgency} event={page.event} seatsTaken={seatsTaken} />
+        <TopBar urgency={page.urgency} event={page.event} seats={seats} />
         <div className="container">
           <Hero {...page} signupHref={signupHref} heroCtaRef={heroCtaRef} />
           <Pain pain={page.pain} />
@@ -669,7 +664,7 @@ export default function SimpleDesign({ page, theme, signupHref = null, seatsTake
         <div className="lp-sticky-wrap">
           <StickyBar urgency={page.urgency} pricing={page.pricing} signupHref={signupHref} heroCtaRef={heroCtaRef} />
         </div>
-        <RecentSignups people={recentSignups} heroCtaRef={heroCtaRef} />
+        {popupsOn && <SignupToast toastRef={toastRef} person={person} sub={sub} shown={loop.shown} />}
       </div>
     </div>
   );

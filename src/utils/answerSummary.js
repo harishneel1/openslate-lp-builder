@@ -1,4 +1,5 @@
 import { landingQuestions } from '../data/webinarQuestions';
+import { urgencyOf } from '../data/urgency';
 
 // ------------------------------------------------------------
 // Helpers for the "Edit your landing page" screen: one row per
@@ -59,8 +60,7 @@ export function answerSummary(question, answers, page) {
 
     // "Tue, 20 Oct at 7:00 pm IST · 60 min · English · Live"
     case 'eventDetails': {
-      const seats = page.event.seatLimit ? `${page.event.seatLimit} seats` : null;
-      const parts = [page.event.label, ...page.hero.details, seats].filter(Boolean);
+      const parts = [page.event.label, ...page.hero.details].filter(Boolean);
       return parts.length > 0 ? parts.join(' · ') : null;
     }
 
@@ -115,6 +115,15 @@ export function answerSummary(question, answers, page) {
 
     case 'faqs':
       return listSummary(page.faq.items, 'question', 'question');
+
+    // "Seats left: 100 seats · Sign-up pop-ups: on"
+    case 'urgency': {
+      const u = urgencyOf(answers);
+      return [
+        u.showSeats ? `Seats left: ${u.seatLimit} seats` : 'Seats left: off',
+        `Sign-up pop-ups: ${u.showPopups ? 'on' : 'off'}`,
+      ].join(' · ');
+    }
 
     // A screen added later without its own summary: show the plain answer
     default:

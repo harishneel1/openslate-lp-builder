@@ -13,8 +13,7 @@
 //        start of "What you'll learn") instead of covering it. Without
 //        it, the bubble sits just under the box.
 // Keys match question ids in webinarQuestions.js.
-// finalCta is auto, so it has no entry. The seat limit is a field on the
-// event details screen, so it shares that screen's box.
+// finalCta is auto, so it has no entry.
 // Measured on Sudharsan's herbal page, cropped to 1501 × 8000
 // (the old example's width, so the panel shows it at the same zoom).
 // ------------------------------------------------------------
@@ -191,5 +190,21 @@ export const referenceAnnotations = {
     box: { x: 18.05, y: 79.56, w: 63.96, h: 9.81 },
     label: 'These are your FAQs',
     tip: 'Answer the doubts that would otherwise stop someone from signing up.',
+  },
+  // Create urgency: the seats in the top bar. The panel also plays a live
+  // demo here (UrgencyDemo in ExamplePreview.jsx): the seat count on the bar
+  // and pop-ups at the bottom left, following the step's switches.
+  // labelBelow: the bar is at the very top, so the pill sits under the box.
+  urgency: {
+    box: { x: 81.3, y: 0.05, w: 17.9, h: 0.62 },
+    label: 'Seats claimed',
+    labelBelow: true,
+    tip: 'Seats filling up gives people a reason to sign up now, not later.',
+    parts: {
+      popups: {
+        label: 'Goes up with each pop-up',
+        tip: 'Each sign-up pop-up takes a seat, so the bar and the pop-ups always agree.',
+      },
+    },
   },
 };

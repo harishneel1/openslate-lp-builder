@@ -1,3 +1,4 @@
+import UrgencyInput from './UrgencyInput';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Lock, Plus, Upload, User, X } from 'lucide-react';
 import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
@@ -673,6 +674,8 @@ export default function QuestionInput(props) {
           />
         </section>
       );
+    case 'urgency':
+      return <UrgencyInput {...props} />;
     case 'callDetails':
       return <CallDetailsInput {...props} />;
     case 'callAbout':

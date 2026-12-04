@@ -216,3 +216,97 @@
   height: min(760px, calc(100vh - 300px));
   min-height: 380px;
 }
+/* ---------- Create urgency: live demo (UrgencyBar, UrgencyToast) ---------- */
+/* Covers the screenshot's own seat count with the demo's */
+.ex__seats {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-weight: 500;
+  white-space: nowrap;
+  color: #fff;
+  background: #4a6a2a;
+}
+
+.ex__seats strong {
+  font-weight: 700;
+  color: #f6dc9f;
+}
+
+/* A small blink each time the number changes */
+.ex__seats-text {
+  animation: ex-seat-tick 0.6s ease;
+}
+
+@keyframes ex-seat-tick {
+  0% { opacity: 0.2; transform: translateY(-3px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* The pop-up, at the bottom left of the panel */
+.ex__toast {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 7px;
+  background: #fff;
+  border: 1px solid #e3e3d3;
+  border-radius: 12px;
+  box-shadow: 0 2px 4px rgba(40, 50, 20, 0.06), 0 10px 26px rgba(40, 50, 20, 0.16);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+}
+
+.ex__toast--shown {
+  opacity: 1;
+  transform: none;
+}
+
+.ex__toast-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: #4a6a2a;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #e6ecdc;
+}
+
+.ex__toast-body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.ex__toast-line {
+  font-size: 12.5px;
+  color: #5d6253;
+}
+
+.ex__toast-line strong {
+  color: #22261b;
+}
+
+.ex__toast-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a5a12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex__toast { transform: none; transition: opacity 0.3s ease; }
+  .ex__seats-text { animation: none; }
+}

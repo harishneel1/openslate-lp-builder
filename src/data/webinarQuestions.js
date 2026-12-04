@@ -1,5 +1,6 @@
 import { getTurnaroundPairs } from './mockSuggestions';
 import { splitStats } from './hostStats';
+import { urgencyOf, seatLimitOf, DEFAULT_SEAT_LIMIT, MIN_SEAT_LIMIT } from './urgency';
 // ------------------------------------------------------------
 // Sections of an opinionated webinar landing page, in order.
 // themeSection: which section `type` in the theme JSON this renders
@@ -18,6 +19,8 @@ export const landingSections = [
   { id: 'proof', name: 'Reviews', themeSection: 'testimonials' },
   { id: 'bonuses', name: 'What they get', themeSection: 'bonuses' },
   { id: 'faq', name: 'Common questions', themeSection: 'faq' },
+  // Not a section of its own: the seats in the top bar and the sign-up pop-ups
+  { id: 'urgency', name: 'Create urgency', themeSection: 'urgency' },
   { id: 'finalCta', name: 'Final sign-up button', themeSection: 'finalCta', auto: true },
 ];
 
@@ -279,21 +282,6 @@ export const webinarQuestions = [
         default: 'Live',
         required: true,
       },
-      {
-        // Shows "62 of 150 seats claimed" at the top of the page, counted
-        // from real sign-ups (never a made-up number)
-        id: 'seatLimit',
-        card: 'Format',
-        target: 'event.seatLimit',
-        type: 'choice',
-        label: 'Seats',
-        options: ['No limit', '50', '100', '150', '200', '500'],
-        default: 'No limit',
-        required: true,
-        // Hidden for now: it moves to its own "get more sign-ups" step later.
-        // Saved limits still work; new webinars default to No limit.
-        hidden: true,
-      },
     ],
     required: true,
   },
@@ -378,8 +366,11 @@ export const webinarQuestions = [
     helper: 'Write 4 or 6 problems. Start each one with "You", like "You wake up tired every day." Stuck? Tap an idea below.',
     mainField: 'text',
     itemLabel: 'Problem', // cards read "Problem 1", "Problem 2"
+    // One box per problem ("01 · their words · ×"), and they can make
+    // words bold (saved per problem as textBold: ['waking at 3 am', …])
+    compact: true,
     itemFields: [
-      { id: 'text', label: 'The problem', example: 'You wake up tired every day.', maxLength: 140 },
+      { id: 'text', label: 'The problem', example: 'You wake up tired every day.', maxLength: 140, bold: true },
     ],
     // 4 or 6, so they line up in pairs on the page. Opens with 4 empty
     // cards; tapping an idea fills the next empty one.
@@ -594,12 +585,21 @@ export const webinarQuestions = [
     // A recorded webinar has no "live" to join
     questionFor: (a) =>
       (a.format || 'Live') === 'Live' ? 'What bonuses do they get for joining live?' : 'What bonuses do they get for joining?',
-    helper: 'Like a checklist or a live Q&A. Add 2 to 6.',
-    itemLabel: 'Bonus', // cards read "Bonus 1", "Bonus 2", like the page
+    // No helper line: the ideas below show what a bonus looks like.
+    // One box per bonus ("01 · their words · ×"), like the problems
+    compact: true,
+    itemLabel: 'Bonus',
     itemFields: [
       { id: 'title', label: 'What they get', example: 'A one-page checklist to check your own home', maxLength: 90 },
     ],
+    // 2 to 6. Opens with 2 empty boxes; Next says what's missing on hover
+    startItems: 2,
     minItems: 2,
+    nextHint: (a) => {
+      const n = filledCount(a.bonuses, 'title');
+      const d = Math.max(1, 2 - n);
+      return `Add ${d}${n > 0 ? ' more' : ''} bonus${d === 1 ? '' : 'es'} to continue (2 needed)`;
+    },
     maxItems: 6,
     suggest: true,
     suggestLabel: 'ideas',
@@ -628,7 +628,32 @@ export const webinarQuestions = [
     required: true,
   },
 
-  // 11. Final sign-up button: auto, built from event details + price.
+  // ---------- 11. Create urgency ----------
+  // Two switches, both on to start (UrgencyInput.jsx):
+  //   showSeats + seatLimit  "80 of 100 seats claimed" in the top bar
+  //   showPopups             "Priya just signed up · 20 seats left" pop-ups
+  // The two use the same numbers, so they always agree (data/urgency.js).
+  // PROTOTYPE ONLY: the numbers are samples; real sign-ups fill them in at launch.
+  {
+    id: 'urgency',
+    reviewLabel: 'Seats and sign-up pop-ups',
+    section: 'urgency',
+    type: 'urgency',
+    question: 'Show people that seats are filling up',
+    helper: 'Both are on to start. Turn off anything you don’t want.',
+    // Seats on: at least 10 in the box (an empty box blocks; an old
+    // "No limit" from the event details screen reads as 100)
+    isComplete: (answers) => {
+      if (!urgencyOf(answers).showSeats) return true;
+      const t = String(answers.seatLimit ?? '');
+      const n = answers.seatLimit !== undefined && /^\d*$/.test(t) ? seatLimitOf(t) ?? 0 : DEFAULT_SEAT_LIMIT;
+      return n >= MIN_SEAT_LIMIT;
+    },
+    nextHint: () => `Add at least ${MIN_SEAT_LIMIT} seats, or turn off “Show seats left”`,
+    required: true,
+  },
+
+  // 12. Final sign-up button: auto, built from event details + price.
 ];
 
 // The flow runs in two parts with a checkpoint in between

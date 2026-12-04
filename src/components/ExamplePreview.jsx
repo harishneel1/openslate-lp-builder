@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { referenceImage, referenceAnnotations, EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
+import { lastUrgency, seatPlan, seatsAfter, SAMPLE_NAMES, URGENCY_EVENT, DEFAULT_SEAT_LIMIT } from '../data/urgency';
+import useSignupLoop from '../utils/useSignupLoop';
 import './ExamplePreview.css';
 
 // ---------- Layout (pixels) ----------
@@ -39,6 +41,8 @@ export default function ExamplePreview({ questionId }) {
   const markKey = `${questionId}-${part ? focused ?? 'default' : 'all'}`;
   const viewportRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const demo = useUrgencyDemo(questionId === 'urgency');
+  const noMarks = questionId === 'urgency' && !demo.settings.showSeats;
 
   // Everything is worked out in pixels, so track the panel's size
   useLayoutEffect(() => {
@@ -63,6 +67,11 @@ export default function ExamplePreview({ questionId }) {
     width: (note.box.w / 100) * w + PAD * 2,
     height: (note.box.h / 100) * stageH + PAD * 2,
   };
+  // A box at the very top of the page (the top bar) starts at the frame's edge
+  if (box.top < 2) {
+    box.height -= 2 - box.top;
+    box.top = 2;
+  }
   box.width = Math.min(box.width, w - 2 - box.left);
   const boxRight = box.left + box.width;
   const boxBottom = box.top + box.height;
@@ -70,7 +79,11 @@ export default function ExamplePreview({ questionId }) {
   // Where the bubble's top goes: just under the box, or further down when
   // the annotation says (tipY: hero parts, so the bubble sits below the
   // hero instead of covering it)
-  const tipTop = note.tipY != null ? Math.max(boxBottom + TIP_GAP, (note.tipY / 100) * stageH) : boxBottom + TIP_GAP;
+  // labelBelow (the top bar): the pill goes under the box, the bubble under the pill
+  const below_ = note.labelBelow;
+  const tipTop = below_
+    ? boxBottom + LABEL_GAP + LABEL_H + 18
+    : note.tipY != null ? Math.max(boxBottom + TIP_GAP, (note.tipY / 100) * stageH) : boxBottom + TIP_GAP;
   const below = tipTop - boxBottom + TIP_H; // everything under the box
 
   // Short boxes: pill above, bubble below, all three centred in the panel.
@@ -84,10 +97,9 @@ export default function ExamplePreview({ questionId }) {
   const scroll = clamp(offset, 0, Math.max(0, stageH - h));
 
   // Pill: above the box, lined up with its left edge
-  const label = {
-    left: clamp(box.left, EDGE, w - EDGE - 200),
-    top: box.top - ABOVE,
-  };
+  const label = below_
+    ? { left: clamp(boxRight - 220, EDGE, w - EDGE - 220), top: boxBottom + LABEL_GAP }
+    : { left: clamp(box.left, EDGE, w - EDGE - 200), top: box.top - ABOVE };
 
   // Bubble: below the box, lined up with its right edge
   const tipLeft = clamp(boxRight - TIP_W, EDGE, w - EDGE - TIP_W);
@@ -100,8 +112,8 @@ export default function ExamplePreview({ questionId }) {
     : { left: tipLeft, top: scroll + h - EDGE, inside: true }; // anchored by its bottom
 
   // Arrows: gentle curves from each bubble to the box edge
-  const labelFrom = { x: label.left + 22, y: label.top + LABEL_H + 2 };
-  const labelTo = { x: label.left + 46, y: box.top - 4 };
+  const labelFrom = below_ ? { x: label.left + 150, y: label.top - 2 } : { x: label.left + 22, y: label.top + LABEL_H + 2 };
+  const labelTo = below_ ? { x: label.left + 130, y: boxBottom + 4 } : { x: label.left + 46, y: box.top - 4 };
   const tipFrom = { x: tip.left + TIP_W - 48, y: tip.top - 2 };
   const tipTo = { x: tip.left + TIP_W - 84, y: boxBottom + 4 };
   const curve = (a, b, bend) =>
@@ -140,11 +152,16 @@ export default function ExamplePreview({ questionId }) {
                 }}
               />
 
-              {/* Gently dims the rest of the page; slides between questions */}
-              <div className="ex__spot" style={box} />
+              {/* Create urgency: the seat count on the bar, ticking with the pop-ups */}
+              {questionId === 'urgency' && <UrgencyBar w={w} demo={demo} />}
+
+              {/* Gently dims the rest of the page; slides between questions.
+                  Create urgency with seats off: nothing to point at on the
+                  bar, so no box (the pop-ups show on their own) */}
+              {!noMarks && <div className="ex__spot" style={box} />}
 
               {/* Box, arrows and bubbles fade in once the page has moved */}
-              <div className="ex__marks" key={markKey}>
+              {!noMarks && <div className="ex__marks" key={markKey}>
                 <svg className="ex__svg" width={w} height={stageH} aria-hidden="true">
                   <defs>
                     <marker
@@ -168,7 +185,7 @@ export default function ExamplePreview({ questionId }) {
                     rx="12"
                   />
                   <path className="ex__arrow" d={curve(labelFrom, labelTo, 14)} markerEnd="url(#ex-arrowhead)" />
-                  {!tip.inside && !outside && (
+                  {!tip.inside && !outside && !below_ && (
                     <path className="ex__arrow" d={curve(tipFrom, tipTo, -18)} markerEnd="url(#ex-arrowhead)" />
                   )}
                 </svg>
@@ -184,9 +201,10 @@ export default function ExamplePreview({ questionId }) {
                     {note.tip}
                   </p>
                 )}
-              </div>
+              </div>}
             </div>
           )}
+          {questionId === 'urgency' && <UrgencyToast demo={demo} />}
         </div>
       </div>
 
@@ -195,6 +213,86 @@ export default function ExamplePreview({ questionId }) {
           {note.tip}
         </p>
       )}
+    </div>
+  );
+}
+
+// ---------- Create urgency: a live demo on the example ----------
+// While they're on the Create urgency step, a pop-up slides in at the
+// bottom left every ~3 seconds with a new name, and the seat count on the
+// bar goes up with it: 80 → 81 → 82 of 100 while the pop-ups say
+// 20 → 19 → 18 seats left. Then it starts over. It follows the step's
+// switches (sent with URGENCY_EVENT): seats off clears the count, pop-ups
+// off stops the pop-ups. Sample numbers, like the step says.
+const DEMO = { firstDelay: 900, visibleFor: 2200, pause: 800, rounds: 6 };
+
+function useUrgencyDemo(active) {
+  const [settings, setSettings] = useState(
+    () => lastUrgency() ?? { showSeats: true, showPopups: true, seatLimit: DEFAULT_SEAT_LIMIT }
+  );
+  useEffect(() => {
+    if (!active) return undefined;
+    const last = lastUrgency();
+    if (last) setSettings(last);
+    const on = (e) => setSettings(e.detail);
+    window.addEventListener(URGENCY_EVENT, on);
+    return () => window.removeEventListener(URGENCY_EVENT, on);
+  }, [active]);
+
+  const plan = seatPlan(settings.seatLimit || DEFAULT_SEAT_LIMIT);
+  const total = settings.showSeats ? Math.min(plan.popups, DEMO.rounds) : DEMO.rounds;
+  const loop = useSignupLoop({
+    enabled: active && settings.showPopups,
+    total,
+    firstDelay: DEMO.firstDelay,
+    visibleFor: DEMO.visibleFor,
+    pause: DEMO.pause,
+    restart: true,
+  });
+  const seats = { ...seatsAfter(plan, loop.count), total: plan.total };
+  const name = SAMPLE_NAMES[Math.max(0, loop.count - 1) % SAMPLE_NAMES.length];
+  return { settings, seats, name, shown: loop.shown, count: loop.count };
+}
+
+// Drawn over the screenshot's own "62 seats claimed of 150", in the bar's colours.
+// Measured on the 1501px-wide screenshot: the bar is 57px tall.
+const BAR = { width: 1501, height: 57, seatsLeft: 1225, padRight: 31, font: 17 };
+
+function UrgencyBar({ w, demo }) {
+  const k = w / BAR.width;
+  const { settings, seats } = demo;
+  return (
+    <div
+      className="ex__seats"
+      aria-hidden="true"
+      style={{
+        left: BAR.seatsLeft * k,
+        height: BAR.height * k,
+        paddingRight: BAR.padRight * k,
+        fontSize: BAR.font * k,
+      }}
+    >
+      {settings.showSeats && (
+        <span key={seats.claimed} className="ex__seats-text">
+          <strong>{seats.claimed}</strong> seats claimed of <strong>{seats.total}</strong>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function UrgencyToast({ demo }) {
+  const { settings, seats, name, shown, count } = demo;
+  if (!settings.showPopups || count === 0) return null;
+  return (
+    <div className={`ex__toast ${shown ? 'ex__toast--shown' : ''}`} aria-hidden="true">
+      <span className="ex__toast-avatar">{name.charAt(0)}</span>
+      <span className="ex__toast-body">
+        <span className="ex__toast-line">
+          <strong>{name}</strong> just signed up
+        </span>
+        <span className="ex__toast-sub">{settings.showSeats ? `${seats.left} seats left` : 'just now'}</span>
+      </span>
     </div>
   );
 }

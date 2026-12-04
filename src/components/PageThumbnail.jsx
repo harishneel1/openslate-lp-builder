@@ -41,7 +41,7 @@ export default function PageThumbnail({ answers, themeId, page: pageId = 'landin
         ) : pageId === 'registration' || pageId === 'signup' ? (
           <SignupDesign answers={answers} />
         ) : (
-          <SimpleDesign page={page} theme={getTheme(resolvedId)} />
+          <SimpleDesign page={page} theme={getTheme(resolvedId)} popups={false} />
         )}
       </div>
     </div>

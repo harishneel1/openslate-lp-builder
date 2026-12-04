@@ -10,7 +10,7 @@ import './LandingEditor.css';
 // Rows are grouped by where they sit on the page (landingSections ids)
 const GROUPS = [
   { title: 'Top of the page', sections: ['hero', 'event', 'cta'] },
-  { title: 'Rest of the page', sections: ['pain', 'turn', 'learn', 'host', 'proof', 'bonuses', 'faq'] },
+  { title: 'Rest of the page', sections: ['pain', 'turn', 'learn', 'host', 'proof', 'bonuses', 'faq', 'urgency'] },
 ];
 
 // One screen's row: its label, what it says now, and Edit (or Add when empty)

@@ -41,3 +41,56 @@ export function wordRange(text, start, end) {
   while (e > s && /[\s"“”‘’'(),.!?;:—-]/.test(t[e - 1])) e--;
   return e > s ? { start: s, end: e } : null;
 }
+
+// ---------- Bold words (several phrases in one line) ----------
+// Saved as a list of phrases next to the text (a problem's textBold),
+// never inside it. A phrase that's no longer in the text is ignored.
+
+// Where each phrase sits: [{ start, end }], in order, without overlaps
+export function boldRanges(text, phrases) {
+  const t = String(text ?? '');
+  const ranges = [];
+  (Array.isArray(phrases) ? phrases : []).forEach((p) => {
+    const r = highlightRange(t, p);
+    if (r && !ranges.some((o) => r.start < o.end && r.end > o.start)) ranges.push(r);
+  });
+  return ranges.sort((a, b) => a.start - b.start);
+}
+
+// Only the phrases still in the text (after an edit)
+export const keepBold = (text, phrases) =>
+  boldRanges(text, phrases).map((r) => String(text).slice(r.start, r.end));
+
+// The text with each phrase wrapped in <strong className={className}>
+export function withBold(text, phrases, className) {
+  const t = String(text ?? '');
+  const ranges = boldRanges(t, phrases);
+  if (!ranges.length) return t;
+  const out = [];
+  let at = 0;
+  ranges.forEach((r, i) => {
+    out.push(t.slice(at, r.start));
+    out.push(
+      <strong key={i} className={className}>
+        {t.slice(r.start, r.end)}
+      </strong>
+    );
+    at = r.end;
+  });
+  out.push(t.slice(at));
+  return <>{out}</>;
+}
+
+// Bold on or off for the selected words: selecting bold words takes the
+// bold off them; otherwise the words are added (merging with any bold
+// words they touch is left out on purpose: phrases stay as selected).
+// Returns { phrases, removed }.
+export function toggleBold(text, phrases, range) {
+  const t = String(text ?? '');
+  const ranges = boldRanges(t, phrases);
+  const hit = ranges.filter((r) => range.start < r.end && range.end > r.start);
+  if (hit.length) {
+    return { phrases: ranges.filter((r) => !hit.includes(r)).map((r) => t.slice(r.start, r.end)), removed: true };
+  }
+  return { phrases: [...ranges.map((r) => t.slice(r.start, r.end)), t.slice(range.start, range.end)], removed: false };
+}
