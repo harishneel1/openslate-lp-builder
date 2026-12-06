@@ -13,6 +13,11 @@ export const MIN_SEAT_LIMIT = 10;
 export const CLAIMED_SHARE = 0.8; // 100 seats → 80 claimed, 20 left
 export const MIN_LEFT = 5;        // the countdown stops here, so it never looks sold out
 
+// How the pop-ups run on the page (SimpleDesign), and what the Create
+// urgency screen tells them (UrgencyInput): first one 2s after load,
+// each on screen 5s, then a 10s gap before the next.
+export const POPUP_TIMING = { firstDelay: 2000, visibleFor: 5000, pause: 10000 };
+
 // Sample first names for the pop-ups (prototype only)
 export const SAMPLE_NAMES = ['Priya', 'Arjun', 'Kavitha', 'Rahul', 'Sneha', 'Vikram', 'Ananya', 'Deepa', 'Madhu', 'Hemant', 'Lakshmi', 'Karthik', 'Meera', 'Rohan', 'Divya', 'Suresh'];
 

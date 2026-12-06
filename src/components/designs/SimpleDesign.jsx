@@ -4,7 +4,7 @@ import { loadThemeFont } from '../../data/themes';
 import { initials } from '../../utils/initials';
 import { withHighlight, withBold } from '../../utils/highlight';
 import useSignupLoop from '../../utils/useSignupLoop';
-import { seatPlan, seatsAfter, SAMPLE_NAMES } from '../../data/urgency';
+import { seatPlan, seatsAfter, SAMPLE_NAMES, POPUP_TIMING } from '../../data/urgency';
 
 // One renderer for every theme. Renders ONLY from the page JSON
 // (buildPageJson); the look comes from the theme (themes.js).
@@ -558,9 +558,10 @@ function StickyBar({ urgency, pricing, signupHref, heroCtaRef }) {
 
 // ---------- Sign-up pop-up (bottom left) ----------
 // "Priya just signed up" / "20 seats left". One at a time: 2s after load,
-// 5s on screen, 5s gap (useSignupLoop). It waits while it would cover the
-// hero button. Timing and numbers are worked out in SimpleDesign.
-const TOAST = { firstDelay: 2000, visibleFor: 5000, pause: 5000 };
+// 5s on screen, 10s gap (useSignupLoop). It waits while it would cover the
+// hero button. Timing lives in data/urgency.js (POPUP_TIMING), so the
+// Create urgency screen describes exactly this.
+const TOAST = POPUP_TIMING;
 
 function ago(ms, now = Date.now()) {
   const mins = Math.max(1, Math.round((now - ms) / 60_000));

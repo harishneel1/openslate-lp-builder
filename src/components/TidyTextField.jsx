@@ -7,8 +7,8 @@ const MIN_TO_TIDY = 40; // about a sentence or two; less has nothing to tidy
 
 // A long text box with "Tidy it up" (field.tidy: true), used for the bio.
 // The tidied text goes straight into the same box, so they read it where it
-// lives and can keep editing. A bar under it switches between their own
-// words and the tidied ones, as often as they like, with no new AI call.
+// lives and can keep editing. The one button under it then reads "Undo",
+// which puts back exactly what they wrote.
 //
 // Saves the box as answers[field.id] (what the page shows), and both
 // versions under answers[`${field.id}Tidy`]:
@@ -26,8 +26,13 @@ export default function TidyTextField({ field, value, answers, onChange }) {
   const record = saved && text === (saved.showing === 'tidied' ? saved.tidied : saved.mine) ? saved : null;
   const showingTidied = record?.showing === 'tidied';
   const mineChanged = record && record.mine !== record.from;
-  // Tidy is offered when there's enough to tidy, and it would give something new
-  const canTidy = text.trim().length >= MIN_TO_TIDY && (!record || (!showingTidied && mineChanged));
+  // One button under the box, never more:
+  //   their words on show → "Tidy it up" (greyed until there's enough to tidy).
+  //     If they haven't changed their words since the last tidy, it brings
+  //     that tidy straight back, with no new AI call.
+  //   tidied words on show → "Undo", back to exactly what they wrote.
+  const enoughText = text.trim().length >= MIN_TO_TIDY;
+  const onTidy = () => (record && !mineChanged ? show('tidied') : tidy());
 
   const type = (next) => {
     onChange(next, field.id);
@@ -70,55 +75,59 @@ export default function TidyTextField({ field, value, answers, onChange }) {
         onChange={(e) => type(e.target.value)}
       />
 
-      {/* Which version is on show, and the way to the other one */}
-      {record && !working && (
-        <div className="tidy__bar">
-          {showingTidied ? (
-            <>
-              <span className="tidy__bar-note">
-                <Sparkles size={14} /> Tidied with AI
-              </span>
-              <button type="button" className="tidy__bar-link" onClick={() => show('mine')}>
-                <RotateCcw size={13} /> Back to my version
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="tidy__bar-note">Your version</span>
-              <button type="button" className="tidy__bar-link" onClick={() => show('tidied')}>
-                <Sparkles size={13} /> Use the tidied version
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
+      {/* Under the box: the hint on the left; Tidy it up and the count on the right */}
       <span className="qinput__under">
         <span className="tidy__left">
-          {working ? (
-            <span className="tidy__status">
-              <Sparkles size={14} /> Tidying…
-            </span>
-          ) : status === 'error' ? (
+          {status === 'error' ? (
             <span className="tidy__status tidy__status--error" role="alert">
               Couldn't tidy it right now.{' '}
               <button type="button" className="tidy__link" onClick={tidy}>
                 Try again
               </button>
             </span>
-          ) : canTidy ? (
-            <button type="button" className="tidy__link" onClick={tidy}>
-              <Sparkles size={14} /> {field.tidyLabel ?? 'Tidy it up'}
-            </button>
           ) : (
-            !record && field.example && <span className="qinput__example">e.g. {field.example}</span>
+            showingTidied ? (
+              <span className="tidy__status">
+                <Sparkles size={14} /> Tidied with AI
+              </span>
+            ) : (
+              field.example && <span className="qinput__example">e.g. {field.example}</span>
+            )
           )}
         </span>
-        {field.maxLength && (
-          <span className="qinput__count">
-            {text.length}/{field.maxLength}
-          </span>
-        )}
+        <span className="tidy__right">
+          {working ? (
+            <span className="tidy__status">
+              <Sparkles size={14} /> Tidying…
+            </span>
+          ) : showingTidied ? (
+            <span className="tidy__tipwrap" data-tip="Go back to exactly what you wrote" data-tip-align="end">
+              <button type="button" className="tidy__btn tidy__btn--undo" onClick={() => show('mine')}>
+                <RotateCcw size={14} /> Undo
+              </button>
+            </span>
+          ) : (
+            // The hint sits on a wrapper: a greyed (disabled) button gets no hover of its own
+            <span
+              className="tidy__tipwrap"
+              data-tip={
+                enoughText
+                  ? 'Fixes grammar and flow. Uses only what you wrote.'
+                  : 'Write a sentence or two first, then we can tidy it for you using AI.'
+              }
+              data-tip-align="end"
+            >
+              <button type="button" className="tidy__btn" onClick={onTidy} disabled={!enoughText}>
+                <Sparkles size={14} /> {field.tidyLabel ?? 'Tidy it up'}
+              </button>
+            </span>
+          )}
+          {field.maxLength && (
+            <span className="qinput__count">
+              {text.length}/{field.maxLength}
+            </span>
+          )}
+        </span>
       </span>
     </div>
   );

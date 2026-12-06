@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
-import { Info } from 'lucide-react';
+import { Check, Info } from 'lucide-react';
 import {
   urgencyOf,
   seatPlan,
   announceUrgency,
   MIN_SEAT_LIMIT,
+  MIN_LEFT,
+  POPUP_TIMING,
+  SAMPLE_NAMES,
 } from '../data/urgency';
 import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import '../screens/WebinarReminders.css'; // the on/off switch (rm__switch)
@@ -102,11 +105,35 @@ export default function UrgencyInput({ answers, onChange }) {
                 <span className="urg__toast-sub">{u.showSeats ? `${plan.left} seats left` : 'just now'}</span>
               </span>
             </div>
-            {u.showSeats && (
-              <p className="urg__desc">
-                Each pop-up takes one seat: {plan.left}, {plan.left - 1}, {plan.left - 2} seats left… It stops at 5, so your page never looks full.
-              </p>
-            )}
+            {/* How the pop-ups work, one tick per point. Numbers come from the
+                same settings the page uses, so this always matches it.
+                The seat lines only apply while "Show seats left" is on. */}
+            <ul className="urg__facts">
+              <li>
+                <Check size={16} aria-hidden="true" />
+                Names are common Indian first names, like {SAMPLE_NAMES.slice(0, 2).join(', ')} and {SAMPLE_NAMES[2]}
+              </li>
+              <li>
+                <Check size={16} aria-hidden="true" />
+                Each pop-up stays on screen for {POPUP_TIMING.visibleFor / 1000} seconds
+              </li>
+              <li>
+                <Check size={16} aria-hidden="true" />
+                Then a {POPUP_TIMING.pause / 1000}-second break with no pop-up, before the next one
+              </li>
+              {u.showSeats && (
+                <>
+                  <li>
+                    <Check size={16} aria-hidden="true" />
+                    Each one takes a seat: {plan.left}, {plan.left - 1}, {plan.left - 2} seats left…
+                  </li>
+                  <li>
+                    <Check size={16} aria-hidden="true" />
+                    It stops at {MIN_LEFT} seats left, so your page never looks full
+                  </li>
+                </>
+              )}
+            </ul>
           </div>
         )}
       </section>

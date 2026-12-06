@@ -245,3 +245,9 @@
   font-size: 13px;
   color: #d64545;
 }
+
+/* An unfinished row, after a locked Next was pressed */
+.nums__pick--bad,
+.nums__pick--bad:focus-visible {
+  border-color: #d64545;
+}

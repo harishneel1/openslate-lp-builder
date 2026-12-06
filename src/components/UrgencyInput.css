@@ -105,3 +105,28 @@
   font-size: 13px;
   color: var(--color-text-muted);
 }
+
+/* How the pop-ups work: one line per point, each with a green tick */
+.urg__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.urg__facts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.urg__facts svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-success);
+}

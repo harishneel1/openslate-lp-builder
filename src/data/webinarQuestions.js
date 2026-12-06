@@ -49,6 +49,21 @@ function twoWeeksFromToday() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// What "About the speaker" still needs, in words for the Next hint:
+// ['your name', 'your bio', '2 numbers'] (or '1 more number').
+// A number counts once it has both the number and what it counts.
+const NUMBERS_NEEDED = 2;
+function hostMissing(a) {
+  const filled = (v) => String(v ?? '').trim() !== '';
+  const numbers = (Array.isArray(a.hostNumbers) ? a.hostNumbers : []).filter((n) => filled(n?.value) && filled(n?.label)).length;
+  const short = NUMBERS_NEEDED - numbers;
+  return [
+    !filled(a.hostName) && 'your name',
+    !filled(a.hostBio) && 'your bio',
+    short > 0 && (numbers === 0 ? '2 numbers' : 'your second number'),
+  ].filter(Boolean);
+}
+
 // How many items have their main field filled
 const filledCount = (list, key) =>
   (Array.isArray(list) ? list : []).filter((item) => String(item?.[key] ?? '').trim() !== '').length;
@@ -468,7 +483,15 @@ export const webinarQuestions = [
     type: 'group',
     question: 'About the speaker',
     helper: "This is how you'll appear on your page.",
-    nextHint: 'Add your name and bio to continue',
+    // Name, bio and at least 2 numbers (a number with what it counts)
+    isComplete: (a) => hostMissing(a).length === 0,
+    // Names only what's still missing: "Add your bio and 1 more number to continue"
+    nextHint: (a) => {
+      const missing = hostMissing(a);
+      if (!missing.length) return null;
+      const list = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing[missing.length - 1]}`;
+      return `Fill in ${list} to continue`;
+    },
     fields: [
       {
         id: 'hostPhoto',
@@ -510,12 +533,13 @@ export const webinarQuestions = [
       {
         // Pick an idea (Students, Average rating…) or add your own; the app
         // adds the "+", "★" or "%" and the commas (NumbersField, data/statIdeas.js).
-        // Up to 3: the page shows 3 side by side.
+        // 2 to 3: at least 2 to continue (hostMissing); the page shows 3 side by side.
         id: 'hostNumbers',
         target: 'instructor.stats',
         type: 'numbers',
-        label: 'Your numbers (optional)',
-        helper: 'Pick 2 or 3 numbers you can back up.',
+        label: 'Your numbers',
+        helper: 'Add 2 or 3 numbers you can back up.',
+        min: 2,
         max: 3,
         fromOld: (a) => (String(a.hostStats ?? '').trim() ? splitStats(a.hostStats) : null),
       },
@@ -545,7 +569,7 @@ export const webinarQuestions = [
     question: 'Add your reviews',
     helper: 'Add at least 2 real reviews from Google, WhatsApp or Instagram.',
     addLabel: 'Add a review',
-    groupLink: 'Add their before → after (optional)',
+    groupLink: 'Add their before → after (recommended)',
     itemLabel: 'Review', // cards read "Review 1", "Review 2"
        itemFields: [
       { id: 'name', label: 'Name', example: 'Priya R.', besidePicture: true },

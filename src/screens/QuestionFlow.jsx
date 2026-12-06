@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Info } from 'lucide-react';
 import QuestionInput from '../components/QuestionInput';
 import './QuestionFlow.css';
+import { SHOW_MISSING_EVENT } from '../components/NumbersField';
 
 // Grows as we build each input type
 const SUPPORTED_TYPES = ['text', 'textarea', 'choice', 'sentence', 'group', 'items', 'number', 'ramble', 'headlinePair', 'handle', 'offerType', 'callDetails', 'priceDiscount', 'callAbout', 'weeklyHours', 'serviceSummary', 'calendar', 'callQuestions', 'trackRecord', 'testimonials', 'urgency'];
@@ -113,7 +114,12 @@ export default function QuestionFlow({
   const footnote = useFootnote(question.id);
 
   const goNext = () => {
-    if (!canContinue) return;
+    if (!canContinue) {
+      // Pressing a locked Next asks the fields to point at what's missing
+      // (NumbersField marks its unfinished rows in red). See SHOW_MISSING_EVENT.
+      window.dispatchEvent(new CustomEvent(SHOW_MISSING_EVENT, { detail: { questionId: question.id } }));
+      return;
+    }
     // Save a preselected default the user accepted without tapping
     if (answers[question.id] === undefined && question.default !== undefined) {
       onAnswer(question.id, question.default);

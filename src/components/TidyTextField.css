@@ -6,6 +6,51 @@
   cursor: progress;
 }
 
+.tidy__right {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The counter sits beside the button here, not on its own line */
+.tidy__right .qinput__count {
+  margin-top: 0;
+}
+
+/* "✨ Tidy it up": a small pill, always visible; greyed until there's enough to tidy */
+.tidy__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-tint);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.tidy__btn:hover:not(:disabled) {
+  color: var(--color-primary-hover);
+  background: #fbe3cf;
+}
+
+.tidy__btn:disabled {
+  color: var(--color-text-disabled);
+  background: #f2f2f2;
+  cursor: not-allowed;
+}
+
+.tidy__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .tidy__left {
   display: flex;
   align-items: center;
@@ -85,4 +130,20 @@
 
 .tidy__bar-link:hover {
   color: var(--color-primary-hover);
+}
+
+/* "Undo": the same pill, quieter, so it doesn't compete with the text */
+.tidy__btn--undo {
+  color: var(--color-text);
+  background: #f2f2f2;
+}
+
+.tidy__btn--undo:hover:not(:disabled) {
+  color: var(--color-text);
+  background: #e8e8e8;
+}
+
+/* Holds the hover hint (styles/tooltip.css, data-tip) */
+.tidy__tipwrap {
+  display: inline-flex;
 }
