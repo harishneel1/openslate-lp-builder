@@ -508,12 +508,14 @@ export const webinarQuestions = [
         fromOld: (a) => (String(a.hostCredentials ?? '').trim() ? String(a.hostCredentials).split(/\n+/).map((t) => t.trim()).filter(Boolean).slice(0, 4) : null),
       },
       {
-        // Number + word, side by side, up to 3 (PairsField)
+        // Pick an idea (Students, Average rating…) or add your own; the app
+        // adds the "+", "★" or "%" and the commas (NumbersField, data/statIdeas.js).
+        // Up to 3: the page shows 3 side by side.
         id: 'hostNumbers',
         target: 'instructor.stats',
-        type: 'pairs',
+        type: 'numbers',
         label: 'Your numbers (optional)',
-        examples: ['4,500+', 'students'],
+        helper: 'Pick 2 or 3 numbers you can back up.',
         max: 3,
         fromOld: (a) => (String(a.hostStats ?? '').trim() ? splitStats(a.hostStats) : null),
       },
@@ -524,6 +526,9 @@ export const webinarQuestions = [
         label: 'Bio',
         example: 'Why you started, your training, and who you’ve helped.',
         maxLength: 900,
+        // "Tidy it up" under the box, with "Back to my version" (TidyTextField).
+        // Both versions are kept in hostBioTidy.
+        tidy: true,
         required: true,
       },
     ],

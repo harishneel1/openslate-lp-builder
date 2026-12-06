@@ -5,6 +5,8 @@ import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import './QuestionInput.css';
 import SuggestionPicker from './SuggestionPicker';
 import ItemsInput from './ItemsInput';
+import NumbersField from './NumbersField';
+import TidyTextField from './TidyTextField';
 import { defaultCtaLabel } from '../data/webinarQuestions';
 import { readPhoto } from '../utils/readPhoto';
 import RambleInput from './RambleInput';
@@ -463,6 +465,9 @@ function GroupInput({ question, answers, onChange }) {
     if (f.type === 'list') {
       return <ListField field={f} value={answers[f.id]} onChange={(v) => onChange(v, f.id)} />;
     }
+    if (f.type === 'numbers') {
+      return <NumbersField field={f} value={answers[f.id]} onChange={(v) => onChange(v, f.id)} />;
+    }
     if (f.type === 'pairs') {
       return <PairsField field={f} value={answers[f.id]} onChange={(v) => onChange(v, f.id)} />;
     }
@@ -479,6 +484,11 @@ function GroupInput({ question, answers, onChange }) {
           onChange={(v) => onChange(v, f.id)}
         />
       );
+    }
+
+    // A long box with "Tidy it up" and a way back to their own words (the bio)
+    if (f.type === 'textarea' && f.tidy) {
+      return <TidyTextField key={f.id} field={f} value={value} answers={answers} onChange={onChange} />;
     }
 
     if (f.type === 'text' || f.type === 'textarea') {

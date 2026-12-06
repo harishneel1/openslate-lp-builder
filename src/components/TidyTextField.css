@@ -1,0 +1,88 @@
+/* ---------- A long box with "Tidy it up" (TidyTextField: the bio) ---------- */
+
+/* While the AI works: faded, and can't be typed in */
+.tidy__box--working {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.tidy__left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* "✨ Tidy it up" / "Try again": a small orange text button */
+.tidy__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tidy__link:hover {
+  color: var(--color-primary-hover);
+}
+
+.tidy__link:focus-visible,
+.tidy__bar-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.tidy__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.tidy__status--error {
+  color: #c0392b;
+}
+
+/* The thin bar under the box: which version is showing, and the switch */
+.tidy__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--color-primary-tint);
+  border-radius: var(--radius-sm);
+}
+
+.tidy__bar-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+}
+
+.tidy__bar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tidy__bar-link:hover {
+  color: var(--color-primary-hover);
+}
