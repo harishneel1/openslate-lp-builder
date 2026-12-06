@@ -400,8 +400,8 @@ export const webinarQuestions = [
     reviewLabel: 'It’s not their fault',
     section: 'turn',
     type: 'headlinePair',
-    question: 'Tell your customers it’s not their fault',
-    helper: 'This shows right after their problems. Pick one from below or write your own.',
+    question: 'Bridge their problems to your offer',
+    helper: 'This shows right after their problems. It tells them there’s a way out, so they keep reading about your offer.',
     nextHint: 'Fill in both boxes to continue',
     getPairs: getTurnaroundPairs,
     loadingLabel: 'Writing these from your answers…',
@@ -453,6 +453,9 @@ export const webinarQuestions = [
     // Method you'll discover in 90 minutes"; learnHeading, once they edit it, replaces it.
     headingBox: true,
     suggest: true,
+    // One ideas box for the next empty step, built from the steps above it,
+    // and a drag grip on each step to reorder (ItemsInput → StepIdeas)
+    ideasPerStep: true,
     suggestLabel: 'learning points',
     required: true,
   },

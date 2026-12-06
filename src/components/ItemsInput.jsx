@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ImagePlus, Pencil, Plus, RotateCcw, Sparkles, Trash2, User, X } from 'lucide-react';
-import { getSuggestions } from '../data/mockSuggestions';
+import { ArrowRight, GripVertical, ImagePlus, Pencil, Plus, RotateCcw, Sparkles, Trash2, User, X } from 'lucide-react';
+import { getNextStepIdeas, getSuggestions } from '../data/mockSuggestions';
 import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import { learnHeadingOf } from '../data/buildPageJson';
 import { readPhoto } from '../utils/readPhoto';
@@ -234,6 +234,103 @@ function LearnHeadingInput({ answers, onChange }) {
   );
 }
 
+// Ideas for one step only: the next empty one (question.ideasPerStep).
+// "Ideas for step 3" is built from the steps already written, in order, so
+// what it offers follows on from them. Tapping one fills the first empty
+// card (or adds a card), and the box moves on to the step after it.
+// Deleting or reordering steps changes what's "above", so it asks again.
+// One call per change: waits for typing to pause, and remembers answers
+// for a list it has already seen (going back after an undo costs nothing).
+function StepIdeas({ answers, steps, slot, mainField, fields, onAdd, paused }) {
+  const filled = steps.filter((s) => isFilled(s[mainField]));
+  // What the ideas depend on: the slot, and the step titles in order
+  const key = `${slot}|${filled.map((s) => String(s[mainField]).trim().toLowerCase()).join('|')}`;
+
+  const cache = useRef(new Map()); // key → { status, items }
+  const [, setTick] = useState(0);
+  const rerender = () => setTick((t) => t + 1);
+  const [askedKey, setAskedKey] = useState(null);
+
+  // Waits for typing (and dragging) to settle before asking
+  useEffect(() => {
+    if (paused) return undefined;
+    const t = setTimeout(() => setAskedKey(key), cache.current.has(key) ? 0 : 700);
+    return () => clearTimeout(t);
+  }, [key, paused]);
+
+  const ask = (k) => {
+    cache.current.set(k, { status: 'loading', items: [] });
+    rerender();
+    getNextStepIdeas(answers, filled, slot)
+      .then(({ items }) => cache.current.set(k, { status: 'ready', items: items.map(withId) }))
+      .catch(() => cache.current.set(k, { status: 'error', items: [] }))
+      .finally(rerender);
+  };
+
+  useEffect(() => {
+    if (askedKey && !cache.current.has(askedKey)) ask(askedKey);
+  }, [askedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Until the new ask settles, show loading rather than ideas for an older list
+  const entry = askedKey === key ? cache.current.get(key) : null;
+  const status = entry?.status ?? 'loading';
+  // Never offer something they already have (they may have typed it themselves)
+  const ideas = (entry?.items ?? []).filter((idea) => !steps.some((s) => same(s[mainField], idea[mainField])));
+
+  return (
+    <div className="spick__panel items__pool" role="group" aria-label={`Ideas for step ${slot}`} aria-busy={status === 'loading'}>
+      <p className="spick__heading">
+        <Sparkles size={18} /> Ideas for step {slot}
+      </p>
+      <p className="items__pool-sub">
+        {filled.length === 0
+          ? 'Based on your topic and their problems. Tap one to add it.'
+          : 'These follow on from the steps you have so far. Tap one to add it.'}
+      </p>
+
+      <div className="spick__cards">
+        {status === 'loading' &&
+          [0, 1, 2].map((i) => (
+            <div key={`sk-${i}`} className="spick__skeleton items__skeleton">
+              <div className="spick__bar" />
+              <div className="spick__bar spick__bar--short" />
+            </div>
+          ))}
+
+        {status === 'ready' &&
+          ideas.map((idea) => (
+            <button key={idea.id} type="button" className="items__idea" onClick={() => onAdd(idea)}>
+              <span className="items__idea-body">
+                <span className="items__idea-title">{idea[fields[0].id]}</span>
+                {fields.slice(1).map((f) =>
+                  isFilled(idea[f.id]) ? (
+                    <span key={f.id} className="items__idea-text">{idea[f.id]}</span>
+                  ) : null
+                )}
+              </span>
+              <span className="items__idea-add">
+                <Plus size={14} /> Add as step {slot}
+              </span>
+            </button>
+          ))}
+      </div>
+
+      {status === 'ready' && ideas.length === 0 && (
+        <p className="items__note">No more ideas for this step. Add your own above.</p>
+      )}
+
+      {status === 'error' && (
+        <p className="items__note items__pool-error">
+          We couldn't write ideas right now. You can still add your own above.{' '}
+          <button type="button" className="spick__link items__retry" onClick={() => ask(key)}>
+            <RotateCcw size={14} /> Try again
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function ItemsInput({ question, answers, onChange }) {
   const {
     id: questionId,
@@ -264,7 +361,7 @@ export default function ItemsInput({ question, answers, onChange }) {
   const [firstVisit] = useState(answers[questionId] === undefined);
 
   const [pool, setPool] = useState([]);
-  const [status, setStatus] = useState(suggest ? 'loading' : 'off'); // 'loading' | 'ready' | 'error' | 'off'
+  const [status, setStatus] = useState(suggest && !question.ideasPerStep ? 'loading' : 'off'); // 'loading' | 'ready' | 'error' | 'off'
   const [hasMore, setHasMore] = useState(false);
   const [nextBatch, setNextBatch] = useState(2);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -278,7 +375,7 @@ export default function ItemsInput({ question, answers, onChange }) {
     if (firstVisit && (suggest || question.startItems)) {
       onChange(Array.from({ length: question.startItems ?? 1 }, () => blankItem(fields)));
     }
-    if (!suggest) return;
+    if (!suggest || question.ideasPerStep) return;
     let cancelled = false;
 
     Promise.allSettled([
@@ -327,6 +424,57 @@ export default function ItemsInput({ question, answers, onChange }) {
   };
 
   const removeItem = (id) => onChange(list.filter((item) => item.id !== id));
+
+  // ---------- Reorder (question.ideasPerStep: the learning steps) ----------
+  // Drag the grip to move a step; it swaps with a neighbour once the
+  // pointer passes that neighbour's middle. Works with mouse and touch.
+  // Arrow Up / Down on the grip moves it one place, for the keyboard.
+  const listRef = useRef(null);
+  const [dragId, setDragId] = useState(null);
+
+  const moveItem = (from, to) => {
+    if (to < 0 || to >= list.length || from === to) return;
+    const next = [...list];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onChange(next);
+  };
+
+  const onGripMove = (e) => {
+    if (!dragId) return;
+    const cards = [...(listRef.current?.querySelectorAll('[data-item-id]') ?? [])];
+    const at = cards.findIndex((c) => c.dataset.itemId === dragId);
+    if (at === -1) return;
+    const mid = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    if (at > 0 && e.clientY < mid(cards[at - 1])) moveItem(at, at - 1);
+    else if (at < cards.length - 1 && e.clientY > mid(cards[at + 1])) moveItem(at, at + 1);
+  };
+
+  const gripProps = (item, index) => ({
+    type: 'button',
+    className: 'items__grip',
+    'aria-label': `Move ${itemLabel.toLowerCase()} ${index + 1}. Drag, or use the arrow keys.`,
+    onPointerDown: (e) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDragId(item.id);
+    },
+    onPointerMove: onGripMove,
+    onPointerUp: () => setDragId(null),
+    onPointerCancel: () => setDragId(null),
+    onKeyDown: (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      moveItem(index, e.key === 'ArrowUp' ? index - 1 : index + 1);
+      // Keep focus on the grip that moved
+      requestAnimationFrame(() =>
+        listRef.current?.querySelector(`[data-item-id="${item.id}"] .items__grip`)?.focus()
+      );
+    },
+  });
 
   const addOwn = () => {
     if (atMax) return;
@@ -465,7 +613,7 @@ export default function ItemsInput({ question, answers, onChange }) {
 
       {/* ---------- Their list ---------- */}
       {list.length > 0 && (
-        <div className={`items__list ${question.compact ? 'items__list--compact' : ''}`}>
+        <div ref={listRef} className={`items__list ${question.compact ? 'items__list--compact' : ''}`}>
           {fields[0].bold && (
             <p className="items__bold-tip">
               <span className="items__bold-tip-b" aria-hidden="true">B</span>
@@ -473,10 +621,19 @@ export default function ItemsInput({ question, answers, onChange }) {
             </p>
           )}
           {list.map((item, index) => question.compact ? renderCompact(item, index) : (
-            <div key={item.id} className="items__card">
+            <div
+              key={item.id}
+              data-item-id={item.id}
+              className={`items__card ${dragId === item.id ? 'items__card--dragging' : ''}`}
+            >
               {/* "Person 1" on the left, × on the right */}
               <div className="items__card-head">
                 <span className="items__card-title">
+                  {question.ideasPerStep && list.length > 1 && (
+                    <button {...gripProps(item, index)}>
+                      <GripVertical size={16} />
+                    </button>
+                  )}
                   {itemLabel} {index + 1}
                 </span>
                 <button
@@ -558,6 +715,21 @@ export default function ItemsInput({ question, answers, onChange }) {
       {atMax && <p className="items__note">{maxItems} is the most for this section.</p>}
       {/* listNote(list): a screen's own nudge about the list (reviews: add one more to make pairs) */}
       {!atMax && question.listNote?.(list) && <p className="items__note">{question.listNote(list)}</p>}
+
+      {/* ---------- Ideas for the next step (learning steps) ---------- */}
+      {/* The slot is the first empty card, else the next new one. Hidden once
+          every card is filled and the list is full. */}
+      {suggest && question.ideasPerStep && (hasBlank || !atMax) && (
+        <StepIdeas
+          answers={answers}
+          steps={list}
+          slot={(hasBlank ? list.findIndex((item) => isBlank(item, fields)) : list.length) + 1}
+          mainField={mainField}
+          fields={fields}
+          onAdd={addIdea}
+          paused={dragId !== null}
+        />
+      )}
 
       {/* ---------- More ideas ---------- */}
       {status === 'error' && (

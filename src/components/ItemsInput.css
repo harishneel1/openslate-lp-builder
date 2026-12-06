@@ -633,3 +633,65 @@
 .items__idea-title--plain .items__idea-bold {
   font-weight: 700;
 }
+
+/* ---------- Ideas for the next step (learning steps) ---------- */
+.items__pool-sub {
+  margin: -6px 0 14px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.items__pool-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.items__retry {
+  color: var(--color-primary);
+}
+
+/* The grip before "Step 1": drag it (mouse or touch) or use arrow keys */
+.items__card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.items__grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0;
+  color: #a8a8a8;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: grab;
+  touch-action: none; /* lets touch drag without scrolling the page */
+}
+
+.items__grip:hover {
+  color: var(--color-text);
+  background: #f2f2f2;
+}
+
+.items__grip:active {
+  cursor: grabbing;
+}
+
+.items__grip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.items__card--dragging {
+  border-color: var(--color-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  position: relative;
+  z-index: 1;
+}

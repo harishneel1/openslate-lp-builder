@@ -102,6 +102,46 @@ export function getSuggestions(questionId, answers, batch = 0) {
 }
 
 // ------------------------------------------------------------
+// "What they'll learn": ideas for ONE step, the next empty one.
+// The real version sends the topic, the problems step, and the
+// steps already written (in order), and asks for 3 options that
+// would come next in the teaching order:
+//   prompt in:  { topic, painPoints, steps: [{ title, description }], slot }
+//   reply:      { items: [{ title, description }] }   // 3 items
+// Step 1 has no steps yet, so it leans on the topic and problems.
+// The mock walks LEARN_ORDER (already in teaching order) and skips
+// anything they already have.
+// ------------------------------------------------------------
+const LEARN_ORDER = [
+  { title: 'Why money keeps leaving', description: 'The Vasthu patterns that are often behind it' },
+  { title: 'The 5 most common Vasthu mistakes', description: 'How to spot each one in your own home' },
+  { title: 'Reading your own floor plan', description: 'A simple way to check any home yourself' },
+  { title: 'Your main entrance', description: 'Which way it should face, and how to correct it if it can’t' },
+  { title: 'The money corner of your home', description: 'Where it is, and what should never be kept there' },
+  { title: 'The kitchen and the bedroom', description: 'Where they should sit, and what to do if they don’t' },
+  { title: 'Fixes that need no broken walls', description: 'Simple remedies using placement, colour and objects' },
+  { title: 'Bringing calm back home', description: 'Changes that ease constant tension in the family' },
+  { title: 'Checking a home before you move in', description: 'What to look at before you buy or build' },
+];
+
+const sameTitle = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+// steps: the steps they've written so far, in order (titles filled).
+// slot:  the step number these ideas are for (1-based).
+// Resolves { items } (3 ideas) after a short fake delay.
+export function getNextStepIdeas(answers, steps, slot) {
+  const fresh = LEARN_ORDER.filter((idea) => !steps.some((s) => sameTitle(s.title, idea.title)));
+  const items = fresh.slice(0, 3); // slot is what the real call uses
+
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (!items.length) reject(new Error('No suggestions'));
+      else resolve({ items });
+    }, 1000);
+  });
+}
+
+// ------------------------------------------------------------
 // Headline + the line under it, written together as pairs.
 // Same shape the real AI prompt returns, so swapping in the real
 // call later doesn't change the screen:
