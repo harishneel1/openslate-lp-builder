@@ -1,0 +1,404 @@
+/* Settings → Account (AccountSettings.jsx) and Delete account
+   (DeleteAccountFlow.jsx). Buttons, labels and notes match Branding's
+   (BrandingSettings.css); the colours are Settings' own
+   (--po-*, SettingsPage.css). */
+
+/* ---------- Buttons ---------- */
+.acs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.acs-btn--primary {
+  min-height: 44px;
+  padding: 0 22px;
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.acs-btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.acs-btn--primary:disabled {
+  color: var(--color-text-disabled);
+  background: var(--color-border);
+  border-color: transparent;
+  cursor: default;
+}
+
+.acs-btn--quiet {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.acs-btn--quiet:hover {
+  border-color: #d6d6d6;
+}
+
+/* Delete: red words on white in the Danger zone, solid red on its page */
+.acs-btn--danger {
+  color: var(--po-red-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--po-red-ink);
+}
+
+.acs-btn--danger:hover:not(:disabled) {
+  background: var(--po-red-tint);
+}
+
+.acs-btn--danger-solid {
+  min-height: 44px;
+  padding: 0 22px;
+  color: #fff;
+  background: var(--po-red-ink);
+}
+
+.acs-btn--danger-solid:hover {
+  background: #912018;
+}
+
+.acs-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.acs-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.acs-error {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #b45309;
+}
+
+.acs-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--po-green-ink);
+}
+
+/* ---------- The page: sections one under another ---------- */
+.acs {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+}
+
+.acs-section {
+  padding-bottom: 28px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.acs-section__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.acs-section__sub {
+  margin: 2px 0 18px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Profile ---------- */
+.acs-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.acs-photo__pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-text);
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.acs-photo__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.acs-photo__cam {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.acs-photo__pic:hover .acs-photo__cam,
+.acs-photo__pic:focus-visible .acs-photo__cam {
+  opacity: 1;
+}
+
+.acs-photo__pic:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.acs-photo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acs-name {
+  margin-top: 20px;
+}
+
+.acs-name__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.acs-name__row .po-input {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+/* ---------- Sign-in details ---------- */
+.acs-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.acs-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}
+
+.acs-row + .acs-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.acs-row__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--po-blue-ink);
+  background: var(--po-blue-tint);
+  border-radius: var(--radius-sm);
+}
+
+.acs-row__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.acs-row__label {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.acs-row__value {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.acs-row__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--po-amber-ink);
+}
+
+/* The drawer: new number or email, then the code */
+.acs-drawer {
+  display: flex;
+  flex-direction: column;
+}
+
+.acs-drawer .ssi__code {
+  max-width: 380px;
+}
+
+.acs-drawer__note {
+  margin-top: 8px;
+}
+
+.acs-drawer__help {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.acs-drawer__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.acs-field {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  background: var(--color-surface);
+  border: 1px solid var(--po-input-border);
+  border-radius: var(--radius-sm);
+}
+
+.acs-field:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.acs-field--error {
+  border-color: #d97706;
+}
+
+.acs-field__prefix {
+  padding: 0 4px 0 14px;
+  font-size: 16px;
+  color: var(--color-text-muted);
+}
+
+.acs-field__input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+/* ---------- Danger zone ---------- */
+.acs-danger {
+  border: 1px solid #f4c7c3;
+  border-radius: var(--radius-md);
+}
+
+.acs-danger__title {
+  padding: 14px 18px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--po-red-ink);
+  border-bottom: 1px solid #fbe3e1;
+}
+
+.acs-danger__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 18px;
+}
+
+.acs-danger__row > div {
+  flex: 1 1 300px;
+}
+
+.acs-danger__name {
+  font-weight: 600;
+}
+
+.acs-danger__text {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Delete account (DeleteAccountFlow.jsx) ---------- */
+.dac-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.dac-back:hover {
+  color: var(--color-text);
+}
+
+.dac {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dac-warn {
+  padding: 22px 24px;
+  font-size: 14px;
+  color: var(--po-red-ink);
+  background: var(--po-red-tint);
+  border-radius: var(--radius-md);
+}
+
+.dac-warn__title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dac-warn__lead {
+  margin: 10px 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.dac-help__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  color: var(--po-red-ink);
+  background: var(--po-red-tint);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acs-btn,
+  .acs-photo__cam {
+    transition: none;
+  }
+}

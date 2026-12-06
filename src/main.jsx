@@ -27,6 +27,9 @@ import { seriesBySlug } from './data/webinar'
 import { readCheckoutPath } from './data/contractCheckout'
 import { readCourseLandingPath } from './data/courses'
 import { loadSaved } from './utils/storage'
+import { useCoachAccount } from './data/coachAccount'
+import PendingDeletionPage from './screens/PendingDeletionPage.jsx'
+import AccountUnavailablePage from './screens/AccountUnavailablePage.jsx'
 
 // /web/checkout/<contract id> → that contract's checkout, where people sign up and pay
 //   (ContractCheckoutPage; data/contractCheckout.js). Built from the contract's id, so
@@ -207,10 +210,22 @@ function Root() {
 // Every page students see shows the coach's favicon in the browser tab,
 // once their branding's saved (Settings → Branding). The dashboard (App)
 // sets its own, in AppLayout.jsx.
+// While the coach's account is waiting to be deleted (Settings → Account →
+// Delete account, data/coachAccount.js), nothing else opens: the coach gets
+// PendingDeletionPage instead of the dashboard, and every other page
+// (storefront, links, checkout, academy) is AccountUnavailablePage.
 function Shell() {
   const page = Root()
   const brand = useBranding()
+  const account = useCoachAccount()
   useFavicon(page.type !== App && brand.saved ? brand.favicon || brand.logo : null)
+  if (account.deletion) {
+    return page.type === App ? (
+      <PendingDeletionPage deleteOn={account.deletion.deleteOn} signedOut={account.signedOut} />
+    ) : (
+      <AccountUnavailablePage email={account.email} />
+    )
+  }
   return page
 }
 
