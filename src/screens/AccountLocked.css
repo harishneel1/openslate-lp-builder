@@ -53,6 +53,12 @@
   color: #55555b;
 }
 
+.lock__date {
+  font-weight: 700;
+  white-space: nowrap;
+  color: #141414;
+}
+
 .lock__mail {
   margin-top: 28px;
   text-decoration: none;

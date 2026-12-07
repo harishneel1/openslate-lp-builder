@@ -25,7 +25,7 @@ import './AccountSettings.css';
 //   │      Only Indian numbers for now                         │
 //   │ [✉]  Email          harish@example.com           [Edit]  │
 //   ├──────────────────────────────────────────────────────────┤
-//   │ ┌ Danger zone (red) ──────────────────────────────────┐  │
+//   │ ┌ Delete account (red) ───────────────────────────────┐  │
 //   │ │ Delete account                      [Delete account]│  │
 //   │ └─────────────────────────────────────────────────────┘  │
 //   └──────────────────────────────────────────────────────────┘
@@ -36,7 +36,7 @@ import './AccountSettings.css';
 // then the code sent to the NEW one (any 6 digits work here). The same
 // rules and code boxes as the student's Update number/email
 // (UpdateContactPage.jsx).
-// Danger zone: Delete account opens its page in this panel
+// Delete account (red box): its button opens its page in this panel
 // (DeleteAccountFlow.jsx): a warning, then "Are you sure?". Confirming
 // signs them out and locks the product (PendingDeletionPage.jsx).
 // ------------------------------------------------------------
@@ -394,22 +394,21 @@ function ContactDrawer({ kind, current, onClose, onDone }) {
   );
 }
 
-// ---------- Danger zone ----------
-// Once deletion's confirmed the coach is signed out and can't get back in
-// here (PendingDeletionPage instead), so it only ever offers Delete.
+// ---------- Delete account ----------
+// A red-outlined box at the foot of the page. Once it's confirmed the coach
+// is signed out and can't get back in here (PendingDeletionPage instead),
+// so it only ever offers Delete.
 function DangerZone({ onDelete }) {
   return (
     <section className="acs-danger" aria-labelledby="acs-danger">
       <h3 className="acs-danger__title" id="acs-danger">
-        Danger zone
+        Delete account
       </h3>
       <div className="acs-danger__row">
-        <div>
-          <p className="acs-danger__name">Delete account</p>
-          <p className="acs-danger__text">
-            Deletes your storefront, offerings, student records and files. You get 30 days to change your mind.
-          </p>
-        </div>
+        <p className="acs-danger__text">
+          Your account will be deactivated. All your files and data including storefront, offerings, student records
+          will be permanently deleted after the 30 day deactivation period.
+        </p>
         <button type="button" className="acs-btn acs-btn--danger" onClick={onDelete}>
           Delete account
         </button>

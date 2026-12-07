@@ -7,20 +7,21 @@ import './StudentSignIn.css'; // the card, logo, buttons and footer of the app's
 import './AccountLocked.css';
 
 // ------------------------------------------------------------
-// What the coach sees while their account is waiting to be deleted,
+// What the coach sees while their account is deactivated (waiting to be
+// deleted),
 // instead of the whole dashboard (main.jsx). Nothing else opens until
 // they cancel. In the sign-in's look (StudentSignIn.jsx).
 //
 //   Signed out (straight after confirming, or after Sign out):
 //     [HN]
 //     You’re signed out
-//     Your account is waiting to be deleted. …     [ Sign in ]
+//     Your account is deactivated. Sign in before **6 Jan 2027** …  [ Sign in ]
 //
 //   Signed in:
 //     [HN]
 //     ┌ 29 days left ─────────┐
-//     Your account will be deleted on 5 Jan 2027
-//     Everything is paused until then: …
+//     Your account is deactivated
+//     It will be permanently deleted on **6 Jan 2027**. …
 //     [ Cancel deletion ]
 //     [ ⏻ Sign out ]
 //
@@ -57,7 +58,8 @@ export default function PendingDeletionPage({ deleteOn, signedOut }) {
           <>
             <h1 className="lock__title">You’re signed out</h1>
             <p className="lock__text">
-              Your account is waiting to be deleted. Sign in before {showDate(deleteOn)} if you want to cancel.
+              Your account is deactivated. Sign in before <strong className="lock__date">{showDate(deleteOn)}</strong>{' '}
+              if you want to cancel.
             </p>
             <button type="button" className="ssi__btn" onClick={signInCoach}>
               Sign in
@@ -71,10 +73,11 @@ export default function PendingDeletionPage({ deleteOn, signedOut }) {
                 <strong>{left}</strong> {left === 1 ? 'day left' : 'days left'}
               </span>
             </p>
-            <h1 className="lock__title">Your account will be deleted on {showDate(deleteOn)}</h1>
+            <h1 className="lock__title">Your account is deactivated</h1>
             <p className="lock__text">
-              Everything is paused until then. Your storefront and links are offline, nobody can buy, and no messages
-              go to your students. Cancel to get it all back exactly as it was.
+              It will be permanently deleted on <strong className="lock__date">{showDate(deleteOn)}</strong>. Until
+              then your storefront and links are offline, nobody can buy, and no messages go to your students. Cancel
+              to get it all back exactly as it was.
             </p>
             <button type="button" className="ssi__btn" onClick={cancelDeletion}>
               Cancel deletion

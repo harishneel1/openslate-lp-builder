@@ -1,25 +1,30 @@
 import { useState } from 'react';
-import { ArrowLeft, CircleHelp } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { GRACE_DAYS, deletionDate, scheduleDeletion, showDate } from '../data/coachAccount';
 
 // ------------------------------------------------------------
 // Settings → Account → Delete account, inside the Account panel. Kept
-// simple, like TagMango's: one warning, one button, one "Are you sure?".
+// simple: one red box with what happens, one button, one "Are you sure?".
+//
+// Two stages, and these words everywhere: for GRACE_DAYS the account is
+// DEACTIVATED (signed out, student links stop working, can be cancelled);
+// after that it's DELETED (all data gone for good).
 //
 //   ← Back to Account
 //   Delete account
-//   ┌ red ───────────────────────────────┐  ┌──────────────────────┐
-//   │ Delete account                     │  │ [?] What happens next │
-//   │ This can be permanent.             │  │ Signed out, all       │
-//   │ Your storefront, offerings, …      │  │ stops now; gone after │
-//   │ deleted after 30 days.             │  │ 30 days. Sign in to   │
-//   └────────────────────────────────────┘  │ cancel.               │
-//   [Continue to account deletion]          └──────────────────────┘
+//   ┌ red ──────────────────────────────────────────────┐
+//   │ Delete account                                    │
+//   │ • Deactivated right away: signed out, links stop  │
+//   │ • Change your mind: sign in before 6 Jan 2027     │
+//   │ • After that: everything permanently deleted      │
+//   └───────────────────────────────────────────────────┘
+//   [Delete account]
 //
-// Continue asks once more (ConfirmDialog); Delete account schedules it
-// GRACE_DAYS on and signs them out. From then on main.jsx shows only
-// PendingDeletionPage to them, and AccountUnavailablePage to everyone else.
+// Delete account asks once more (ConfirmDialog, "Deactivate your
+// account?"); confirming deactivates it and signs them out. From then on
+// main.jsx shows only PendingDeletionPage to them, and
+// AccountUnavailablePage to everyone else.
 //
 // onExit(): back to Account (also after confirming)
 // ------------------------------------------------------------
@@ -37,35 +42,31 @@ export default function DeleteAccountFlow({ onExit }) {
         <h2 className="oh__panel-title">Delete account</h2>
       </div>
 
-      <div className="settings__body settings__body--split">
+      <div className="settings__body">
         <div className="dac">
           <div className="dac-warn">
             <h3 className="dac-warn__title">Delete account</h3>
-            <p className="dac-warn__lead">This can be permanent.</p>
-            <p>
-              Your storefront, offerings, courses, student records and files will be deleted after {GRACE_DAYS} days.
-              Until then you can sign in and cancel to get everything back.
-            </p>
+            <ul className="dac-points">
+              <li>
+                Your account is <strong>deactivated right away</strong>. You’re signed out and your links stop working
+                for students.
+              </li>
+              <li>
+                You can change your mind any time in the next {GRACE_DAYS} days. Sign in before <strong className="dac-date">{on}</strong>{' '}
+                and cancel.
+              </li>
+              <li>
+                After that, your storefront, offerings, courses, student records and files are{' '}
+                <strong>permanently deleted</strong>.
+              </li>
+            </ul>
           </div>
           <div>
             <button type="button" className="acs-btn acs-btn--danger-solid" onClick={() => setAsking(true)}>
-              Continue to account deletion
+              Delete account
             </button>
           </div>
         </div>
-
-        <aside className="settings__help" aria-labelledby="dac-help-title">
-          <span className="dac-help__icon" aria-hidden="true">
-            <CircleHelp size={20} />
-          </span>
-          <h3 className="settings__help-title" id="dac-help-title">
-            What happens next
-          </h3>
-          <p>You’re signed out, and everything stops straight away: your pages, sales and messages to students.</p>
-          <p>
-            After {GRACE_DAYS} days everything is deleted for good. Changed your mind? Sign in before then and cancel.
-          </p>
-        </aside>
       </div>
 
       {asking && (
@@ -79,7 +80,7 @@ export default function DeleteAccountFlow({ onExit }) {
             onExit();
           }}
         >
-          You’ll be signed out, and your account will be deleted on {on}. Sign in any time before then to cancel.
+          Your account will be permanently deleted on {on} unless you sign in and cancel.
         </ConfirmDialog>
       )}
     </>

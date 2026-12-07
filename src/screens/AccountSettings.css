@@ -47,7 +47,7 @@
   border-color: #d6d6d6;
 }
 
-/* Delete: red words on white in the Danger zone, solid red on its page */
+/* Delete: red words on white on Account, solid red on its own page */
 .acs-btn--danger {
   color: var(--po-red-ink);
   background: var(--color-surface);
@@ -308,7 +308,7 @@
   outline: none;
 }
 
-/* ---------- Danger zone ---------- */
+/* ---------- Delete account (red box) ---------- */
 .acs-danger {
   border: 1px solid #f4c7c3;
   border-radius: var(--radius-md);
@@ -331,17 +331,13 @@
   padding: 18px;
 }
 
-.acs-danger__row > div {
+.acs-danger__row > .acs-danger__text {
   flex: 1 1 300px;
 }
 
-.acs-danger__name {
-  font-weight: 600;
-}
-
 .acs-danger__text {
-  margin-top: 2px;
   font-size: 14px;
+  line-height: 1.6;
   color: var(--color-text-muted);
 }
 
@@ -367,8 +363,8 @@
 }
 
 .dac-warn {
+  max-width: 640px;
   padding: 22px 24px;
-  font-size: 14px;
   color: var(--po-red-ink);
   background: var(--po-red-tint);
   border-radius: var(--radius-md);
@@ -379,21 +375,23 @@
   font-weight: 600;
 }
 
-.dac-warn__lead {
-  margin: 10px 0 6px;
+.dac-points {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding-left: 20px;
   font-size: 15px;
-  font-weight: 500;
+  line-height: 1.55;
+  color: #7a1a12;
 }
 
-.dac-help__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: 12px;
+.dac-points strong {
   color: var(--po-red-ink);
-  background: var(--po-red-tint);
-  border-radius: 50%;
+}
+
+.dac-date {
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,8 +12,8 @@ import { mockAccount } from './myPage';
 // Changing one never changes the other.
 //
 // deletion: null, or { requestedAt, deleteOn } once they've confirmed
-//   Delete account. Nothing is deleted until deleteOn (30 days on). Until
-//   then the whole product is locked (main.jsx): the coach sees only
+//   Delete account: the account is DEACTIVATED until deleteOn (30 days on),
+//   then DELETED. Until then the whole product is locked (main.jsx): the coach sees only
 //   PendingDeletionPage (Cancel deletion or Sign out), and students and
 //   visitors see AccountUnavailablePage on every public page.
 // signedOut: confirming signs them out; signing in again shows the
