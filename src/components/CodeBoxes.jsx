@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useRef } from 'react';
 
 // ------------------------------------------------------------
 // The six boxes a one-time code goes in, on the sign-in (StudentSignIn.jsx)
-// and on Update number/email (UpdateContactPage.jsx).
+// and in the drawer that changes a number or email (AccountSections.jsx).
 // Typing moves to the next box, pasting fills them all, Backspace on an
 // empty box goes back, and the arrow keys move between them.
 //

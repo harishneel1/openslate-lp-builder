@@ -10,14 +10,13 @@ import {
   studentSections,
 } from '../data/courses';
 import { onProgressChange, progressOf } from '../data/courseProgress';
-import { coursesOf, currentStudent, onStudentChange } from '../data/students';
+import { accountPath, coursesOf, currentStudent, onStudentChange } from '../data/students';
 import { mockAccount } from '../data/myPage';
 import AcademyTop from '../components/AcademyTop';
 import CoverArt from '../components/CoverArt';
 import CoursePlayerPage from './CoursePlayerPage';
 import StudentSignIn from './StudentSignIn';
 import AccountPage from './AccountPage';
-import UpdateContactPage from './UpdateContactPage';
 import CommunityPage from './CommunityPage';
 import './AcademyCoursesPage.css';
 import './CoursePlayerPage.css';
@@ -31,9 +30,10 @@ import './CoursePlayerPage.css';
 //   /web/community                       Community: their next live class
 //                                        and the ones after (CommunityPage.jsx)
 //   /web/community/classes               its See all: every class coming up
-//   /web/account                         My account (AccountPage.jsx)
-//   /web/account/change-number-email     Update number/email
-//                                        (UpdateContactPage.jsx)
+//   /web/account                         My account (AccountPage.jsx):
+//                                        photo, number and email. Its old
+//                                        /web/account/change-number-email
+//                                        link opens it too
 // All are opened here, so main.jsx only needs to send /web/courses… and
 // /web/account… to this page. "View as student" (the coach's Courses page) and "Preview as
 // student" (a course's page) open them.
@@ -79,11 +79,13 @@ function playerCourseId() {
   return parts[0] === 'web' && parts[1] === 'courses' && parts[2] ? decodeURIComponent(parts[2]) : null;
 }
 
-// /web/account pages: 'account' or 'contact', else null
-function accountPage() {
+// /web/account, or anything under it (the old Update number/email link):
+// My account, at its own address
+function onAccount() {
   const parts = window.location.pathname.split('/').filter(Boolean);
-  if (parts[0] !== 'web' || parts[1] !== 'account') return null;
-  return parts[2] === 'change-number-email' ? 'contact' : 'account';
+  if (parts[0] !== 'web' || parts[1] !== 'account') return false;
+  if (parts.length > 2) window.history.replaceState(null, '', accountPath);
+  return true;
 }
 
 // /web/community: the Community tab (CommunityPage.jsx); /web/community/classes
@@ -102,11 +104,7 @@ export default function AcademyCoursesPage() {
   useEffect(() => onStudentChange(() => setStudent(currentStudent())), []);
 
   // The student's own pages: always signed in, never a preview
-  const own = accountPage();
-  if (own) {
-    if (!student) return <StudentSignIn />;
-    return own === 'contact' ? <UpdateContactPage student={student} /> : <AccountPage student={student} />;
-  }
+  if (onAccount()) return student ? <AccountPage student={student} /> : <StudentSignIn />;
 
   if (!preview && !student) return <StudentSignIn />;
   const me = preview ? null : student;

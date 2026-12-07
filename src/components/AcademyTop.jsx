@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, KeyRound, LogOut, User, Users } from 'lucide-react';
+import { BookOpen, ChevronRight, LogOut, User, Users } from 'lucide-react';
 import { academyCoursesPath } from '../data/courses';
 import { communityPath } from '../data/studentClasses';
-import { accountPath, contactPath, showPhone, signOut } from '../data/students';
+import { accountPath, showPhone, signOut } from '../data/students';
 import { initials } from '../utils/initials';
 import { LogoFill, boxStyle } from './BrandMark';
 import { useStudentBrand } from '../data/branding';
@@ -23,10 +23,8 @@ import { useStudentBrand } from '../data/branding';
 // other links), in Cloud Storage's look: a white panel, rows split by
 // hairlines, each with a tinted tile.
 //   ┌──────────────────────────────┐
-//   │ (PS) Priya Sharma          › │  → My account
+//   │ (PS) Priya Sharma          › │  → My account (photo, number, email)
 //   │      priya@example.com       │
-//   ├──────────────────────────────┤
-//   │ [🔑] Update number/email      │  → Update number/email
 //   ├──────────────────────────────┤
 //   │ [⏻] Logout                   │  red
 //   └──────────────────────────────┘
@@ -165,13 +163,6 @@ function StudentMenu({ student }) {
               {contact && <span className="acd-me__contact">{contact}</span>}
             </span>
             <ChevronRight size={18} aria-hidden="true" />
-          </a>
-
-          <a role="menuitem" className="acd-me__item" href={contactPath}>
-            <span className="acd-me__tile" aria-hidden="true">
-              <KeyRound size={16} />
-            </span>
-            Update number/email
           </a>
 
           <button type="button" role="menuitem" className="acd-me__item acd-me__item--out" onClick={signOut}>

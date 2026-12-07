@@ -204,6 +204,7 @@ export function updateStudent(id, changes) {
   const student = list.find((s) => s.id === id);
   if (!student) return { error: 'You’ve been signed out. Sign in again.' };
   if ('photo' in changes) student.photo = changes.photo || null;
+  if (changes.name) student.name = String(changes.name).trim();
   if (changes.phone) {
     student.phone = fullPhone(digits(changes.phone).slice(-10));
     student.phones = uniq([...(student.phones ?? []), student.phone]);
