@@ -5,7 +5,7 @@
 
    Text      ink #141414 · body #55555b · quiet #8a8a92
    Surfaces  hover #f2f2f4 · our orange tint, its ink #b4520c
-   Type      page title 26/700 · section 15/600 · body 14/400 · small 12.5
+   Type      page title 26/700 (24 on phones) · section 15/600 · body 14/400 · small 12.5
    Spacing   4 · 8 · 12 · 16 · 24 · 32
    ------------------------------------------------------------ */
 :root {
@@ -70,4 +70,41 @@
     padding: 0 10px;
     font-size: 0;
   }
+}
+
+/* ---------- Every academy page: one title, one width ----------
+   Feed, Courses, My account and Upcoming classes share a page title size
+   and a page width, so nothing jumps as you switch tabs. Narrower content
+   (a form, a list of dates) keeps its own width, aligned to the left
+   edge of the others. */
+.acd .acd__main,
+.acd .acc__main {
+  max-width: 1120px;
+}
+
+.acd .acd__title,
+.acd .acc__title {
+  font-size: var(--text-title);
+  letter-spacing: -0.015em;
+}
+
+.acd .acc__main > *,
+.acd .cm--all > * {
+  max-width: 780px;
+}
+
+@media (max-width: 720px) {
+  .acd .acd__title,
+  .acd .acc__title {
+    font-size: 24px;
+  }
+}
+
+/* My account: their initials in their own colour (AccountPage.jsx) */
+.acs-photo__fill {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
 }

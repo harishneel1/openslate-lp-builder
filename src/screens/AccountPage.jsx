@@ -5,6 +5,7 @@ import { mockAccount } from '../data/myPage';
 import { updateStudent, usedByOther } from '../data/students';
 import AcademyTop from '../components/AcademyTop';
 import { AccountSection, NameField, PhotoPicker, SignInDetails } from '../components/AccountSections';
+import { tintClass } from '../utils/tint';
 import { initials } from '../utils/initials';
 import './AccountPage.css';
 
@@ -56,7 +57,12 @@ export default function AccountPage({ student }) {
           <AccountSection id="acs-profile" title="Profile">
             <PhotoPicker
               photo={student.photo}
-              placeholder={student.name ? initials(student.name) : <User size={30} strokeWidth={2} />}
+              placeholder={
+                // Their initials in their own colour, as everywhere in the academy (utils/tint.js)
+                <span className={`acs-photo__fill ${tintClass(student.id ?? student.name)}`}>
+                  {student.name ? initials(student.name) : <User size={30} strokeWidth={2} />}
+                </span>
+              }
               tint
               onSave={(photo) => updateStudent(student.id, { photo })}
             />

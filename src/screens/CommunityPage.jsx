@@ -60,7 +60,7 @@ import './CommunityPage.css';
 //   Tue 24 Nov 2026
 //   ┌──────────────────────────────────────────────────────────────┐
 //   │ [pic] Bharatanatyam for Beginners                   [▶ Join] │
-//   │       6:00–7:00 pm IST · By Harish Neel        Opens at 5:45 pm │
+//   │       6:00–7:00 pm IST  (Starts in 12 min)     Opens at 5:45 pm │
 //   └──────────────────────────────────────────────────────────────┘
 //   Wed 25 Nov 2026
 //   …
@@ -396,11 +396,12 @@ function AllClasses({ items, now, back, preview }) {
     else days.push({ date: item.c.date, items: [item] });
   });
   return (
-    <main className="acd__main cm">
+    <main className="acd__main cm cm--all">
       <a className="cm-back" href={back}>
         <ChevronLeft size={18} aria-hidden="true" /> Feed
       </a>
       <h1 className="acd__title">Upcoming classes</h1>
+
 
       {days.length === 0 ? (
         <section className="acd__empty">
@@ -428,11 +429,10 @@ function AllClasses({ items, now, back, preview }) {
                     <span className="cm-row__name">{batch.title}</span>
                     <span className="cm-row__when">
                       {classTimeRange(c, batch)} {zoneShort(batch.timeZone)}
-                      {joinState(c, now) !== 'later' && (
-                        <span className="cm-next__in--soon"> · {startsIn(c, now)}</span>
-                      )}
                     </span>
-                    <span className="cm-row__by">By {mockAccount.name}</span>
+                    {joinState(c, now) !== 'later' && (
+                      <span className="cm-next__in cm-next__in--soon">{startsIn(c, now)}</span>
+                    )}
                   </span>
                   <span className="cm-row__join">
                     <JoinButton c={c} batch={batch} now={now} />
