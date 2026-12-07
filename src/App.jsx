@@ -33,6 +33,7 @@ import BookingsPage from './screens/BookingsPage';
 import ContractsPage from './screens/ContractsPage';
 import CoursesPage from './screens/CoursesPage';
 import CouponsPage from './screens/CouponsPage';
+import CustomersPage from './screens/CustomersPage';
 import CallsPage from './screens/CallsPage';
 import LiveClassesPage from './screens/LiveClassesPage';
 import CloudStoragePage from './screens/CloudStoragePage';
@@ -1208,6 +1209,8 @@ function App() {
         />
       ) : activeNav === 'coupons' ? (
         <CouponsPage />
+      ) : activeNav === 'customers' ? (
+        <CustomersPage />
       ) : activeNav === 'courses' ? (
         <CoursesPage onFocus={setCourseFocus} openRequest={courseRequest} />
       ) : activeNav === 'bookings' ? (

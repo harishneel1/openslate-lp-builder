@@ -3,7 +3,7 @@ import {
   ChevronDown, ChevronRight, ArrowLeft, Check, AlertTriangle,
   LayoutGrid, Sparkles, BarChart3, Briefcase, ShoppingCart,
   ArrowLeftRight, User, TrendingUp, SlidersHorizontal, MonitorPlay,
-  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen, TicketPercent,
+  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen, TicketPercent, Contact,
   Compass, MessageCircle
 } from 'lucide-react';
 import { SETUP_CHANGED_EVENT, savedHandle } from '../data/myPage';
@@ -41,6 +41,9 @@ const sidebarItems = [
   // Codes people type at checkout for a percentage off a paid contract
   // (CouponsPage.jsx), so they sit right under Contracts
   { id: 'coupons', label: 'Coupons', icon: TicketPercent },
+  // Everyone who has bought or joined any contract, free or paid
+  // (CustomersPage.jsx), so it sits right under Coupons
+  { id: 'customers', label: 'Customers', icon: Contact },
     { id: 'courses', label: 'Courses', icon: BookOpen },
   // The coach's money with us: what they can withdraw and the account
   // statement (SalesPage.jsx). ArrowLeftRight, for money in and out.
