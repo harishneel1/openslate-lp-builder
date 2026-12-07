@@ -1,0 +1,73 @@
+/* ------------------------------------------------------------
+   Foundations: the few shared values every academy screen (Feed,
+   Messages, Courses) and the coach's top bar draw from, so they read as
+   one product. Loaded once, by the top bars (AcademyTop.jsx, AppLayout.jsx).
+
+   Text      ink #141414 · body #55555b · quiet #8a8a92
+   Surfaces  hover #f2f2f4 · our orange tint, its ink #b4520c
+   Type      page title 26/700 · section 15/600 · body 14/400 · small 12.5
+   Spacing   4 · 8 · 12 · 16 · 24 · 32
+   ------------------------------------------------------------ */
+:root {
+  --ink: #141414;
+  --ink-2: #55555b;
+  --ink-3: #8a8a92;
+  --hover: #f2f2f4;
+  --primary-ink: #b4520c;
+
+  --text-title: 26px;
+  --text-section: 15px;
+  --text-body: 14px;
+  --text-small: 12.5px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+}
+
+/* ---------- Tints (utils/tint.js) ----------
+   Initials on a soft colour for people and rooms without a picture, the
+   same one each time. Two classes, so it wins over a component's own
+   default colour. */
+.tint.tint--orange { color: #c4560a; background: #fdf1e7; }
+.tint.tint--blue { color: #1d4ed8; background: #e8effd; }
+.tint.tint--green { color: #1f7a45; background: #e5f5ec; }
+.tint.tint--violet { color: #6d28d9; background: #f0eafd; }
+.tint.tint--pink { color: #be185d; background: #fdeaf2; }
+.tint.tint--teal { color: #0f766e; background: #e0f4f1; }
+
+/* People are round and get a hairline in their own colour */
+.acd-photo.tint {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* ---------- A top bar tab with something new ----------
+   A small orange dot on its icon (Messages, while a room has unread) */
+.nav-icon {
+  position: relative;
+  display: flex;
+}
+
+.nav-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  background: var(--color-primary);
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+}
+
+/* Phones: three tabs and the logo don't fit with every label, so the
+   tabs you're not on show only their icon */
+@media (max-width: 520px) {
+  .acd__tab:not(.acd__tab--on) {
+    gap: 0;
+    padding: 0 10px;
+    font-size: 0;
+  }
+}

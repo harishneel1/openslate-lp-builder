@@ -3,7 +3,8 @@ import {
   ChevronDown, ChevronRight, ArrowLeft, Check, AlertTriangle,
   LayoutGrid, Sparkles, BarChart3, Briefcase, ShoppingCart,
   ArrowLeftRight, User, TrendingUp, SlidersHorizontal, MonitorPlay,
-  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen, TicketPercent
+  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen, TicketPercent,
+  Compass, MessageCircle
 } from 'lucide-react';
 import { SETUP_CHANGED_EVENT, savedHandle } from '../data/myPage';
 import { loadBookings, onBookingsChange } from '../data/bookingsStore';
@@ -18,7 +19,9 @@ import BrandMark from './BrandMark';
 import { useBranding, useFavicon } from '../data/branding';
 import KycBanner from './KycBanner';
 import UpdatesBell from './UpdatesBell';
+import { useMessagesNews } from './AcademyTop';
 import InlineTitle from './InlineTitle';
+import '../styles/foundations.css';
 import './AppLayout.css';
 
 const sidebarItems = [
@@ -329,6 +332,7 @@ function useBrandTab(brand) {
 export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpenWebinar, onOpenBatch, onOpenPayments, hideKycBanner = false, webinars = [], focus = null, children }) {
   const hasStorefront = useHasStorefront();
   const brand = useBranding();
+  const news = useMessagesNews(null);
   useBrandTab(brand);
 
   // One tree for both modes: the top bar and sidebar change, but the page
@@ -344,6 +348,31 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
           {/* OpenSlate's logo until the coach saves their branding
               (Settings → Branding), then theirs: their logo, or initials */}
           <BrandMark brand={brand} />
+
+          {/* The academy's Feed and Messages, in the middle, as students
+              see them, with the coach's own controls (CommunityPage.jsx).
+              Messages gets a small orange dot while a room has something
+              unread. */}
+          <nav className="topnav__tabs" aria-label="Academy">
+            {[
+              { id: 'community', label: 'Feed', Icon: Compass },
+              { id: 'messages', label: 'Messages', Icon: MessageCircle, dot: news && activeNav !== 'messages' },
+            ].map(({ id, label, Icon, dot }) => (
+              <button
+                key={id}
+                type="button"
+                className={`topnav__tab ${activeNav === id ? 'topnav__tab--on' : ''}`}
+                aria-current={activeNav === id ? 'page' : undefined}
+                onClick={() => onNavigate(id)}
+              >
+                <span className="nav-icon">
+                  <Icon size={19} aria-hidden="true" />
+                  {dot && <span className="nav-dot" aria-label="New messages" />}
+                </span>
+                {label}
+              </button>
+            ))}
+          </nav>
 
           {/* Updates. Their account and Settings are at the foot of the sidebar. */}
           <div className="topnav__actions">
@@ -394,7 +423,10 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
           </div>
         )}
 
-        <main className="app__main">{children}</main>
+        {/* Feed and Messages fill the page edge to edge, with their own scrolling parts */}
+        <main className={`app__main ${(activeNav === 'community' || activeNav === 'messages') && !focus ? 'app__main--fill' : ''}`}>
+          {children}
+        </main>
       </div>
     </div>
   );

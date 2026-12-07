@@ -1,0 +1,240 @@
+/* New chat room / Edit chat room (ChatRoomForm.jsx): a pop-up in the
+   same look as the app's "Are you sure?" one (ConfirmDialog.css). */
+.crf {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  color: #141414;
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+}
+
+.crf::backdrop {
+  background: rgba(17, 17, 17, 0.4);
+}
+
+.crf:focus,
+.crf:focus-visible {
+  outline: none;
+}
+
+.crf__form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+
+.crf__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 16px 4px 28px;
+}
+
+.crf__title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.crf__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #6b6b72;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.crf__close:hover {
+  color: #141414;
+  background: #f1f1f3;
+}
+
+.crf__body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 28px 8px;
+  overflow-y: auto;
+}
+
+/* ---------- The picture ----------
+   An empty dashed square with an add-picture icon, "Upload photo" beside
+   it; with a picture, the square shows it and Change · Remove sit beside */
+.crf__photo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 4px 0 4px;
+}
+
+.crf__photo-pick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink-3, #8a8a92);
+  background: #fafafb;
+  border: 1.5px dashed #d6d6db;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.crf__photo-pick:hover {
+  color: var(--primary-ink, #b4520c);
+  background: var(--color-primary-tint);
+  border-color: var(--color-primary);
+}
+
+.crf__photo-pick--on,
+.crf__photo-pick--on:hover {
+  background: none;
+  border: 0;
+}
+
+.crf__photo-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.crf__photo-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.crf__photo-act {
+  height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #141414;
+  background: var(--color-surface);
+  border: 1px solid #d6d6da;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.crf__photo-act:hover {
+  border-color: var(--color-primary);
+}
+
+.crf__photo-act--quiet {
+  color: var(--ink-2, #55555b);
+  border-color: transparent;
+}
+
+.crf__photo-act--quiet:hover {
+  color: #c62828;
+  border-color: transparent;
+}
+
+.crf__photo-pick:focus-visible,
+.crf__photo-act:focus-visible,
+.crf__close:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.crf__problem {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #c62828;
+}
+
+/* ---------- Name and contracts ---------- */
+.crf__label {
+  display: block;
+  margin: 20px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.crf__input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid #e2e2e5;
+  border-radius: 10px;
+  transition: border-color 0.15s;
+}
+
+.crf__input:hover {
+  border-color: #d2d2d6;
+}
+
+.crf__input:focus-visible {
+  border-color: var(--color-primary);
+  outline: 3px solid var(--color-primary-tint);
+}
+
+/* ---------- Buttons ---------- */
+.crf__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 20px 28px 24px;
+}
+
+.crf__btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+/* As the app's other pop-ups (ConfirmDialog.css) */
+.crf__btn--quiet {
+  color: #141414;
+  background: var(--color-surface);
+  border-color: #d6d6da;
+}
+
+.crf__btn--quiet:hover {
+  border-color: var(--color-primary);
+}
+
+.crf__btn--primary {
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.crf__btn--primary:hover {
+  background: var(--color-primary-hover);
+}
+
+/* Greyed until there's a name and a contract */
+.crf__btn--primary[aria-disabled='true'],
+.crf__btn--primary[aria-disabled='true']:hover {
+  color: #a5a5ab;
+  background: #f2f2f4;
+  cursor: default;
+}
+
+.crf__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

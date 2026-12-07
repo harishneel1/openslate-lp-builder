@@ -89,12 +89,15 @@ function onAccount() {
 }
 
 // /web/community: the Community tab (CommunityPage.jsx); /web/community/classes
-// is its See all
+// is its See all; /web/community/messages(/<room id>) is its Messages
 function onCommunity() {
   const parts = window.location.pathname.split('/').filter(Boolean);
   return parts[0] === 'web' && parts[1] === 'community';
 }
-const communityPage = () => (window.location.pathname.split('/').filter(Boolean)[2] === 'classes' ? 'classes' : null);
+const communityPage = () => {
+  const part = window.location.pathname.split('/').filter(Boolean)[2];
+  return ['classes', 'messages'].includes(part) ? part : null;
+};
 
 const previewing = () => new URLSearchParams(window.location.search).get('preview') === '1';
 

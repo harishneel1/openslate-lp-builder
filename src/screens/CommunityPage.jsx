@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Users, Video } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, Users, Video } from 'lucide-react';
+import { useStudentBrand } from '../data/branding';
 import AcademyTop from '../components/AcademyTop';
 import { academyHome } from '../data/courses';
 import { mockAccount } from '../data/myPage';
@@ -9,48 +10,52 @@ import { onStudentsChange } from '../data/classStudents';
 import { zoneShort } from '../components/BatchFields';
 import { JOIN_FROM_MS, communityPath, joinState, studentJoinHref, upcomingFor } from '../data/studentClasses';
 import { appNow, onTestDateChange } from '../utils/testClock';
+import { messagesPath, onRoomsChange, roomPath, roomsFor, unreadOf } from '../data/chatRooms';
+import { dmUnreadOf, dmsFor, otherOf } from '../data/directChats';
+import RoomPhoto from '../components/RoomPhoto';
+import CommunityMessages from './CommunityMessages';
+import { Photo, listTime } from './ChatParts';
 import './AcademyCoursesPage.css';
 import './CommunityPage.css';
 
 // ------------------------------------------------------------
-// The academy's Community tab (/web/community), what students see. Only
-// its Feed for now, and on it only their next live class, as TagMango's
-// next-session card. Posts and Messages come later.
+// The academy's Feed (/web/community), what students see: a greeting,
+// their next live class, the few after it, and beside them their latest
+// chats. Its Messages (/web/community/messages) are CommunityMessages.jsx.
 //
-//   ┌──────────────────────────────────────────────────────────────┐
-//   │ [ picture ]  TUE, 24 NOV                                      │
-//   │              Bharatanatyam for Beginners            [▶ Join]  │
-//   │              By Harish Neel                                   │
-//   │              6:00–7:00 pm IST · Starts in 15h 43m             │
-//   └──────────────────────────────────────────────────────────────┘
+//   Good evening, Priya
+//   ┌────────────────────────────────────────────┐  ┌──────────────────┐
+//   │ [ picture ]  YOUR NEXT CLASS               │  │ Messages  See all│
+//   │              Bharatanatyam for Beginners   │  │ [GD] General… 2  │
+//   │              Tue, 8 Dec · 6:00–7:15 pm IST │  │ (HN) Harish Neel │
+//   │              ( Starts in 25h 16m ) [Join]  │  └──────────────────┘
+//   └────────────────────────────────────────────┘
+//   ┌────────────────────────────────────────────┐
+//   │ Your classes                       See all │
+//   │ [pic] Yoga at Sunrise                      │
+//   │       Next: Mon, 14 Dec · 6:30–7:30 am IST │
+//   └────────────────────────────────────────────┘
 //
 // Which class: the soonest one coming up in any class they're in
 // (studentClasses.js); a class on now stays until it ends. Cancelled
 // ones don't show.
 // Join opens the class's Zoom room in a new tab. It works from 15 minutes
 // before until the class ends; before that it's greyed, saying when it
-// opens. The line under the time counts down: "Starts in 3 days",
-// "Starts in 15h 43m", "Starts in 12 min", then "Live now".
-// Under it, Upcoming classes: the ones after it (up to 10), as cards in a
-// row that scrolls sideways, with See all in its head and ‹ › arrows on
-// wider screens. Each card: a date block, the class's name, and its day
-// and time. Left out when there's nothing after the next one.
-//
-//   Upcoming classes                                   See all  ‹ ›
-//   ┌──────────────────────────────────┐ ┌───────────────────────
-//   │ ┌─────┐ Yoga at sunrise          │ │ ┌─────┐ Bharatanatyam…
-//   │ │ NOV │ By Harish Neel           │ │ │ NOV │
-//   │ │ 25  │ 📅 Wed 25 Nov  🕖 6:30 am │ │ │ 26  │
-//   │ │ WED │                          │ │ │ THU │
-//   │ └─────┘                          │ │ └─────┘
-//   └──────────────────────────────────┘ └───────────────────────
+// opens. The countdown under the time: "Starts in 3 days", "Starts in
+// 15h 43m", "Starts in 12 min", then "Live now" (green from 15 minutes
+// before).
+// Your classes: each class they're in once, however many dates it has,
+// with its next date after the big card's (up to 3); See all has every
+// date. Left out when there's nothing after the big card.
+// Messages (the side column): their 4 newest rooms and private chats, with
+// unread counts; each opens it. On narrow screens it moves under the rest.
 //
 // Nothing coming up: a quiet line saying their classes will show here.
 //
 // See all (/web/community/classes): every class coming up, grouped by
-// date, as TagMango's Workshops page (Upcoming only). ← Community goes back.
+// date, as TagMango's Workshops page (Upcoming only). ← Feed goes back.
 //
-//   ← Community
+//   ← Feed
 //   Upcoming classes
 //   Tue 24 Nov 2026
 //   ┌──────────────────────────────────────────────────────────────┐
@@ -60,19 +65,30 @@ import './CommunityPage.css';
 //   Wed 25 Nov 2026
 //   …
 //
+// Feed and Messages are tabs of their own in the top bar (AcademyTop.jsx,
+// and the coach's AppLayout.jsx), so this page never says "Community":
+// the Feed opens on a greeting instead.
+//
 // student: the signed-in student, or null for the coach's preview
 //   (?preview=1), which shows every class's
-// page: 'classes' for See all, else the Community page
+// page: 'classes' for See all, 'messages' for Messages, else the Feed
+// inApp: inside the coach's own app (its top bar's Feed and Messages,
+//   AppLayout.jsx): no academy top bar, the page filling the app's main
+//   area (the address stays the app's)
+// chatId: inside the app, the chat Messages opens on
+// onOpenChat(id or null): inside the app, a chat on the Feed was clicked
 // ------------------------------------------------------------
 
 const TICK_MS = 30_000;
-const ROW_MAX = 10; // cards in the row; See all has the rest
+const CLASSES_MAX = 3; // classes under the next one; See all has every date
+const CHATS_MAX = 4; // chats in the side column
 const allPath = `${communityPath}/classes`; // See all
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-export default function CommunityPage({ student, preview, page = null }) {
+export default function CommunityPage({ student, preview, page = null, inApp = false, chatId = null, onOpenChat = null }) {
+  const showing = page;
   const [now, setNow] = useState(appNow);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -88,35 +104,58 @@ export default function CommunityPage({ student, preview, page = null }) {
     };
   }, []);
   useEffect(() => {
-    document.title = `${mockAccount.name} - ${page === 'classes' ? 'Upcoming classes' : 'Community'}`;
-  }, [page]);
+    if (inApp || page === 'messages') return;
+    document.title = `${mockAccount.name} - ${page === 'classes' ? 'Upcoming classes' : 'Feed'}`;
+  }, [page, inApp]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const all = useMemo(() => upcomingFor(student, now), [student, now, version]);
   const next = all[0] ?? null;
-  const later = all.slice(1, ROW_MAX + 1);
+  // Each class once, at its next date after the one on the big card
+  const later = [];
+  for (const item of all.slice(1)) if (!later.some((x) => x.batch.id === item.batch.id)) later.push(item);
 
   const back = preview ? `${communityPath}?preview=1` : communityPath;
-  if (page === 'classes') {
+  // The academy's own top bar, except inside the coach's app (it has its own)
+  const shell = (body) =>
+    inApp ? (
+      <div className="acd acd--app">{body}</div>
+    ) : (
+      <div className="acd">
+        <AcademyTop student={student} home={academyHome(preview)} on={showing === 'messages' ? 'messages' : 'feed'} preview={preview} />
+        {body}
+      </div>
+    );
+
+  if (showing === 'classes') {
     return (
       <div className="acd">
-        <AcademyTop student={student} home={academyHome(preview)} on="community" preview={preview} />
+        <AcademyTop student={student} home={academyHome(preview)} on="feed" preview={preview} />
         <AllClasses items={all} now={now} back={back} preview={preview} />
       </div>
     );
   }
 
-  return (
-    <div className="acd">
-      <AcademyTop student={student} home={academyHome(preview)} on="community" preview={preview} />
+  if (showing === 'messages') {
+    return shell(<CommunityMessages student={student} preview={preview} roomId={inApp ? chatId : roomIdOf()} inApp={inApp} />);
+  }
 
-      <main className="acd__main cm">
-        <h1 className="acd__title">Community</h1>
+  return shell(
+      <main className="acd__main cm cm--feed">
+        <h1 className="acd__title cm-hello">{greeting(now, student)}</h1>
 
+        <div className="cm-grid">
+        <div className="cm-col">
         {next ? (
           <>
             <NextClass c={next.c} batch={next.batch} now={now} />
-            {later.length > 0 && <UpcomingRow items={later} seeAll={preview ? `${allPath}?preview=1` : allPath} />}
+            {later.length > 0 && (
+              <UpcomingList
+                items={later.slice(0, CLASSES_MAX)}
+                seeAll={preview ? `${allPath}?preview=1` : allPath}
+                newTab={inApp}
+              />
+            )}
           </>
         ) : (
           <section className="acd__empty">
@@ -131,18 +170,36 @@ export default function CommunityPage({ student, preview, page = null }) {
             </p>
           </section>
         )}
-      </main>
-    </div>
+        </div>
+        <RecentChats student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null} />
+        </div>
+      </main>,
   );
 }
 
+// "Good morning, Priya" (the coach: their own first name); by the hour
+function greeting(now, student) {
+  const hour = new Date(now).getHours();
+  const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const name = student ? student.name : mockAccount.name;
+  const first = String(name ?? '').trim().split(/\s+/)[0];
+  return first ? `${part}, ${first}` : part;
+}
+
+// /web/community/messages/<room id> → the room's id
+function roomIdOf() {
+  const part = window.location.pathname.split('/').filter(Boolean)[3];
+  return part ? decodeURIComponent(part) : null;
+}
+
 // "TUE, 24 NOV", in the class's own time zone
-function datePill(c) {
+// plain: "Tue, 24 Nov"
+function datePill(c, plain = false) {
   const d = new Date(`${c.date}T12:00:00Z`);
-  return d
+  const text = d
     .toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    .replace(/^(\w+)/, '$1,')
-    .toUpperCase();
+    .replace(/^(\w+)/, '$1,');
+  return plain ? text : text.toUpperCase();
 }
 
 // "Starts in 3 days", "Starts in 15h 43m", "Starts in 12 min", "Live now"
@@ -165,14 +222,12 @@ function NextClass({ c, batch, now }) {
       <ClassPicture batch={batch} className="cm-next__pic" />
 
       <div className="cm-next__body">
-        <span className="cm-next__date">{datePill(c)}</span>
+        <span className="cm-next__label">Your next class</span>
         <h2 className="cm-next__title">{batch.title}</h2>
-        <p className="cm-next__by">By {mockAccount.name}</p>
         <p className="cm-next__when">
-          {classTimeRange(c, batch)} {zoneShort(batch.timeZone)}
-          <span aria-hidden="true"> · </span>
-          <span className={`cm-next__in ${state !== 'later' ? 'cm-next__in--soon' : ''}`}>{startsIn(c, now)}</span>
+          {datePill(c, true)} · {classTimeRange(c, batch)} {zoneShort(batch.timeZone)}
         </p>
+        <span className={`cm-next__in ${state !== 'later' ? 'cm-next__in--soon' : ''}`}>{startsIn(c, now)}</span>
       </div>
 
       <div className="cm-next__join">
@@ -225,56 +280,29 @@ function ClassPicture({ batch, className }) {
   );
 }
 
-// ---------- Upcoming classes: the row ----------
-function UpcomingRow({ items, seeAll }) {
-  const strip = useRef(null);
-  const [ends, setEnds] = useState({ start: true, end: false });
-  const measure = () => {
-    const el = strip.current;
-    if (!el) return;
-    setEnds({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 });
-  };
-  useEffect(() => {
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [items.length]);
-  const move = (dir) => strip.current?.scrollBy({ left: dir * strip.current.clientWidth * 0.8, behavior: 'smooth' });
-
+// ---------- Your classes: each class once ----------
+// However many dates a class has, it's one row: its picture, its name, and
+// its next date and time. Up to 3; See all opens every date coming up.
+// newTab: See all opens in a new tab (inside the coach's app, which it would leave)
+function UpcomingList({ items, seeAll, newTab = false }) {
   return (
     <section className="cm-up" aria-labelledby="cm-up-title">
       <div className="cm-up__head">
         <h2 className="cm-up__title" id="cm-up-title">
-          Upcoming classes
+          Your classes
         </h2>
-        <a className="cm-up__all" href={seeAll}>
+        <a className="cm-up__all" href={seeAll} {...(newTab ? { target: '_blank', rel: 'noopener' } : {})}>
           See all
         </a>
-        {!(ends.start && ends.end) && (
-          <span className="cm-up__arrows">
-            <button type="button" className="cm-up__arrow" onClick={() => move(-1)} disabled={ends.start} aria-label="Earlier classes">
-              <ChevronLeft size={18} aria-hidden="true" />
-            </button>
-            <button type="button" className="cm-up__arrow" onClick={() => move(1)} disabled={ends.end} aria-label="Later classes">
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          </span>
-        )}
       </div>
-      <ul className="cm-up__strip" ref={strip} onScroll={measure}>
+      <ul className="cm-up__list">
         {items.map(({ c, batch }) => (
-          <li key={`${batch.id}-${c.id}`} className="cm-up__card">
-            <DateBlock c={c} />
+          <li key={batch.id} className="cm-up__row">
+            <ClassPicture batch={batch} className="cm-up__pic" />
             <span className="cm-up__text">
               <span className="cm-up__name">{batch.title}</span>
-              <span className="cm-up__by">By {mockAccount.name}</span>
               <span className="cm-up__when">
-                <span>
-                  <CalendarDays size={14} aria-hidden="true" /> {dayLine(c)}
-                </span>
-                <span>
-                  <Clock size={14} aria-hidden="true" /> {classTimeRange(c, batch)}
-                </span>
+                Next: {datePill(c, true)} · {classTimeRange(c, batch)} {zoneShort(batch.timeZone)}
               </span>
             </span>
           </li>
@@ -284,27 +312,80 @@ function UpcomingRow({ items, seeAll }) {
   );
 }
 
-// NOV / 25 / WED, as TagMango's calendar block
-function DateBlock({ c }) {
-  const d = new Date(`${c.date}T12:00:00Z`);
-  const part = (o) => d.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+// ---------- The side column: your latest chats ----------
+// The newest few rooms and private chats (CommunityMessages.jsx), each
+// with its unread count; one opens it in Messages. Left out when they're
+// in none.
+// onOpenChat(id): inside the coach's app, where it switches to Messages
+// in place of a link
+function RecentChats({ student, preview, onOpenChat }) {
+  const me = student ? { kind: 'student', id: student.id } : { kind: 'creator', id: 'creator' };
+  const load = () => {
+    const rooms = roomsFor(student).map((chat) => ({ kind: 'room', chat, name: chat.name, unread: unreadOf(chat, me) }));
+    const dms = dmsFor(student)
+      .filter((d) => d.messages.length > 0)
+      .map((chat) => {
+        const other = otherOf(chat, me, student);
+        return { kind: 'dm', chat, other, name: other.name, unread: dmUnreadOf(chat, me, student) };
+      });
+    const at = (x) => x.chat.messages.at(-1)?.at ?? x.chat.createdAt ?? 0;
+    return [...rooms, ...dms].sort((a, b) => at(b) - at(a)).slice(0, CHATS_MAX);
+  };
+  const brand = useStudentBrand();
+  const [chats, setChats] = useState(load);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onRoomsChange(() => setChats(load())), [student?.id]);
+  if (chats.length === 0) return null;
+  const keep = (path) => (preview ? `${path}?preview=1` : path);
+  const now = Date.now();
+
   return (
-    <span className="cm-date" aria-hidden="true">
-      <span className="cm-date__month">{part({ month: 'short' })}</span>
-      <span className="cm-date__day">{part({ day: 'numeric' })}</span>
-      <span className="cm-date__week">{part({ weekday: 'short' })}</span>
-    </span>
+    <aside className="cm-side" aria-labelledby="cm-chats-title">
+      <div className="cm-up__head">
+        <h2 className="cm-up__title" id="cm-chats-title">
+          Messages
+        </h2>
+        {onOpenChat ? (
+          <button type="button" className="cm-up__all" onClick={() => onOpenChat(null)}>
+            See all
+          </button>
+        ) : (
+          <a className="cm-up__all" href={keep(messagesPath)}>
+            See all
+          </a>
+        )}
+      </div>
+      <ul className="cm-chats">
+        {chats.map(({ kind, chat, other, name, unread }) => {
+          const last = chat.messages.at(-1);
+          const inner = (
+            <>
+              {kind === 'dm' ? <Photo by={other} brand={brand} size={40} /> : <RoomPhoto room={chat} size={40} />}
+              <span className="cm-chats__name">{name}</span>
+              {last && <span className="cm-chats__when">{listTime(last.at, now)}</span>}
+              <span className="cm-chats__last">{last ? last.text.replace(/\s+/g, ' ') : 'No messages yet'}</span>
+              {unread > 0 && <span className="cm-chats__n">{unread > 99 ? '99+' : unread}</span>}
+            </>
+          );
+          const cls = `cm-chats__row ${unread > 0 ? 'cm-chats__row--new' : ''}`;
+          return (
+            <li key={chat.id}>
+              {onOpenChat ? (
+                <button type="button" className={cls} onClick={() => onOpenChat(chat.id)}>
+                  {inner}
+                </button>
+              ) : (
+                <a className={cls} href={keep(roomPath(chat.id))}>
+                  {inner}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
   );
 }
-
-// "Wed 25 Nov"
-const dayLine = (c) =>
-  new Date(`${c.date}T12:00:00Z`).toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
 
 // ---------- See all: every class coming up, grouped by date ----------
 function AllClasses({ items, now, back, preview }) {
@@ -317,7 +398,7 @@ function AllClasses({ items, now, back, preview }) {
   return (
     <main className="acd__main cm">
       <a className="cm-back" href={back}>
-        <ChevronLeft size={18} aria-hidden="true" /> Community
+        <ChevronLeft size={18} aria-hidden="true" /> Feed
       </a>
       <h1 className="acd__title">Upcoming classes</h1>
 

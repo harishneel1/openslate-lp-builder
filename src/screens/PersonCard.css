@@ -1,0 +1,100 @@
+/* A person's card (PersonCard.jsx): a small white panel beside their photo
+   or name, in the look of the app's menus */
+.pcard {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.12);
+}
+
+.pcard__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pcard__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #141414;
+  overflow-wrap: anywhere;
+}
+
+/* Message: our orange, the whole width */
+.pcard__message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  margin-top: 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.pcard__message:hover {
+  background: var(--color-primary-hover);
+}
+
+.pcard__message:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.pcard__off {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #6b6b72;
+}
+
+/* What opens it: a photo or a name */
+.cmm-person {
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.cmm-person:hover .cmm-msg__who,
+.cmm-msg__who.cmm-person:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cmm-person:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cmm-msg__side > .cmm-person {
+  display: flex;
+  height: fit-content;
+  border-radius: 50%;
+}
+
+/* A participant in Room info: the whole row */
+.cri__person.cmm-person {
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  transition: background 0.15s;
+}
+
+.cri__person.cmm-person:hover {
+  background: #f7f7f8;
+}

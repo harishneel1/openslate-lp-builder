@@ -36,6 +36,7 @@ import CouponsPage from './screens/CouponsPage';
 import CallsPage from './screens/CallsPage';
 import LiveClassesPage from './screens/LiveClassesPage';
 import CloudStoragePage from './screens/CloudStoragePage';
+import CommunityPage from './screens/CommunityPage';
 import { seedDemoFiles } from './data/cloudStorage';
 import SalesPage from './screens/SalesPage';
 import SettingsPage from './screens/SettingsPage';
@@ -531,8 +532,12 @@ function App() {
   // every other way there (the sidebar, Sales) opens it.
   const [settingsRequest, setSettingsRequest] = useState(null);
 
+  // A chat clicked on the Feed: Messages opens on it
+  const [chatToOpen, setChatToOpen] = useState(null);
+
   const handleNavigate = (id) => {
     setActiveNav(id);
+    setChatToOpen(null);
     setSettingsRequest(null);
     closeFunnel();
   };
@@ -1222,6 +1227,20 @@ function App() {
           startCreate={settingsRequest?.create}
           onPageChange={setSettingsPage}
           onWithdraw={() => handleNavigate('sales')}
+        />
+      ) : activeNav === 'community' || activeNav === 'messages' ? (
+        // The top bar's Feed and Messages: the academy's, as the coach sees them
+        <CommunityPage
+          key={activeNav}
+          student={null}
+          preview
+          inApp
+          page={activeNav === 'messages' ? 'messages' : null}
+          chatId={chatToOpen}
+          onOpenChat={(id) => {
+            handleNavigate('messages');
+            setChatToOpen(id);
+          }}
         />
       ) : activeNav === 'cloud-storage' ? (
         // A recording's name opens its session on the Recording tab

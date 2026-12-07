@@ -1,27 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, LogOut, User, Users } from 'lucide-react';
+import { BookOpen, ChevronRight, Compass, LogOut, MessageCircle, User } from 'lucide-react';
 import { academyCoursesPath } from '../data/courses';
 import { communityPath } from '../data/studentClasses';
+import { messagesPath, onRoomsChange, roomsFor, unreadOf } from '../data/chatRooms';
+import { dmUnreadOf, dmsFor } from '../data/directChats';
+import { tintClass } from '../utils/tint';
+import '../styles/foundations.css';
 import { accountPath, showPhone, signOut } from '../data/students';
 import { initials } from '../utils/initials';
 import { LogoFill, boxStyle } from './BrandMark';
 import { useStudentBrand } from '../data/branding';
 
 // ------------------------------------------------------------
-// The academy's own top bar, on every page students see (Courses,
-// Community, My account): a slim 56px bar, quiet so the page's own orange
-// buttons (Continue, Join) stand out.
+// The academy's own top bar, on every page students see: a slim 56px bar,
+// quiet so the page's own orange buttons (Join, Continue) stand out.
 //
-//   (HN)                   (👥 Community)  📖 Courses                (AR)
+//   (HN)            ◎ Feed   💬 Messages •   📖 Courses             (AR)
 //
-// The coach's logo on the left, on its own (Settings → Branding; their
-// initials until it's saved); the tabs in the middle as
-// compact pills, as TagMango's: the one you're on in our orange tint, the
-// others a soft grey on hover; the student's picture on the right. Community (CommunityPage.jsx) first, then Courses.
+// The coach's logo on the left (Settings → Branding; their initials until
+// it's saved); the academy's three places in the middle as compact pills,
+// the one you're on in our orange tint; the student's picture on the
+// right. Feed and Messages are the community (CommunityPage.jsx), so the
+// word "Community" never has to show. Messages gets a small orange dot
+// while one of their rooms has something unread.
 //
-// The picture opens their menu, as TagMango's (without Appearance and the
-// other links), in Cloud Storage's look: a white panel, rows split by
-// hairlines, each with a tinted tile.
+// The picture opens their menu, in Cloud Storage's look: a white panel,
+// rows split by hairlines, each with a tinted tile.
 //   ┌──────────────────────────────┐
 //   │ (PS) Priya Sharma          › │  → My account (photo, number, email)
 //   │      priya@example.com       │
@@ -32,18 +36,27 @@ import { useStudentBrand } from '../data/branding';
 // their email, else their number. Closes on Escape or a click outside.
 //
 // student: the signed-in student (students.js), or null for the coach's
-// preview, which has no picture
+//   preview, which has no picture
 // home: where the logo and Courses go (academyHome in courses.js)
 // onCourses: false on pages that aren't Courses (My account), so the tab
 //   isn't filled
-// on: the tab that's filled, 'courses' or 'community' (else from onCourses)
-// preview: the coach's preview (?preview=1), kept on Community's link
-// Its look is in AcademyCoursesPage.css (.acd__top, .acd-me, .acd-photo).
+// on: the tab that's filled: 'feed', 'messages' or 'courses' (else from
+//   onCourses). 'community' is the Feed.
+// preview: the coach's preview (?preview=1), kept on Feed's and Messages'
+//   links
+// Its look is in AcademyCoursesPage.css (.acd__top, .acd-me, .acd-photo)
+// and styles/foundations.css (the dot).
 // ------------------------------------------------------------
 export default function AcademyTop({ student = null, home = academyCoursesPath, onCourses = true, on = null, preview = false }) {
-  const active = on ?? (onCourses ? 'courses' : null);
-  const community = preview ? `${communityPath}?preview=1` : communityPath;
+  const active = on === 'community' ? 'feed' : on ?? (onCourses ? 'courses' : null);
+  const keep = (path) => (preview ? `${path}?preview=1` : path);
   const brand = useStudentBrand();
+  const news = useMessagesNews(student);
+  const tabs = [
+    { id: 'feed', label: 'Feed', href: keep(communityPath), Icon: Compass },
+    { id: 'messages', label: 'Messages', href: keep(messagesPath), Icon: MessageCircle, dot: news && active !== 'messages' },
+    { id: 'courses', label: 'Courses', href: home, Icon: BookOpen },
+  ];
   return (
     <header className="acd__top">
       <a className="acd__brand" href={home} aria-label={`${brand.name}, Courses`}>
@@ -52,34 +65,46 @@ export default function AcademyTop({ student = null, home = academyCoursesPath, 
         </span>
       </a>
       <nav className="acd__nav" aria-label="Academy">
-        <a
-          className={`acd__tab ${active === 'community' ? 'acd__tab--on' : ''}`}
-          href={community}
-          aria-current={active === 'community' ? 'page' : undefined}
-        >
-          <Users size={19} aria-hidden="true" />
-          Community
-        </a>
-        <a
-          className={`acd__tab ${active === 'courses' ? 'acd__tab--on' : ''}`}
-          href={home}
-          aria-current={active === 'courses' ? 'page' : undefined}
-        >
-          <BookOpen size={19} aria-hidden="true" />
-          Courses
-        </a>
+        {tabs.map(({ id, label, href, Icon, dot }) => (
+          <a
+            key={id}
+            className={`acd__tab ${active === id ? 'acd__tab--on' : ''}`}
+            href={href}
+            aria-current={active === id ? 'page' : undefined}
+          >
+            <span className="nav-icon">
+              <Icon size={19} aria-hidden="true" />
+              {dot && <span className="nav-dot" aria-label="New messages" />}
+            </span>
+            {label}
+          </a>
+        ))}
       </nav>
       <div className="acd__right">{student && <StudentMenu student={student} />}</div>
     </header>
   );
 }
 
-// Their picture; until they add one, their initials on our orange tint
-// (or a person, when we don't know their name)
+// Whether any of their rooms or private chats has something unread;
+// follows new messages.
+// student: the signed-in student, or null for the coach (who's in every room)
+export function useMessagesNews(student) {
+  const who = student ? { kind: 'student', id: student.id } : { kind: 'creator', id: 'creator' };
+  const check = () =>
+    roomsFor(student).some((r) => unreadOf(r, who) > 0) || dmsFor(student).some((d) => dmUnreadOf(d, who, student) > 0);
+  const [news, setNews] = useState(check);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onRoomsChange(() => setNews(check())), [student?.id]);
+  return news;
+}
+
+// Their picture; until they add one, their initials on a soft tint of
+// their own, the same one everywhere (utils/tint.js), or a person, when
+// we don't know their name
 export function StudentPhoto({ student, size = 40 }) {
   return (
     <span
-      className="acd-photo"
+      className={`acd-photo ${student.photo ? '' : tintClass(student.id ?? student.name)}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
       aria-hidden="true"
     >

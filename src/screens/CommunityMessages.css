@@ -1,0 +1,1081 @@
+/* Community → Messages (CommunityMessages.jsx): the rooms on the left, the
+   open one on the right, filling the page under the top bar. White, split
+   by hairlines, our orange kept for the send button and the Creator tag. */
+.cmm {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); /* each part scrolls on its own */
+  height: calc(100vh - 56px);
+  height: calc(100dvh - 56px);
+  background: var(--color-surface);
+}
+
+/* ---------- The list ---------- */
+.cmm-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fbfbfc;
+  border-right: 1px solid var(--color-border);
+}
+
+.cmm-list__head {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 12px 10px 20px;
+}
+
+.cmm-list__title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* New room (the coach's): a small labelled pill by the title, in our
+   orange tint, so it reads as the one thing to do here */
+.cmm-list__new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 11px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary-ink, #b4520c);
+  background: var(--color-primary-tint);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cmm-list__new:hover {
+  background: #fbe3cf;
+}
+
+/* Search, then All and Unread */
+.cmm-find {
+  padding: 0 16px 10px 20px;
+}
+
+.cmm-find__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+.cmm-find__search svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+
+.cmm-find__search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 36px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid #e6e6e9;
+  border-radius: 10px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.cmm-find__search input:hover {
+  border-color: #d2d2d6;
+}
+
+.cmm-find__search input:focus-visible {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  outline: 3px solid var(--color-primary-tint);
+}
+
+.cmm-find__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cmm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: #55555b;
+  background: var(--color-surface);
+  border: 1px solid #e2e2e5;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.cmm-chip:hover {
+  color: #141414;
+  border-color: #cfcfd4;
+}
+
+.cmm-chip[aria-pressed='true'] {
+  font-weight: 600;
+  color: #b4520c;
+  background: var(--color-primary-tint);
+  border-color: #f6cfae;
+}
+
+.cmm-chip__n {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+}
+
+.cmm-chip:focus-visible,
+.cmm-find__search input:focus-visible {
+  outline-offset: 0;
+}
+
+.cmm-list__none-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #8a8a91;
+}
+
+.cmm-list__none {
+  padding: 24px 20px;
+  font-size: 14px;
+  color: #6b6b72;
+  text-align: center;
+}
+
+.cmm-list__rooms {
+  flex: 1;
+  margin: 0;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* A room: its picture, then its name and time over its newest message */
+.cmm-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 10px 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition: background 0.15s;
+}
+
+/* The picture (a room's, or a person's) spans both lines */
+.cmm-row > :first-child {
+  grid-row: 1 / 3;
+}
+
+.cmm-row .cmm-msg__logo {
+  display: flex;
+}
+
+.cmm-row:hover {
+  background: #f2f2f4;
+}
+
+/* The open room: lifted onto white, as a card */
+.cmm-row--on,
+.cmm-row--on:hover {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px #ececef, 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.cmm-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.cmm-row__name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  color: #141414;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmm-row__when {
+  font-size: 11.5px;
+  color: #9a9aa1;
+  white-space: nowrap;
+}
+
+.cmm-row__last {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  overflow: hidden;
+  font-size: 13px;
+  color: #6b6b72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Something new: the name in bold, the newest message darker, and the
+   count in our orange */
+.cmm-row--new .cmm-row__name {
+  font-weight: 700;
+}
+
+.cmm-row--new .cmm-row__last {
+  grid-column: 2 / 3;
+  color: #26262b;
+}
+
+.cmm-row--new .cmm-row__when {
+  font-weight: 600;
+  color: #b4520c;
+}
+
+.cmm-row__unread {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #fff;
+  text-align: center;
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+}
+
+/* ---------- The room ---------- */
+.cmm-room {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cmm-room__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 66px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cmm-room {
+  position: relative;
+}
+
+/* The room's picture and name: opens Room info */
+.cmm-room__who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cmm-room__who:hover {
+  background: #f7f7f8;
+}
+
+/* A private chat's: nothing to open */
+.cmm-room__who--still,
+.cmm-room__who--still:hover {
+  background: none;
+  cursor: default;
+}
+
+.cmm-room__info {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-right: -8px;
+  padding: 0;
+  color: #55555b;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.cmm-room__info:hover {
+  color: #141414;
+  background: #f2f2f4;
+}
+
+.cmm-room__info--on,
+.cmm-room__info--on:hover {
+  color: #b4520c;
+  background: var(--color-primary-tint);
+}
+
+.cmm-list__new:focus-visible,
+.cmm-room__who:focus-visible,
+.cmm-room__info:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cmm-room__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cmm-room__name {
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "128 members", under the name */
+.cmm-room__people {
+  font-size: 12.5px;
+  color: #8a8a91;
+}
+
+.cmm-room__back {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: -10px;
+  padding: 0;
+  color: #141414;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.cmm-room__back:hover {
+  background: #f2f2f4;
+}
+
+.cmm-room__back:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cmm-room__talk {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* On wide screens the talk and the box keep a comfortable reading width,
+   centred, rather than lines running the whole width */
+.cmm-room__talk > .cmm-day,
+.cmm-room > .cmm-write,
+.cmm-room > .cmm-only {
+  width: 100%;
+  max-width: 1040px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.cmm-room > .cmm-only--student {
+  align-self: stretch;
+  width: auto;
+  max-width: 992px;
+}
+
+@media (min-width: 1000px) {
+  .cmm-room > .cmm-only--student {
+    margin-right: max(24px, calc((100% - 992px) / 2));
+    margin-left: max(24px, calc((100% - 992px) / 2));
+  }
+}
+
+/* A day: its pill stays at the top while you scroll through it */
+.cmm-day {
+  position: relative;
+}
+
+.cmm-day__pill {
+  position: sticky;
+  top: 10px;
+  z-index: var(--z-raised);
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 6px;
+  pointer-events: none;
+}
+
+.cmm-day__pill span {
+  padding: 3px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6b6b72;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #ececef;
+  border-radius: var(--radius-pill);
+  backdrop-filter: blur(6px);
+}
+
+/* A message: picture on the left, name and time over what they said */
+.cmm-msg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  margin: 6px 12px 0;
+  padding: 6px 12px 4px;
+  border-radius: var(--radius-md);
+  transition: background 0.1s;
+}
+
+.cmm-msg--more {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+.cmm-msg:hover {
+  background: #f8f8f9;
+}
+
+/* One click on the message opens its replies */
+.cmm-msg--opens {
+  cursor: pointer;
+}
+
+.cmm-msg--opens:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.cmm-msg__side {
+  display: flex;
+  justify-content: center;
+}
+
+.cmm-msg__logo .brd-mark {
+  border-radius: 50%;
+}
+
+/* A follow-up's time, only on hover, in the gap where the picture would be */
+.cmm-msg__hover-time {
+  padding-top: 3px;
+  font-size: 11px;
+  color: #9a9aa1;
+  visibility: hidden;
+}
+
+.cmm-msg:hover .cmm-msg__hover-time {
+  visibility: visible;
+}
+
+.cmm-msg__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cmm-msg__who {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: #141414;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmm-msg__tag {
+  align-self: center;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #b4520c;
+  background: var(--color-primary-tint);
+  border-radius: var(--radius-pill);
+}
+
+.cmm-msg__time {
+  flex: none;
+  font-size: 11.5px;
+  color: #9a9aa1;
+}
+
+.cmm-msg__text {
+  margin-top: 1px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #26262b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Links: underlined in the text's own colour, our orange on hover */
+.cmm-msg__text .linked-text__link {
+  color: inherit;
+  text-decoration-color: #c9c9ce;
+}
+
+.cmm-msg__text a.linked-text__link:hover {
+  color: #b4520c;
+  text-decoration-color: currentColor;
+}
+
+/* ---------- On hover: react, reply ----------
+   A small white bar on the message's top right, as TagMango's */
+.cmm-msg__bar {
+  position: absolute;
+  top: -14px;
+  right: 12px;
+  z-index: var(--z-raised);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.cmm-msg:hover .cmm-msg__bar,
+.cmm-msg:focus-within .cmm-msg__bar,
+.cmm-msg--picking .cmm-msg__bar {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cmm-msg--picking {
+  z-index: var(--z-dropdown);
+  background: #fafafa;
+}
+
+.cmm-msg__act {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #55555b;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cmm-msg__act:hover,
+.cmm-msg__act[aria-expanded='true'] {
+  color: #141414;
+  background: #f2f2f4;
+}
+
+/* The quick row of six, above the bar */
+.cmm-pick {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.cmm-pick__one {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s;
+}
+
+.cmm-pick__one:hover {
+  background: #f2f2f4;
+  transform: scale(1.12);
+}
+
+/* The first message of a thread sits near the top of the replies panel:
+   its quick row opens below the bar there */
+.crp__first .cmm-pick {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+/* ---------- Reactions, under the text ---------- */
+.cmm-reacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.cmm-react {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  color: #3d3d42;
+  background: var(--color-surface);
+  border: 1px solid #e6e6e9;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.cmm-react:hover {
+  border-color: #cfcfd4;
+}
+
+/* Yours: our orange's tint */
+.cmm-react--on,
+.cmm-react--on:hover {
+  color: #b4520c;
+  background: var(--color-primary-tint);
+  border-color: #f6cfae;
+}
+
+.cmm-react__n {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- Its replies: faces, count, when ---------- */
+.cmm-replies {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 4px 0 2px -6px;
+  padding: 4px 8px 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.cmm-replies:hover {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.cmm-replies__faces {
+  display: flex;
+}
+
+.cmm-replies__face {
+  display: flex;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+}
+
+.cmm-replies__face + .cmm-replies__face {
+  margin-left: -8px;
+}
+
+.cmm-replies__n {
+  font-weight: 600;
+  color: #b4520c;
+}
+
+.cmm-replies__when {
+  overflow: hidden;
+  color: #8a8a91;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmm-msg__act:focus-visible,
+.cmm-pick__one:focus-visible,
+.cmm-react:focus-visible,
+.cmm-replies:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* ---------- The replies panel (ChatReplies.jsx) ----------
+   Room info's place and frame (ChatRoomInfo.css) */
+.crp {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+}
+
+.crp__talk {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 12px;
+  overflow-y: auto;
+}
+
+.crp__first {
+  padding: 8px 0 10px;
+  background: #fafafa;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.crp__first .cmm-msg:hover {
+  background: none;
+}
+
+.crp .cmm-msg {
+  margin-right: 8px;
+  margin-left: 8px;
+}
+
+.crp .cmm-msg__bar {
+  right: 16px;
+}
+
+/* "2 replies" and a hairline */
+.crp__count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 20px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a8a91;
+}
+
+.crp__count::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.crp .cmm-write {
+  padding: 8px 16px 16px;
+}
+
+.crp .cmm-only--student {
+  margin: 8px 16px 16px;
+}
+
+/* A room with nothing in it yet */
+.cmm-quiet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.cmm-quiet__name {
+  margin-top: 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.cmm-quiet__text {
+  margin-top: 4px;
+  font-size: 14px;
+  color: #6b6b72;
+}
+
+/* Only the coach can message: a quiet line over their box, with Change
+   (opens Room info); students get the line in place of the box */
+.cmm-only {
+  flex: none;
+  padding: 0 24px;
+  font-size: 13px;
+  color: #6b6b72;
+  text-align: center;
+}
+
+.cmm-only button {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #b4520c;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cmm-only button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cmm-only--student {
+  margin: 8px 24px 20px;
+  padding: 14px 16px;
+  background: #f7f7f8;
+  border-radius: var(--radius-md);
+}
+
+/* ---------- Writing ---------- */
+.cmm-write {
+  flex: none;
+  padding: 8px 24px 20px;
+}
+
+.cmm-write__box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 18px;
+  background: var(--color-surface);
+  border: 1px solid #e2e2e5;
+  border-radius: 24px;
+  box-shadow: 0 2px 10px rgba(17, 17, 17, 0.05);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.cmm-write__box:hover {
+  border-color: #d2d2d6;
+}
+
+.cmm-write__box:focus-within {
+  border-color: #f1b483;
+  box-shadow: 0 0 0 3px var(--color-primary-tint), 0 2px 10px rgba(17, 17, 17, 0.05);
+}
+
+.cmm-write textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 150px;
+  padding: 7px 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+
+.cmm-write textarea::placeholder {
+  color: #9a9aa1;
+}
+
+/* Send: grey until there's something to send, then our orange */
+.cmm-write__send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.cmm-write__send:hover {
+  background: var(--color-primary-hover);
+}
+
+.cmm-write__send:disabled {
+  color: #b5b5bb;
+  background: #f2f2f4;
+  cursor: default;
+}
+
+.cmm-write__send:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- No rooms at all ---------- */
+.cmm--none {
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+}
+
+.cmm-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.cmm-none__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  color: #3d3d42;
+  background: #f0f0f2;
+  border-radius: var(--radius-lg);
+}
+
+.cmm-none__title {
+  margin-top: 20px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cmm-none__new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin-top: 20px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.cmm-none__new:hover {
+  background: var(--color-primary-hover);
+}
+
+.cmm-none__new:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* ---------- Room info open ----------
+   A third column on wide screens; over the room on narrower ones */
+.cmm--info {
+  grid-template-columns: 340px minmax(0, 1fr) 340px;
+}
+
+/* ---------- Narrower screens ---------- */
+@media (max-width: 1440px) {
+  .cmm--info {
+    grid-template-columns: 300px minmax(0, 1fr) 340px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .cmm {
+    position: relative;
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .cmm--info {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .cmm--info .cmm-side {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-dropdown);
+    width: 340px;
+    box-shadow: -12px 0 32px rgba(0, 0, 0, 0.08);
+  }
+}
+
+/* Phones: the list and the room take turns */
+@media (max-width: 720px) {
+  .cmm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmm--room .cmm-list {
+    display: none;
+  }
+
+  .cmm--info .cmm-side {
+    width: 100%;
+    border-left: 0;
+    box-shadow: none;
+  }
+
+  .cmm-list {
+    border-right: 0;
+  }
+
+  .cmm-room__head {
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .cmm-msg {
+    margin-right: 4px;
+    margin-left: 4px;
+  }
+
+  .cmm-write {
+    padding: 8px 12px 12px;
+  }
+}
+
+/* Phones: the "can't send" line, edge to edge like the box it replaces */
+@media (max-width: 720px) {
+  .cmm-room > .cmm-only--student {
+    margin: 8px 12px 12px;
+  }
+}

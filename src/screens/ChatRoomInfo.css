@@ -1,0 +1,354 @@
+/* Room info (ChatRoomInfo.jsx): the panel on the right of a room. White,
+   sections split by hairlines, as Cloud Storage's panels. */
+.cri {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+}
+
+.cri__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  padding: 0 12px 0 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cri__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cri__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #6b6b72;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.cri__close:hover {
+  color: #141414;
+  background: #f1f1f3;
+}
+
+.cri__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---------- Picture, name, count, Edit ---------- */
+.cri__who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 24px 24px;
+  text-align: center;
+}
+
+.cri__name {
+  margin-top: 14px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cri__count {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #6b6b72;
+}
+
+.cri__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin-top: 14px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #141414;
+  background: var(--color-surface);
+  border: 1px solid #d6d6da;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.cri__edit:hover {
+  border-color: var(--color-primary);
+}
+
+/* ---------- Sections ---------- */
+.cri__part {
+  padding: 16px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.cri__part-title {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b6b72;
+}
+
+/* Who can send messages?: two plain choices, as WhatsApp's */
+.cri__choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cri__ask {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #141414;
+}
+
+.cri__option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font-size: 14px;
+  color: #26262b;
+  cursor: pointer;
+}
+
+.cri__option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The radio: a grey ring; picked, our orange ring with a dot */
+.cri__radio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #c9c9ce;
+  border-radius: 50%;
+  transition: border-color 0.15s;
+}
+
+.cri__radio::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--color-primary);
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.15s;
+}
+
+.cri__option:hover .cri__radio {
+  border-color: #a5a5ab;
+}
+
+.cri__option input:checked + .cri__radio {
+  border-color: var(--color-primary);
+}
+
+.cri__option input:checked + .cri__radio::after {
+  transform: scale(1);
+}
+
+.cri__option input:focus-visible + .cri__radio {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Students can reply to each other: words, a line under, a switch */
+.cri__setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 14px;
+  font-weight: 600;
+  color: #141414;
+}
+
+.cri__setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cri__setting-note {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #6b6b72;
+}
+
+.cri__switch {
+  flex: none;
+}
+
+/* The app's switch (WebinarReminders.css): grey, green when on */
+.cri__switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  background: #c9c9ce;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cri__switch[aria-checked='true'] {
+  background: var(--color-success);
+}
+
+.cri__switch:disabled {
+  background: #e4e4e7;
+  cursor: default;
+}
+
+.cri__switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s;
+}
+
+.cri__switch[aria-checked='true'] .cri__switch-thumb {
+  transform: translateX(16px);
+}
+
+/* ---------- Participants ---------- */
+.cri__people,
+.cri__contracts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cri__person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.cri__logo .brd-mark {
+  border-radius: 50%;
+}
+
+.cri__person-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cri__more {
+  margin-top: 4px;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b4520c;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cri__more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Contracts ---------- */
+.cri__contract {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.cri__contract-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: #55555b;
+  background: #f2f2f4;
+  border-radius: 8px;
+}
+
+.cri__contract-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Delete room ---------- */
+.cri__foot {
+  flex: none;
+  padding: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.cri__delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #c62828;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cri__delete:hover {
+  background: #fdecec;
+}
+
+.cri__close:focus-visible,
+.cri__edit:focus-visible,
+.cri__switch:focus-visible,
+.cri__more:focus-visible,
+.cri__delete:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
