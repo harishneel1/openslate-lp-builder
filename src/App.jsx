@@ -32,6 +32,7 @@ import MyPageSetup from './screens/MyPageSetup';
 import BookingsPage from './screens/BookingsPage';
 import ContractsPage from './screens/ContractsPage';
 import CoursesPage from './screens/CoursesPage';
+import CouponsPage from './screens/CouponsPage';
 import CallsPage from './screens/CallsPage';
 import LiveClassesPage from './screens/LiveClassesPage';
 import CloudStoragePage from './screens/CloudStoragePage';
@@ -1200,6 +1201,8 @@ function App() {
           onSaveWebinar={saveWebinarFromContract}
           onFocus={setContractFocus}
         />
+      ) : activeNav === 'coupons' ? (
+        <CouponsPage />
       ) : activeNav === 'courses' ? (
         <CoursesPage onFocus={setCourseFocus} openRequest={courseRequest} />
       ) : activeNav === 'bookings' ? (

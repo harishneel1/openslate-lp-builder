@@ -3,7 +3,7 @@ import {
   ChevronDown, ChevronRight, ArrowLeft, Check, AlertTriangle,
   LayoutGrid, Sparkles, BarChart3, Briefcase, ShoppingCart,
   ArrowLeftRight, User, TrendingUp, SlidersHorizontal, MonitorPlay,
-  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen
+  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen, TicketPercent
 } from 'lucide-react';
 import { SETUP_CHANGED_EVENT, savedHandle } from '../data/myPage';
 import { loadBookings, onBookingsChange } from '../data/bookingsStore';
@@ -35,6 +35,9 @@ const sidebarItems = [
   // classes still works; remove `hidden` to bring the item back.
   { id: 'live-classes', label: 'Live classes', icon: Repeat, hidden: false },
   { id: 'services', label: 'Contracts', icon: Briefcase },
+  // Codes people type at checkout for a percentage off a paid contract
+  // (CouponsPage.jsx), so they sit right under Contracts
+  { id: 'coupons', label: 'Coupons', icon: TicketPercent },
     { id: 'courses', label: 'Courses', icon: BookOpen },
   // The coach's money with us: what they can withdraw and the account
   // statement (SalesPage.jsx). ArrowLeftRight, for money in and out.

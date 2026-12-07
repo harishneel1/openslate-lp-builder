@@ -1,3 +1,4 @@
+import { couponDiscount } from './contractPricing';
 // ------------------------------------------------------------
 // Checkout's money rules and lists, for the mock. In the real
 // product these come from the existing checkout (coupons, GST).
@@ -8,8 +9,7 @@ export const GST_RATE = 0.18;
 // How long a chosen time is held while they pay (seconds)
 export const HOLD_SECONDS = 10 * 60;
 
-// Mock coupons: code → percent off the price before GST
-export const COUPONS = { WELCOME10: 10, FRIEND20: 20 };
+// Coupons are the coach's own now: data/coupons.js (the Coupons tab)
 
 // A GSTIN: 2-digit state code, PAN (5 letters, 4 digits, 1 letter),
 // entity number, 'Z', check character. e.g. 33ABCDE1234F1Z5
@@ -34,8 +34,9 @@ export const money = (n) =>
   `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // Price, coupon and GST → the lines of the order summary
-export function breakdown(amount, couponPercent = 0) {
-  const discount = Math.round(amount * couponPercent) / 100;
+// coupon: the applied coupon ({ percent } or { amountInr }: contractPricing.js), or a percentage
+export function breakdown(amount, coupon = 0) {
+  const discount = couponDiscount(coupon, amount, 'INR');
   const taxable = amount - discount;
   const gst = Math.round(taxable * GST_RATE * 100) / 100;
   return { amount, discount, gst, total: taxable + gst };

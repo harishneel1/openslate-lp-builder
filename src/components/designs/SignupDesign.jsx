@@ -10,6 +10,8 @@ import { formatMoney } from '../../data/contractPricing';
 import { answersFor, checkAnswers, emptyAnswer } from '../../data/callQuestions';
 import { QuestionField } from '../../screens/CheckoutPage';
 import { useStudentBrand } from '../../data/branding';
+import { recordCouponUse } from '../../data/coupons';
+import CouponBox from '../CouponBox';
 import '../../styles/storeTheme.css';
 import '../../screens/CheckoutPage.css'; // the same look as every OpenSlate checkout
 import './SignupDesign.css';
@@ -59,9 +61,16 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
   const [replies, setReplies] = useState({}); // answers to the contract's questions, by question id
   const contract = rawContract ? contractOf(rawContract) : null;
   const questions = contract?.questions ?? [];
+  const [coupon, setCoupon] = useState(null); // { code, percent }, from the Coupons tab (CouponBox)
   const deal = contract
-    ? linkedContractMoney(contract.id, typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('region') : null)
+    ? linkedContractMoney(
+        contract.id,
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('region') : null,
+        coupon ?? 0,
+      )
     : null;
+  // A 100% coupon: nothing to pay, so it registers them like a free webinar
+  const nothingToPay = Boolean(deal && !deal.free && deal.total === 0);
   const reply = (id) => (value) => {
     setReplies((r) => ({ ...r, [id]: value }));
     if (errors[`q-${id}`]) setErrors((x) => ({ ...x, [`q-${id}`]: undefined }));
@@ -95,6 +104,8 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
     if (ok === false) {
       setSending(false);
       setErrors({ form: 'We couldn’t save your details. Please try again.' });
+    } else if (coupon) {
+      recordCouponUse(coupon.code);
     }
   };
 
@@ -119,7 +130,7 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
         }
     : answerPrice;
   const total = deal && !deal.free ? moneyExact(deal.total, deal.currency) : price.label;
-  const button = price.isFree ? 'Register for free' : `Pay ${total}`;
+  const button = price.isFree || nothingToPay ? 'Register for free' : `Pay ${total}`;
 
   return (
     <div className="co store-theme signup-design">
@@ -236,6 +247,9 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
             ))}
           </div>
 
+          {/* Coupon: only on a paid webinar with a contract (its price comes from there) */}
+          {deal && !deal.free && <CouponBox contractId={contract.id} currency={deal.currency} coupon={coupon} onChange={setCoupon} />}
+
           <div className="co__box">
             <h2 className="co__box-title">Summary</h2>
             <dl className="co__lines">
@@ -254,6 +268,12 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
                   )}
                 </dd>
               </div>
+              {deal?.discount > 0 && coupon && (
+                <div className="co__line co__line--save">
+                  <dt>Coupon {coupon.code}</dt>
+                  <dd>−{moneyExact(deal.discount, deal.currency)}</dd>
+                </div>
+              )}
               {deal?.gst && (
                 <div className="co__line">
                   <dt>{deal.gst.included ? 'Includes GST (18%)' : 'GST (18%)'}</dt>
@@ -276,7 +296,7 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
               </p>
             )}
             {!live && <p className="signup-design__note">This is a preview, so nobody can sign up from it.</p>}
-            {!price.isFree && (
+            {!price.isFree && !nothingToPay && (
               <p className="co__secure">
                 <Lock size={13} aria-hidden="true" /> Secure payment by Razorpay
               </p>

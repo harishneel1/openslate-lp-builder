@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarClock, ChevronDown, Clock, Eye, Lock, Phone, Video } from 'lucide-react';
 import { buildCheckoutJson } from '../data/buildCheckoutJson';
 import { matchZone } from '../data/timeZones';
-import { COUNTRY_CODES, COUPONS, GSTIN, HOLD_SECONDS, INDIAN_STATES, PAYMENT_METHODS, breakdown, money } from '../data/checkoutRules';
+import { COUNTRY_CODES, GSTIN, HOLD_SECONDS, INDIAN_STATES, PAYMENT_METHODS, breakdown, money } from '../data/checkoutRules';
 import '../styles/storeTheme.css';
 import './CheckoutPage.css';
 import { getMyProfile, isMyCall, myMeetingLink, profileHrefFor } from '../data/myProfile';
@@ -13,6 +13,9 @@ import LinkedText from '../components/LinkedText';
 import { BrandBar } from '../components/BrandMark';
 import { callCheckoutMoney, moneyExact } from '../data/contractCheckout';
 import { formatMoney } from '../data/contractPricing';
+import { contractIdOfCall } from '../data/callContracts';
+import { recordCouponUse } from '../data/coupons';
+import CouponBox from '../components/CouponBox';
 
 // ------------------------------------------------------------
 // Mock checkout, laid out like the product's real checkout:
@@ -264,10 +267,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
   const [payFailed, setPayFailed] = useState(false); // the last payment attempt didn't go through
   const [lost, setLost] = useState(false); // the time was taken while they were filling in the form
   const failedOnce = useRef(false); // &fail=1 fails only the first attempt
-  const [couponOpen, setCouponOpen] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
-  const [coupon, setCoupon] = useState(null); // { code, percent } once applied
-  const [couponError, setCouponError] = useState(null);
+  const [coupon, setCoupon] = useState(null); // { code, percent } once applied, from the Coupons tab (CouponBox)
   // Business GST details, for a tax invoice in their company's name
   const [gstOpen, setGstOpen] = useState(false);
   const EMPTY_GST = { gstin: '', business: '', address: '', state: '' };
@@ -305,14 +305,6 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
   const reply = (id) => (value) => {
     setReplies((r) => ({ ...r, [id]: value }));
     if (errors[`q-${id}`]) setErrors((errs) => ({ ...errs, [`q-${id}`]: null }));
-  };
-
-  const applyCoupon = () => {
-    const code = couponCode.trim().toUpperCase();
-    if (!code) return setCouponError('Enter a coupon code');
-    if (!COUPONS[code]) return setCouponError(`${code} isn't a valid coupon`);
-    setCoupon({ code, percent: COUPONS[code] });
-    setCouponError(null);
   };
 
   const saveGst = () => {
@@ -389,7 +381,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
   // The creator's own call: from its contract (its currency and GST).
   // Anything else: rupees with 18% on top, as before.
   const deal = isMyCall(service.id)
-    ? callCheckoutMoney(service.id, new URLSearchParams(window.location.search).get('region'), coupon?.percent ?? 0)
+    ? callCheckoutMoney(service.id, new URLSearchParams(window.location.search).get('region'), coupon ?? 0)
     : null;
   const currency = deal?.currency ?? 'INR';
   const price = deal
@@ -403,12 +395,14 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
           compare: deal.compare ? formatMoney(deal.compare, currency) : null,
         }
     : service.price;
-  const old = deal ? null : breakdown(price.amount, coupon?.percent ?? 0);
+  const old = deal ? null : breakdown(price.amount, coupon ?? 0);
   const sums = deal
     ? { amount: deal.amount, discount: deal.discount, gst: deal.gst, total: deal.total }
     : { amount: old.amount, discount: old.discount, gst: price.isFree ? null : { amount: old.gst, included: false }, total: old.total };
   const pay = (n) => (deal ? moneyExact(n, currency) : money(n));
-  const payLabel = price.isFree ? 'Confirm booking' : `Pay ${pay(sums.total)}`;
+  // A 100% coupon: nothing to pay, so it books like a free call
+  const nothingToPay = !price.isFree && sums.total === 0;
+  const payLabel = price.isFree || nothingToPay ? 'Confirm booking' : `Pay ${pay(sums.total)}`;
 
   const submit = (e) => {
     e.preventDefault();
@@ -446,7 +440,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
     if (state) params.set('state', state);
 
     // Pretend payment (or the booking, when free) takes a moment
-    const failNow = fail === '1' && !price.isFree && !failedOnce.current;
+    const failNow = fail === '1' && !price.isFree && !nothingToPay && !failedOnce.current;
     timer.current = setTimeout(
       () => {
         if (failNow) {
@@ -481,9 +475,10 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
           // Couldn't save it (browser storage blocked): the mock carries on without it
           if (made) params.set('booking', made.id);
         }
+        if (coupon && !previewing) recordCouponUse(coupon.code);
         window.location.assign(`?${params}`);
       },
-      price.isFree ? 700 : 1500,
+      price.isFree || nothingToPay ? 700 : 1500,
     );
   };
 
@@ -615,48 +610,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
 
           {/* ---------- Coupon: closed until they need it ---------- */}
           {!price.isFree && (
-            <div className="co__box co__box--tight">
-              {coupon ? (
-                <div className="co__coupon-applied">
-                  <span>
-                    <strong>{coupon.code}</strong> applied, {coupon.percent}% off
-                  </span>
-                  <button type="button" className="co__link" onClick={() => { setCoupon(null); setCouponCode(''); }}>
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <button type="button" className="co__coupon-toggle" aria-expanded={couponOpen} aria-controls="co-coupon" onClick={() => setCouponOpen((v) => !v)}>
-                    Have a coupon?
-                    <ChevronDown size={18} aria-hidden="true" />
-                  </button>
-                  {couponOpen && (
-                    <div id="co-coupon" className="co__coupon">
-                      <div className="co__coupon-row">
-                        <input
-                          className="co-input"
-                          aria-label="Coupon code"
-                          value={couponCode}
-                          onChange={(e) => { setCouponCode(e.target.value); setCouponError(null); }}
-                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } }}
-                          aria-invalid={couponError ? true : undefined}
-                          aria-describedby={couponError ? 'co-coupon-error' : undefined}
-                        />
-                        <button type="button" className="co__coupon-apply" onClick={applyCoupon}>
-                          Apply
-                        </button>
-                      </div>
-                      {couponError && (
-                        <p className="co-field__error" id="co-coupon-error">
-                          {couponError}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+            <CouponBox contractId={isMyCall(service.id) ? contractIdOfCall(service.id) : null} currency={currency} coupon={coupon} onChange={setCoupon} />
           )}
 
           {/* ---------- Business GST details: closed until they need it ---------- */}
@@ -791,9 +745,9 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
             )}
 
             <button type="submit" className="co__pay-btn" disabled={busy || previewing}>
-              {busy ? (price.isFree ? 'Booking…' : 'Processing payment…') : payLabel}
+              {busy ? (price.isFree || nothingToPay ? 'Booking…' : 'Processing payment…') : payLabel}
             </button>
-            {!price.isFree && (
+            {!price.isFree && !nothingToPay && (
               <div className="co__trust">
                 <p className="co__secure">
                   <Lock size={13} aria-hidden="true" /> Secure payment by Razorpay

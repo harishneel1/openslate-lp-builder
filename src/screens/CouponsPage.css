@@ -1,0 +1,804 @@
+/* The Coupons page (CouponsPage.jsx) and its panel (CouponDrawer.jsx).
+   The frame, buttons, filters, rows and ⋯ menu are Contracts' own
+   (ContractsPage.css); this adds the coupon columns and the form. */
+
+/* ================= The list ================= */
+.cpn .ct__cols.cpn__cols,
+.cpn .ct-row.cpn-row {
+  grid-template-columns: minmax(150px, 1.1fr) 88px minmax(0, 1.2fr) minmax(150px, 1fr) 64px auto;
+}
+
+.cpn .ct__cols > :last-child,
+.cpn .cpn-row__actions {
+  width: 130px;
+}
+
+.cpn-row {
+  min-height: 84px;
+}
+
+/* Ended and off: still readable, but stepped back */
+.cpn-row--dim .cpn-row__code-text,
+.cpn-row--dim .cpn-row__percent,
+.cpn-row--dim .cpn-row__works {
+  color: var(--ct-ink-2);
+}
+
+.cpn-row__code {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cpn-row__code-text {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* The copy button sits above the row's link */
+.cpn-row__copy {
+  position: relative;
+  z-index: var(--z-raised);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--ct-ink-3);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.cpn-row__copy:hover {
+  color: var(--ct-ink);
+  background: #f0f0f2;
+}
+
+.cpn-row__copy:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.cpn-row__percent {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cpn-row__works {
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--ct-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cpn-row__when {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 3px 8px;
+  min-width: 0;
+}
+
+.cpn-row__when-main {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cpn-row__when-sub {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--ct-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.cpn-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+}
+
+.cpn-status::before {
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.cpn-status--live {
+  color: #15703d;
+  background: var(--color-success-tint);
+}
+
+.cpn-status--scheduled {
+  color: var(--ct-orange-ink);
+  background: var(--color-primary-tint);
+}
+
+.cpn-status--ended,
+.cpn-status--off {
+  color: var(--ct-ink-2);
+  background: #f0f0f2;
+}
+
+.cpn-row__used {
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.cpn-row__used-long {
+  display: none;
+}
+
+@media (max-width: 1020px) {
+  .cpn .ct__cols.cpn__cols,
+  .cpn .ct-row.cpn-row {
+    grid-template-columns: minmax(130px, 1fr) 80px minmax(150px, 1fr) 56px auto;
+  }
+
+  .cpn .ct__cols > :nth-child(3),
+  .cpn-row__works {
+    display: none;
+  }
+}
+
+/* Phones: a stacked card, like a contract's */
+@media (max-width: 720px) {
+  .cpn .ct-row.cpn-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'code percent'
+      'when when'
+      'works works'
+      'used used'
+      'actions actions';
+    gap: 10px 12px;
+  }
+
+  .cpn-row__code {
+    grid-area: code;
+  }
+
+  .cpn-row__percent {
+    grid-area: percent;
+  }
+
+  .cpn-row__when {
+    grid-area: when;
+  }
+
+  .cpn-row__works {
+    display: block;
+    grid-area: works;
+    white-space: normal;
+  }
+
+  .cpn-row__used {
+    grid-area: used;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--ct-ink-2);
+  }
+
+  .cpn-row__used-short {
+    display: none;
+  }
+
+  .cpn-row__used-long {
+    display: inline;
+  }
+
+  .cpn .cpn-row__actions {
+    grid-area: actions;
+    width: auto;
+    justify-content: flex-start;
+  }
+}
+
+/* ================= The panel ================= */
+.cpn-drawer .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cpn-drawer__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+
+.cpn-drawer__foot .cpn-field__error {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* The buttons borrow Contracts' look; the drawer isn't inside .ct */
+.cpn-drawer .ct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.cpn-drawer .ct-btn--primary {
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.cpn-drawer .ct-btn--primary:hover {
+  background: var(--color-primary-hover);
+}
+
+.cpn-drawer .ct-btn--quiet {
+  color: #141414;
+  background: var(--color-surface);
+  border-color: #d6d6da;
+}
+
+.cpn-drawer .ct-btn--quiet:hover {
+  border-color: var(--color-primary);
+}
+
+.cpn-drawer .ct-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cpn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.cpn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cpn-field__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cpn-field__label {
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #141414;
+}
+
+fieldset > .cpn-field__label {
+  margin-bottom: 8px;
+}
+
+.cpn-field__hint {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #6b6b72;
+}
+
+.cpn-field__error {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #c62828;
+}
+
+.cpn-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 15px;
+  color: #141414;
+  background: var(--color-surface);
+  border: 1px solid #d6d6da;
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.cpn-input:focus,
+.cpn-input:focus-within {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-primary-tint);
+}
+
+.cpn-input[aria-invalid='true'] {
+  border-color: #c62828;
+}
+
+.cpn-input:disabled {
+  color: #55555b;
+  background: #f5f5f7;
+  cursor: not-allowed;
+}
+
+.cpn-input--code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.cpn-input--code::placeholder {
+  letter-spacing: 0.04em;
+}
+
+.cpn-input::placeholder {
+  color: #a8a8ae;
+}
+
+.cpn-input--picker {
+  display: flex;
+  align-items: center;
+}
+
+.cpn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ct-orange-ink, #b4520c);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cpn-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cpn-link--quiet {
+  font-weight: 500;
+  color: #6b6b72;
+}
+
+.cpn-link:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Discount ---------- */
+.cpn-percent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cpn-percent__input {
+  width: 96px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cpn-percent__unit {
+  font-size: 15px;
+  color: #55555b;
+}
+
+.cpn-example {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13.5px;
+  color: #6b6b72;
+  white-space: nowrap;
+}
+
+/* One line, always: a long name shortens, the prices never do */
+.cpn-example__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cpn-example s,
+.cpn-example strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.cpn-example s {
+  margin-left: 4px;
+  color: #8a8a90;
+}
+
+.cpn-example strong {
+  color: #141414;
+}
+
+.cpn-example__free {
+  color: var(--color-success) !important;
+}
+
+.cpn-percent__unit--before {
+  font-size: 16px;
+  font-weight: 600;
+  color: #141414;
+}
+
+.cpn-percent + .cpn-field__hint,
+.cpn-choices + .cpn-percent {
+  margin-top: 4px;
+}
+
+/* ---------- Pills (Works on, Starts, Ends) ---------- */
+.cpn-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cpn-choice {
+  min-height: 40px;
+  padding: 7px 12px;
+  line-height: 1.2;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #141414;
+  background: var(--color-surface);
+  border: 1px solid #dcdce0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.cpn-choice:hover {
+  border-color: #c4c4ca;
+}
+
+.cpn-choice--on,
+.cpn-choice--on:hover {
+  font-weight: 600;
+  background: var(--color-primary-tint);
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.cpn-choice:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Picking contracts ---------- */
+.cpn-pick {
+  margin-top: 4px;
+  overflow: hidden;
+  border: 1px solid #e2e2e6;
+  border-radius: var(--radius-md);
+}
+
+.cpn-pick__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  color: #8a8a90;
+  border-bottom: 1px solid #ececee;
+}
+
+.cpn-pick__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  font: inherit;
+  font-size: 14px;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.cpn-pick__list {
+  max-height: 280px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cpn-pick__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.cpn-pick__list li + li .cpn-pick__row {
+  border-top: 1px solid #f0f0f2;
+}
+
+.cpn-pick__row:hover {
+  background: #fafafb;
+}
+
+.cpn-pick__row--on {
+  background: #fffaf5;
+}
+
+.cpn-pick__row input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cpn-pick__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #fff;
+  border: 1.5px solid #c4c4ca;
+  border-radius: 5px;
+}
+
+.cpn-pick__row--on .cpn-pick__box {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.cpn-pick__row input:focus-visible + .cpn-pick__box {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cpn-pick__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cpn-pick__price {
+  flex: none;
+  color: #6b6b72;
+  font-variant-numeric: tabular-nums;
+}
+
+.cpn-pick__none {
+  padding: 14px;
+  font-size: 14px;
+  color: #6b6b72;
+}
+
+.cpn-pick__count {
+  padding: 8px 14px;
+  font-size: 13px;
+  color: #6b6b72;
+  background: #fafafb;
+  border-top: 1px solid #ececee;
+}
+
+/* ---------- When ---------- */
+.cpn-when {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.cpn-when + .cpn-when,
+.cpn-day + .cpn-when {
+  margin-top: 10px;
+}
+
+.cpn-when__label {
+  padding-top: 10px;
+  font-size: 14px;
+  color: #55555b;
+}
+
+.cpn-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 10px 0 0 68px;
+}
+
+.cpn-day--inline {
+  margin: 0;
+}
+
+.cpn-day__date {
+  flex: 1 1 200px;
+  max-width: 260px;
+}
+
+.cpn-day__time {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 12px;
+}
+
+.cpn-day__time > :first-child {
+  flex: 1;
+  max-width: 180px;
+}
+
+.cpn-day__default {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #6b6b72;
+}
+
+/* The sentence that says exactly when it works */
+.cpn-sentence {
+  margin-top: 16px;
+  padding: 12px 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #141414;
+  background: #f5f5f7;
+  border-radius: var(--radius-sm);
+}
+
+.cpn-sentence--error {
+  color: #a32020;
+  background: #fdf0f0;
+}
+
+@media (max-width: 600px) {
+  .cpn-when {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .cpn-when__label {
+    padding-top: 0;
+  }
+
+  .cpn-day {
+    margin-left: 0;
+  }
+}
+
+/* The rates a fixed amount is converted at: there, but quiet */
+.cpn-rate {
+  color: #9a9aa0;
+}
+
+/* A running coupon's start: words, not choices */
+.cpn-when__text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #141414;
+}
+
+/* The start's time: wide enough for "12:30 pm" in full */
+.cpn-day__time {
+  flex: 0 0 170px;
+}
+
+.cpn-day__time > :first-child {
+  max-width: none;
+}
+
+/* The discount: one box with its unit inside, ₹ before or % after */
+.cpn-money {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 160px;
+  padding: 0 14px;
+  cursor: text;
+}
+
+.cpn-money input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  color: #141414;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.cpn-money input::placeholder {
+  font-weight: 400;
+  color: #a8a8ae;
+}
+
+.cpn-money__unit {
+  flex: none;
+  font-size: 16px;
+  font-weight: 500;
+  color: #6b6b72;
+}
+
+.cpn-money:has(input[aria-invalid='true']) {
+  border-color: #c62828;
+}
+
+/* Starts and Ends: two sections of one box, split by a line */
+.cpn-slots {
+  border: 1px solid #e6e6ea;
+  border-radius: var(--radius-sm, 10px);
+}
+
+.cpn-slot {
+  padding: 14px 16px 16px;
+}
+
+.cpn-slot + .cpn-slot {
+  border-top: 1px solid #e6e6ea;
+}
+
+.cpn-slot__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cpn-slot__label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b6b72;
+}
+
+.cpn-slot .cpn-day {
+  margin: 12px 0 0;
+}
+
+.cpn-slot .cpn-when__text {
+  padding-top: 0;
+}

@@ -1,3 +1,4 @@
+import { couponOffLabel } from '../data/contractPricing';
 import { Printer } from 'lucide-react';
 import { amountInWords, clockTime, dayKey, invoiceFrom, moneyIn, ordersOf } from '../data/earnings';
 import { loadSaved } from '../utils/storage';
@@ -170,7 +171,7 @@ export default function InvoicePage({ orderId }) {
                 {order.offering}
                 {order.coupon && (
                   <span className="inv__coupon">
-                    Coupon {order.coupon.code}, {order.coupon.percent}% off
+                    Coupon {order.coupon.code}, {couponOffLabel(order.coupon, order.currency)}
                   </span>
                 )}
               </td>

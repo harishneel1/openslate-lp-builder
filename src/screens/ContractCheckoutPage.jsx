@@ -7,7 +7,7 @@ import {
   moneyExact,
 } from '../data/contractCheckout';
 import { saveContractSignup } from '../data/contractSignupsStore';
-import { COUNTRY_CODES, COUPONS, GSTIN, GST_RATE, INDIAN_STATES, PAYMENT_METHODS } from '../data/checkoutRules';
+import { COUNTRY_CODES, GSTIN, GST_RATE, INDIAN_STATES, PAYMENT_METHODS } from '../data/checkoutRules';
 import { answersFor, askedQuestions, checkAnswers, emptyAnswer } from '../data/callQuestions';
 import { formatMoney } from '../data/contractPricing';
 import LinkedText from '../components/LinkedText';
@@ -16,6 +16,8 @@ import '../styles/storeTheme.css';
 import './CheckoutPage.css';
 import './ContractCheckoutPage.css';
 import { BrandBar } from '../components/BrandMark';
+import CouponBox from '../components/CouponBox';
+import { recordCouponUse } from '../data/coupons';
 
 // ------------------------------------------------------------
 // A contract's own checkout: /web/checkout/<contract id>. The page a
@@ -117,10 +119,7 @@ function CheckoutForm({ page, fail }) {
   const [busy, setBusy] = useState(false);
   const [payFailed, setPayFailed] = useState(false);
   const failedOnce = useRef(false);
-  const [couponOpen, setCouponOpen] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
-  const [coupon, setCoupon] = useState(null); // { code, percent }
-  const [couponError, setCouponError] = useState(null);
+  const [coupon, setCoupon] = useState(null); // { code, percent }, from the Coupons tab (CouponBox)
   const [gstOpen, setGstOpen] = useState(false);
   const [gstDraft, setGstDraft] = useState(EMPTY_GST);
   const [gstDetails, setGstDetails] = useState(null);
@@ -129,10 +128,12 @@ function CheckoutForm({ page, fail }) {
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const sums = free ? null : contractTotals(price, gstSetting, coupon?.percent ?? 0);
+  const sums = free ? null : contractTotals(price, gstSetting, coupon ?? 0);
   const currency = price?.currency ?? 'INR';
   // Business GST details only matter where there's Indian GST on the bill
-  const takesGstDetails = Boolean(sums?.gst);
+  // A 100% coupon: nothing to pay, so it's a registration like a free one
+  const nothingToPay = !free && sums.total === 0;
+  const takesGstDetails = Boolean(sums?.gst) && !nothingToPay;
 
   const set = (key) => (e) => {
     const { value } = e.target;
@@ -142,14 +143,6 @@ function CheckoutForm({ page, fail }) {
   const reply = (id) => (value) => {
     setReplies((r) => ({ ...r, [id]: value }));
     if (errors[`q-${id}`]) setErrors((errs) => ({ ...errs, [`q-${id}`]: null }));
-  };
-
-  const applyCoupon = () => {
-    const code = couponCode.trim().toUpperCase();
-    if (!code) return setCouponError('Enter a coupon code');
-    if (!COUPONS[code]) return setCouponError(`${code} isn't a valid coupon`);
-    setCoupon({ code, percent: COUPONS[code] });
-    setCouponError(null);
   };
 
   const saveGst = () => {
@@ -182,7 +175,7 @@ function CheckoutForm({ page, fail }) {
     setBusy(true);
     setPayFailed(false);
 
-    const failNow = fail && !free && !failedOnce.current;
+    const failNow = fail && !free && !nothingToPay && !failedOnce.current;
     timer.current = setTimeout(
       () => {
         if (failNow) {
@@ -207,14 +200,15 @@ function CheckoutForm({ page, fail }) {
           total: free ? 0 : sums.total,
           gstDetails: takesGstDetails ? gstDetails : null,
         });
+        if (record && coupon) recordCouponUse(coupon.code);
         // Couldn't save it (browser storage blocked): the mock carries on without it
         window.location.assign(contractDonePath(contract.id, record?.id));
       },
-      free ? 700 : 1500,
+      free || nothingToPay ? 700 : 1500,
     );
   };
 
-  const payLabel = free ? 'Register' : `Pay ${moneyExact(sums.total, currency)}${monthly ? ' a month' : ''}`;
+  const payLabel = free || nothingToPay ? 'Register' : `Pay ${moneyExact(sums.total, currency)}${monthly ? ' a month' : ''}`;
 
   return (
     <div className="co store-theme">
@@ -310,65 +304,7 @@ function CheckoutForm({ page, fail }) {
           </div>
 
           {/* ---------- Coupon: closed until they need it ---------- */}
-          {!free && (
-            <div className="co__box co__box--tight">
-              {coupon ? (
-                <div className="co__coupon-applied">
-                  <span>
-                    <strong>{coupon.code}</strong> applied, {coupon.percent}% off
-                  </span>
-                  <button
-                    type="button"
-                    className="co__link"
-                    onClick={() => {
-                      setCoupon(null);
-                      setCouponCode('');
-                    }}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <button type="button" className="co__coupon-toggle" aria-expanded={couponOpen} aria-controls="co-coupon" onClick={() => setCouponOpen((v) => !v)}>
-                    Have a coupon?
-                    <ChevronDown size={18} aria-hidden="true" />
-                  </button>
-                  {couponOpen && (
-                    <div id="co-coupon" className="co__coupon">
-                      <div className="co__coupon-row">
-                        <input
-                          className="co-input"
-                          aria-label="Coupon code"
-                          value={couponCode}
-                          onChange={(e) => {
-                            setCouponCode(e.target.value);
-                            setCouponError(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              applyCoupon();
-                            }
-                          }}
-                          aria-invalid={couponError ? true : undefined}
-                          aria-describedby={couponError ? 'co-coupon-error' : undefined}
-                        />
-                        <button type="button" className="co__coupon-apply" onClick={applyCoupon}>
-                          Apply
-                        </button>
-                      </div>
-                      {couponError && (
-                        <p className="co-field__error" id="co-coupon-error">
-                          {couponError}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {!free && <CouponBox contractId={contract.id} currency={currency} coupon={coupon} onChange={setCoupon} />}
 
           {/* ---------- Business GST details: only where there's GST ---------- */}
           {takesGstDetails && (
@@ -540,9 +476,9 @@ function CheckoutForm({ page, fail }) {
             )}
 
             <button type="submit" className="co__pay-btn" disabled={busy}>
-              {busy ? (free ? 'Registering…' : 'Processing payment…') : payLabel}
+              {busy ? (free || nothingToPay ? 'Registering…' : 'Processing payment…') : payLabel}
             </button>
-            {!free && (
+            {!free && !nothingToPay && (
               <div className="co__trust">
                 <p className="co__secure">
                   <Lock size={13} aria-hidden="true" /> Secure payment by Razorpay

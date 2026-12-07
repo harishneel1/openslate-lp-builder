@@ -2,7 +2,7 @@ import { getService, contractOf } from './mockServices';
 import { contractIdOfCall } from './callContracts';
 import { ownerOf } from './tiedProducts';
 import { accountHandle, mockAccount, offeringUrl } from './myPage';
-import { CURRENCIES, GST_RATE, REGIONS, currencyOf, payAmount, priceFor } from './contractPricing';
+import { CURRENCIES, GST_RATE, REGIONS, couponDiscount, currencyOf, payAmount, priceFor } from './contractPricing';
 import { initials } from '../utils/initials';
 
 // ------------------------------------------------------------
@@ -88,10 +88,12 @@ const round2 = (n) => Math.round(n * 100) / 100;
 //   gst       { amount, included } on an INR price with GST on, else null
 //             included: already inside the price; else added on top
 //   total     what they pay
-export function contractTotals(price, gst, couponPercent = 0) {
+// coupon: the applied coupon ({ code, percent } or { code, amountInr }), or a
+//   plain percentage (older callers), or 0 for none
+export function contractTotals(price, gst, coupon = 0) {
   const amount = payAmount(price);
   const compare = price?.discount != null && price.discount > 0 ? price.price : null;
-  const discount = round2((amount * couponPercent) / 100);
+  const discount = couponDiscount(coupon, amount, price?.currency ?? 'INR');
   const taxable = round2(amount - discount);
   const applies = price?.currency === 'INR' && gst?.enabled;
   if (!applies) return { amount, compare, discount, gst: null, total: taxable };
@@ -109,14 +111,14 @@ export function contractTotals(price, gst, couponPercent = 0) {
 //   contractTotals), or null when the call has no contract of its own
 //   (a call still being made, or one of Meera's): checkout then works as
 //   it always has, in rupees with 18% on top.
-export function callCheckoutMoney(callId, region, couponPercent = 0) {
-  return linkedContractMoney(contractIdOfCall(callId), region, couponPercent);
+export function callCheckoutMoney(callId, region, coupon = 0) {
+  return linkedContractMoney(contractIdOfCall(callId), region, coupon);
 }
 
 // The same for any contract a product sells on its own page (a 1:1 call's
 // checkout, a webinar's sign-up page: SignupDesign.jsx), or null when
 // there's no such contract
-export function linkedContractMoney(contractId, region, couponPercent = 0) {
+export function linkedContractMoney(contractId, region, coupon = 0) {
   const raw = contractId ? getService(contractId) : null;
   if (!raw) return null;
   const contract = contractOf(raw);
@@ -125,7 +127,7 @@ export function linkedContractMoney(contractId, region, couponPercent = 0) {
   if (contract.type === 'free' || !price) {
     return { free: true, currency: 'INR', amount: 0, compare: null, discount: 0, gst: null, total: 0 };
   }
-  return { free: false, currency: price.currency, ...contractTotals(price, contract.gst, couponPercent) };
+  return { free: false, currency: price.currency, ...contractTotals(price, contract.gst, coupon) };
 }
 
 // Who's selling: the coach whose account this is

@@ -9,7 +9,7 @@ import { funnelName } from '../utils/funnelName';
 import { onPayoutsChange, verifiedBank } from './payouts';
 import { initials } from '../utils/initials';
 import { addressLine, gstOfSettings, loadInvoiceSettings } from './invoiceSettings';
-import { RATE_TO_INR } from './contractPricing';
+import { RATE_TO_INR, couponOffLabel } from './contractPricing';
 
 // ------------------------------------------------------------
 // Earnings: the coach's money with us, as one ledger (Sales → Withdrawals,
@@ -1076,7 +1076,7 @@ export function ordersCsv(rows) {
       o.kind === 'free' ? '' : o.currency,
       o.kind === 'free' ? '0' : (o.paidMinor / 100).toFixed(2),
       o.kind === 'paid' ? (o.inr / 100).toFixed(2) : '',
-      o.coupon ? `${o.coupon.code} (${o.coupon.percent}% off)` : '',
+      o.coupon ? `${o.coupon.code} (${couponOffLabel(o.coupon, o.currency)})` : '',
       o.kind === 'free' ? 'Free' : orderStatusLabel(o),
       o.ref ?? '',
       o.invoiceNo ?? '',

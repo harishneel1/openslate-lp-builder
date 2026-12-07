@@ -1,3 +1,4 @@
+import { couponOffLabel } from '../data/contractPricing';
 import { FileText, Mail, MessageCircle, Phone, RotateCcw } from 'lucide-react';
 import Drawer from '../components/Drawer';
 import GuestInitials from '../components/GuestInitials';
@@ -188,7 +189,7 @@ function Payment({ payment: p, order }) {
 
   const lines = [
     { label: 'Price', value: show(p.price) },
-    p.coupon && Number(p.discount) > 0 && { label: `Coupon ${p.coupon.code} (${p.coupon.percent}% off)`, value: `−${show(p.discount)}` },
+    p.coupon && Number(p.discount) > 0 && { label: `Coupon ${p.coupon.code} (${couponOffLabel(p.coupon, p.currency)})`, value: `−${show(p.discount)}` },
     p.gst && { label: p.gst.included ? 'GST (included)' : 'GST', value: p.gst.included ? show(p.gst.amount) : `+${show(p.gst.amount)}` },
   ].filter(Boolean);
 

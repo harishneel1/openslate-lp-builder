@@ -1,3 +1,4 @@
+import { couponOffLabel } from '../data/contractPricing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, FileText, RotateCcw, Search, ShoppingBag, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -393,7 +394,7 @@ function OrderRow({ order: o, menuOpen, onMenu, onRefund }) {
             <span>{o.offering}</span>
             {o.coupon && (
               <span className="tx-coupon">
-                {o.coupon.code} · {o.coupon.percent}% off
+                {o.coupon.code} · {couponOffLabel(o.coupon, o.currency)}
               </span>
             )}
           </div>

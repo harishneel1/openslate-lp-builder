@@ -84,3 +84,37 @@ export function gstOn(price, gst) {
   const amount = gst.included ? pay - pay / (1 + GST_RATE) : pay * GST_RATE;
   return { amount: Math.round(amount), included: Boolean(gst.included) };
 }
+// ------------------------------------------------------------
+// A coupon's money (the Coupons tab: data/coupons.js). An applied coupon
+// is { code, percent } or { code, amountInr }: a percentage, or a fixed
+// amount set in rupees. People paying in dollars or euros get the same
+// amount in their currency, at RATE_TO_INR, in whole dollars or euros
+// (never less than 1).
+// ------------------------------------------------------------
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// A fixed coupon's amount in a currency: ₹500 → $6, €5
+export function couponOffIn(amountInr, currency = 'INR') {
+  const rupees = Math.max(0, Math.round(Number(amountInr) || 0));
+  if (currency === 'INR' || !RATE_TO_INR[currency]) return rupees;
+  return Math.max(1, Math.round(rupees / RATE_TO_INR[currency]));
+}
+
+// How much a coupon takes off an amount in a currency. Never more than the
+// amount: a fixed coupon bigger than the price makes it free.
+// coupon: { percent } or { amountInr }, or a plain number (a percentage)
+export function couponDiscount(coupon, amount, currency = 'INR') {
+  const n = Number(amount) || 0;
+  if (!coupon) return 0;
+  if (typeof coupon === 'number') return round2((n * coupon) / 100);
+  if (coupon.amountInr != null) return Math.min(n, couponOffIn(coupon.amountInr, currency));
+  return round2((n * (Number(coupon.percent) || 0)) / 100);
+}
+
+// "30% off", or a fixed one in the currency asked for: "₹500 off", "$6 off"
+export function couponOffLabel(coupon, currency = 'INR') {
+  if (!coupon) return '';
+  if (coupon.amountInr != null) return `${formatMoney(couponOffIn(coupon.amountInr, currency), currency)} off`;
+  return `${coupon.percent}% off`;
+}
