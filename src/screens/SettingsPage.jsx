@@ -1,4 +1,4 @@
-import { Check, ChevronDown, FlaskConical, Globe, Landmark, LifeBuoy, Lock, Mail, MessageCircle, Users } from 'lucide-react';
+import { Check, ChevronDown, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PaymentStep, { PAYMENT_STEPS, PayoutControlRows, currentStep, stepsOf, usePayout } from './PayoutSetup';
 import { useInvoiceSettings } from './InvoiceSettings';
@@ -12,15 +12,13 @@ import { customDomain, useCustomDomain } from '../data/customDomain';
 import BrandingSettings, { BrandingControlRows } from './BrandingSettings';
 import { branding, useBranding } from '../data/branding';
 import TeamSettings, { TeamControlRows } from './TeamSettings';
-import { SUPPORT_EMAIL } from '../data/metaSignup';
 import './OfferingsHome.css'; // the page frame and panels
 import '../components/PrototypeControls.css';
 import './SettingsPage.css';
 
 // ------------------------------------------------------------
-// Settings: the coach's account settings, opened from Settings at the foot
-// of the sidebar (AppLayout.jsx), the account menu under it
-// (AccountMenu.jsx), and Sales → Withdraw money when they can't withdraw yet. A menu on the left, the open page on the right:
+// Settings: the coach's account settings, opened from their name at the
+// foot of the sidebar (AccountMenu.jsx), and Sales → Withdraw money when they can't withdraw yet. A menu on the left, the open page on the right:
 //   Payment details (PayoutSetup.jsx), in three steps done in order:
 //     Bank account       where their money goes
 //     Address & invoice  what their invoices say; needs an address and PIN
@@ -41,17 +39,16 @@ import './SettingsPage.css';
 // Other pages join PAGES.
 //
 //   Settings
-//   ┌───────────────────┐ ┌ Payment details ─────────────────────────┐
-//   │ ▣ Payment details │ │ Who you are and where we send your money │
-//   │   │ Bank account ✓│ │ …                                        │
-//   │   │ Address & inv.│ │                                          │
-//   │   │ Verify KYC  🔒│ │                                          │
-//   │ ◯ WhatsApp        │ │                                          │
-//   │   │ Connection    │ │                                          │
-//   │   │ Templates     │ │                                          │
+//   ┌───────────────────┐ ┌──────────────────────────────────────────┐
+//   │ ▣ Payment details │ │ Bank account ✓  Address & invoice  KYC 🔒│
+//   │ ◯ WhatsApp      • │ │──────────────────────────────────────────│
+//   │ ◎ White label     │ │ Address & invoice                        │
+//   │ ⚇ Team            │ │ …                                        │
 //   └───────────────────┘ └──────────────────────────────────────────┘
 //   (Prototype controls)
 //
+// The menu is the four sections alone. A section's own pages (its steps,
+// or WhatsApp's two pages) are a bar across the top of its panel (PageBar).
 // On a phone the menu becomes one row of pills above the page.
 //
 // onPageChange(page): the page now open ('payments', 'whatsapp-connection', …),
@@ -67,8 +64,7 @@ import './SettingsPage.css';
 //   that message (a reminder's "Create a new template")
 //
 // Until a number is connected, and again while it has no contact number,
-// WhatsApp shows a red dot in the menu (on its Connection pill, on a
-// phone). Until a number is connected, Templates is locked: greyed, with
+// WhatsApp shows a red dot in the menu. Until a number is connected, Templates is locked: greyed, with
 // a lock, saying "Connect WhatsApp first" on hover or focus, and for a
 // moment on a tap (phones have no hover). Asked to open Templates then,
 // Connection opens instead; disconnecting while on Templates goes there too.
@@ -84,7 +80,6 @@ const WHITE_LABEL_STEPS = [
   { id: 'branding', label: 'Branding', short: 'Branding' },
   { id: 'email', label: 'Custom email', short: 'Custom email' },
 ];
-const STEPPED = ['payments', 'whitelabel']; // sections whose pages are steps
 
 // White label's steps: { done, locked } as Payment details' (stepsOf).
 // Branding waits for the domain to be live; email for branding to be saved.
@@ -183,12 +178,23 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
           onPage={(id) =>
             setPage(id === 'payments' ? firstPaymentStep() : id === 'whitelabel' ? firstWhiteLabelStep(wl) : id)
           }
-          connected={connected}
           attention={attention}
-          steps={{ payments: steps, whitelabel: wl }}
         />
 
         <section className="oh__panel settings__panel" aria-label={panelLabel}>
+          {onWhatsApp ? (
+            <PageBar
+              label="WhatsApp"
+              pages={PAGES.find((p) => p.id === 'whatsapp').children}
+              page={page}
+              locked={connected ? {} : { 'whatsapp-templates': { reason: LOCKED['whatsapp-templates'] } }}
+              onPage={setPage}
+            />
+          ) : onWhiteLabel ? (
+            <PageBar label="White label" pages={WHITE_LABEL_STEPS} page={page} done={wl.done} locked={wl.locked} onPage={setPage} />
+          ) : !onTeam ? (
+            <PageBar label="Payment details" pages={PAYMENT_STEPS} page={page} done={steps.done} locked={steps.locked} onPage={setPage} />
+          ) : null}
           {onTeam ? (
             <TeamSettings />
           ) : onEmail ? (
@@ -226,140 +232,92 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
   );
 }
 
-// Under each step's title: what it's for, and where it sits
+// Under each step's title: what it's for (the bar above says where it sits)
 const STEP_SUBS = {
-  'payments-bank': 'Step 1 of 3 · Where we send your money.',
-  'payments-address': 'Step 2 of 3 · The name and address on your invoices.',
-  'payments-kyc': 'Step 3 of 3 · Who you are. Your bank account and address are sent with it, and verified together.',
+  'payments-bank': 'Where we send your money.',
+  'payments-address': 'The name and address on your invoices.',
+  'payments-kyc': 'Who you are. Your bank account and address are sent with it, and verified together.',
 };
 
 // ---------- The menu on the left ----------
-// A page with pages of its own (WhatsApp) is a heading for them: a click
-// on it opens its first page. Its icon lights up while one of them is open.
-// connected: a WhatsApp number is connected. Until it is, Templates is
-//   locked (LOCKED).
+// Four sections, nothing under them: a section's own pages are the bar
+// across the top of its panel (PageBar). A click on a section opens its
+// page: Payment details and White label, their first step not done.
+// page: the open page
 // attention: why WhatsApp needs a look, or null: 'not connected',
 //   'more information needed' (Meta, about the business), or
 //   'contact number needed'. While there's one, WhatsApp has a red dot,
 //   and screen readers hear why.
-// steps: { payments, whitelabel }, each section's steps, done and locked
-//   (stepsOf, PayoutSetup.jsx; whiteLabelSteps)
-const LOCKED = { 'whatsapp-templates': 'Connect WhatsApp first' };
-const NEEDS_DOT = 'whatsapp'; // the section with the dot, and its first page on a phone
+const NEEDS_DOT = 'whatsapp'; // the section with the dot
 
-function SettingsMenu({ page, onPage, connected, attention, steps }) {
-  const dot = (
-    <span className="smenu__dot" aria-hidden="true" />
-  );
+function SettingsMenu({ page, onPage, attention }) {
   return (
     <nav className="smenu" aria-label="Settings">
       <ul className="smenu__list">
         {PAGES.map(({ id, label, icon: Icon, children }) => {
-          const inside = children ? children.some((c) => c.id === page) : page === id;
+          const on = children ? children.some((c) => c.id === page) : page === id;
           return (
-            <li key={id} className={`smenu__group ${inside ? 'smenu__group--in' : ''}`}>
+            <li key={id}>
               <button
                 type="button"
-                className={`smenu__item ${!children && inside ? 'smenu__item--on' : ''}`}
-                aria-current={!children && inside ? 'page' : undefined}
-                // Payment details, White label: their first step not done yet
-                onClick={() => onPage(STEPPED.includes(id) ? id : children ? children[0].id : id)}
+                className={`smenu__item ${on ? 'smenu__item--on' : ''}`}
+                aria-current={on ? 'page' : undefined}
+                onClick={() => onPage(id === 'whatsapp' ? children[0].id : id)}
               >
                 <Icon size={18} className="smenu__icon" aria-hidden="true" />
                 <span className="smenu__label">
                   {label}
                   {attention && id === NEEDS_DOT && <span className="oh__sr-only">, {attention}</span>}
                 </span>
-                {attention && id === NEEDS_DOT && dot}
+                {attention && id === NEEDS_DOT && <span className="smenu__dot" aria-hidden="true" />}
               </button>
-              {children && (
-                <ul className="smenu__sub">
-                  {children.map((c, i) =>
-                    STEPPED.includes(id) && steps[id].locked[c.id] && page !== c.id ? (
-                      <li key={c.id}>
-                        <LockedItem label={c.label} short={c.short} reason={steps[id].locked[c.id].reason} />
-                      </li>
-                    ) : STEPPED.includes(id) ? (
-                      <li key={c.id}>
-                        <StepItem
-                          step={c}
-                          on={page === c.id}
-                          done={steps[id].done[c.id]}
-                          lock={steps[id].locked[c.id]}
-                          onOpen={() => onPage(c.id)}
-                        />
-                      </li>
-                    ) : !connected && LOCKED[c.id] ? (
-                      <li key={c.id}>
-                        <LockedItem label={c.label} short={c.short} reason={LOCKED[c.id]} />
-                      </li>
-                    ) : (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        className={`smenu__subitem ${page === c.id ? 'smenu__subitem--on' : ''}`}
-                        aria-current={page === c.id ? 'page' : undefined}
-                        onClick={() => onPage(c.id)}
-                      >
-                        <span className="smenu__label">{c.label}</span>
-                        {/* On a phone the pills have no heading above them, so they say whose they are */}
-                        <span className="smenu__short" aria-hidden="true">
-                          {c.short}
-                        </span>
-                        {/* On a phone the section's heading is hidden: its dot moves to its first pill */}
-                        {attention && id === NEEDS_DOT && i === 0 && (
-                          <span className="smenu__dot smenu__dot--pill" aria-hidden="true" />
-                        )}
-                      </button>
-                    </li>
-                    ),
-                  )}
-                </ul>
-              )}
             </li>
           );
         })}
-        {/* Get help, under a line: not a page of Settings, an email to us */}
-        <li className="smenu__help">
-          <a className="smenu__item" href={`mailto:${SUPPORT_EMAIL}`}>
-            <LifeBuoy size={18} className="smenu__icon" aria-hidden="true" />
-            <span className="smenu__label">Get help</span>
-          </a>
-        </li>
       </ul>
     </nav>
   );
 }
 
-// One of Payment details' steps that can be opened (a locked one is a
-// LockedItem). Done: a tick. Still locked while open (only if opened from
-// elsewhere): the lock.
-function StepItem({ step, on, done, lock, onOpen }) {
+// ---------- A section's pages, across the top of its panel ----------
+// Payment details' and White label's steps, WhatsApp's Connection and
+// Templates. Done: a tick. Can't open yet: greyed, with a lock, and why
+// (LockedTab).
+// pages: the section's pages ({ id, label })
+// page: the open one
+// done, locked: by page id ({ reason } for a locked one); for WhatsApp,
+//   only Templates is ever locked (LOCKED)
+// onPage(id): open that page
+const LOCKED = { 'whatsapp-templates': 'Connect WhatsApp first' };
+
+function PageBar({ label, pages, page, done = {}, locked = {}, onPage }) {
   return (
-    <button
-      type="button"
-      className={`smenu__subitem smenu__subitem--step ${on ? 'smenu__subitem--on' : ''}`}
-      aria-current={on ? 'page' : undefined}
-      aria-label={done ? `${step.label}. Done` : undefined}
-      onClick={onOpen}
-    >
-      <span className="smenu__label">{step.label}</span>
-      <span className="smenu__short" aria-hidden="true">
-        {step.short}
-      </span>
-      {lock ? (
-        <Lock size={14} className="smenu__lock" aria-hidden="true" />
-      ) : done ? (
-        <Check size={14} className="smenu__tick" aria-hidden="true" />
-      ) : null}
-    </button>
+    <nav className="sbar" aria-label={label}>
+      {pages.map((p) =>
+        locked[p.id] && page !== p.id ? (
+          <LockedTab key={p.id} label={p.label} reason={locked[p.id].reason} />
+        ) : (
+          <button
+            key={p.id}
+            type="button"
+            className={`sbar__tab ${page === p.id ? 'sbar__tab--on' : ''}`}
+            aria-current={page === p.id ? 'page' : undefined}
+            aria-label={done[p.id] ? `${p.label}. Done` : undefined}
+            onClick={() => page !== p.id && onPage(p.id)}
+          >
+            {p.label}
+            {done[p.id] && <Check size={15} strokeWidth={2.5} className="sbar__tick" aria-hidden="true" />}
+          </button>
+        ),
+      )}
+    </nav>
   );
 }
 
-// A page that can't open yet: greyed, with a lock. Hover or focus says why
-// (the app's tooltip); a tap shows it for a moment too, since phones have
-// no hover. It stays focusable, so keyboards and screen readers hear why.
-function LockedItem({ label, short, reason }) {
+// A page that can't open yet. Hover or focus says why (the app's
+// tooltip); a tap shows it for a moment too, since phones have no hover.
+// It stays focusable, so keyboards and screen readers hear why.
+function LockedTab({ label, reason }) {
   const [shown, setShown] = useState(false);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -372,18 +330,15 @@ function LockedItem({ label, short, reason }) {
   return (
     <button
       type="button"
-      className={`smenu__subitem smenu__subitem--locked ${shown ? 'smenu__subitem--tip' : ''}`}
+      className={`sbar__tab sbar__tab--locked ${shown ? 'sbar__tab--tip' : ''}`}
       aria-disabled="true"
       aria-label={`${label}. ${reason}`}
       data-tip={reason}
       data-tip-align="start"
       onClick={show}
     >
-      <span className="smenu__label">{label}</span>
-      <span className="smenu__short" aria-hidden="true">
-        {short}
-      </span>
-      <Lock size={14} className="smenu__lock" aria-hidden="true" />
+      {label}
+      <Lock size={14} aria-hidden="true" />
     </button>
   );
 }

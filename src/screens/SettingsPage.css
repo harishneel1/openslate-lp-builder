@@ -24,8 +24,8 @@
 
 /* ---------- The menu on the left, the open page on the right ----------
    The menu reads like the app's own sidebar (AppLayout.css): muted words,
-   the open page on the orange tint. WhatsApp's pages hang off a thin
-   line under its name, so they read as its parts, not as more sections. */
+   the open section on the orange tint. Four sections, nothing under them:
+   a section's own pages are a bar across the top of its panel (.sbar). */
 .settings__layout {
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
@@ -39,24 +39,21 @@
   top: 0;
 }
 
-.smenu__list,
-.smenu__sub {
+.smenu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.smenu__list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.smenu__item,
-.smenu__subitem {
+.smenu__item {
   display: flex;
   align-items: center;
+  gap: 12px;
   width: 100%;
+  padding: 10px 12px;
   font-size: 15px;
   text-align: left;
   color: var(--color-text-muted);
@@ -64,13 +61,7 @@
   transition: background 0.15s, color 0.15s;
 }
 
-.smenu__item {
-  gap: 12px;
-  padding: 10px 12px;
-}
-
-.smenu__item:hover,
-.smenu__subitem:hover {
+.smenu__item:hover {
   color: var(--color-text);
   background: #efefef;
 }
@@ -84,61 +75,18 @@
   min-width: 0;
 }
 
-/* The open page, or the section whose page is open */
 .smenu__item--on,
-.smenu__item--on:hover,
-.smenu__subitem--on,
-.smenu__subitem--on:hover {
+.smenu__item--on:hover {
   color: var(--color-text);
   font-weight: 500;
   background: var(--color-primary-tint);
 }
 
-.smenu__item--on .smenu__icon,
-.smenu__group--in .smenu__icon {
+.smenu__item--on .smenu__icon {
   color: var(--color-primary);
 }
 
-.smenu__group--in > .smenu__item {
-  color: var(--color-text);
-  font-weight: 500;
-}
-
-/* WhatsApp's pages: on a line from under its icon */
-.smenu__sub {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 2px 0 4px 21px;
-  padding-left: 10px;
-  border-left: 1px solid #dedede;
-}
-
-.smenu__subitem {
-  position: relative;
-  gap: 8px;
-  padding: 8px 12px;
-  font-size: 14px;
-}
-
-/* The open one marks its stretch of the line in orange */
-.smenu__subitem--on::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: -11px;
-  width: 2px;
-  background: var(--color-primary);
-  border-radius: 2px;
-}
-
-.smenu__short {
-  display: none;
-}
-
-/* WhatsApp not connected: a red dot, as an app badge. On a wide screen
-   it's on the section's name; on a phone, on its first pill (below). */
+/* WhatsApp needs a look: a red dot, as an app badge */
 .smenu__dot {
   flex-shrink: 0;
   width: 8px;
@@ -147,61 +95,76 @@
   border-radius: 50%;
 }
 
-.smenu__dot--pill {
-  display: none;
-}
-
-/* A page that can't open yet: greyed, with a lock */
-.smenu__subitem--locked,
-.smenu__subitem--locked:hover {
-  color: var(--color-text-disabled);
-  background: none;
-  cursor: not-allowed;
-}
-
-.smenu__lock {
-  flex-shrink: 0;
-}
-
-/* A tap shows its reason for a moment (phones have no hover) */
-.smenu__subitem--tip[data-tip]::after {
-  opacity: 1;
-  transform: none;
-}
-
-/* On a wide screen its reason sits to the right, not over the page above it */
-@media (min-width: 861px) {
-  .smenu__subitem--locked[data-tip]::after,
-  .smenu__subitem--locked[data-tip]:hover::after,
-  .smenu__subitem--locked[data-tip]:focus-within::after,
-  .smenu__subitem--tip[data-tip]::after {
-    top: 50%;
-    bottom: auto;
-    left: calc(100% + 8px);
-    transform: translateY(-50%);
-  }
-}
-
-/* Get help, under a line at the foot of the menu */
-.smenu__help {
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
-}
-
-.smenu__help .smenu__item {
-  text-decoration: none;
-}
-
-.smenu__item:focus-visible,
-.smenu__subitem:focus-visible {
+.smenu__item:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }
 
+/* ---------- A section's pages, across the top of its panel ----------
+   Steps (Payment details, White label) and WhatsApp's two pages, as tabs:
+   a tick once a step is done, a lock while it can't open yet. */
+.sbar {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 28px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sbar__tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 16px 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid transparent;
+}
+
+.sbar__tab:hover {
+  color: var(--color-text);
+}
+
+.sbar__tab--on,
+.sbar__tab--on:hover {
+  color: var(--color-text);
+  border-bottom-color: var(--color-primary);
+}
+
+.sbar__tick {
+  flex-shrink: 0;
+  color: var(--po-green-ink);
+}
+
+.sbar__tab--locked,
+.sbar__tab--locked:hover {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+/* Its reason, under the tab (a tap shows it for a moment: phones have no hover) */
+.sbar__tab--locked[data-tip]::after {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+.sbar__tab--tip[data-tip]::after {
+  opacity: 1;
+  transform: none;
+}
+
+.sbar__tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+  border-radius: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .smenu__item,
-  .smenu__subitem {
+  .smenu__item {
     transition: none;
   }
 }
@@ -209,7 +172,6 @@
 /* Narrower: the menu becomes pills above the page, wrapping onto a
    second line rather than hiding one off the edge */
 @media (max-width: 860px) {
-  /* Team, the one section without pages, is a pill like the rest: no icon */
   .smenu__item .smenu__icon {
     display: none;
   }
@@ -224,32 +186,13 @@
     position: static;
   }
 
-  .smenu__help {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .smenu__list,
-  .smenu__sub {
+  .smenu__list {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .smenu__sub {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  /* WhatsApp's own name is said by its pills instead */
-  .smenu__group > .smenu__item:has(+ .smenu__sub) {
-    display: none;
-  }
-
-  .smenu__item,
-  .smenu__subitem {
+  .smenu__item {
     width: auto;
     padding: 8px 14px;
     font-size: 14px;
@@ -259,37 +202,14 @@
     border-radius: var(--radius-pill);
   }
 
-  .smenu__item--on,
-  .smenu__subitem--on {
+  .smenu__item--on {
     background: var(--color-primary-tint);
     border-color: transparent;
   }
 
-  .smenu__subitem--on::before {
-    display: none;
-  }
-
-  .smenu__subitem .smenu__label {
-    display: none;
-  }
-
-  .smenu__short {
-    display: inline;
-  }
-
-  .smenu__dot--pill {
-    display: inline-block;
-  }
-
-  .smenu__subitem--locked,
-  .smenu__subitem--locked:hover {
-    background: var(--color-bg);
-  }
-
-  /* Its reason shows under the pill, not over the pills above it */
-  .smenu__subitem--locked[data-tip]::after {
-    top: calc(100% + 8px);
-    bottom: auto;
+  .sbar {
+    column-gap: 20px;
+    padding: 0 20px;
   }
 }
 

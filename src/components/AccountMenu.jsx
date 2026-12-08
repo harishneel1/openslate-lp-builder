@@ -11,7 +11,7 @@ import './AccountMenu.css';
 // it's their initial; opened, their name too.
 //
 // The owner: a click opens Settings, so Settings has one way in, not two.
-// (Get help is at the foot of Settings' menu.) Lit while Settings is open.
+// Lit while Settings is open.
 //
 // A team member (data/team.js) has no Settings: it's the owner's alone.
 // Their click opens a small menu above it instead:
