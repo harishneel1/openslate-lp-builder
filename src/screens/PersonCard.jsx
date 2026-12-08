@@ -27,10 +27,11 @@ import './PersonCard.css';
 // person: who; anchor: the element clicked; me, student, brand
 // onMessage(): open the chat with them; onViewCustomer(): open their
 // Customers page, or null for no button; onClose()
+// children: more buttons, at the bottom (the Feed's Stop posting)
 // ------------------------------------------------------------
 const WIDTH = 260;
 
-export default function PersonCard({ person, anchor, me, student, brand, onMessage, onViewCustomer = null, onClose }) {
+export default function PersonCard({ person, anchor, me, student, brand, onMessage, onViewCustomer = null, onClose, children = null }) {
   const ref = useRef(null);
   const [at, setAt] = useState(null);
   const can = canMessage(me, student, person);
@@ -90,6 +91,7 @@ export default function PersonCard({ person, anchor, me, student, brand, onMessa
           View customer
         </button>
       )}
+      {children}
     </div>
   );
 }

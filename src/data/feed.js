@@ -4,6 +4,7 @@ import { holds, matchOf } from './courseAccess';
 import { getAllServices } from './mockServices';
 import { mockAccount } from './myPage';
 import { posterOf } from './team';
+import { readPhoto } from '../utils/readPhoto';
 
 // ------------------------------------------------------------
 // The Feed's posts (CommunityPage.jsx, FeedPosts.jsx): one stream, newest
@@ -14,7 +15,15 @@ import { posterOf } from './team';
 // server; this keeps just enough in the browser to click through the
 // screens. Kept in this browser as one record:
 //   { studentsPost: true    students can write posts; false: only the coach
+//     approveFirst: true    a student's post waits for the coach's Approve
+//     stopped: [student ids]   students the coach stopped from posting and
+//                              commenting
+//     outcomes: [{ id, at, studentId, kind: 'approved' | 'declined',
+//                  postId (approved), text, photos (declined: what they
+//                  wrote), note (the coach's, optional), closed }]
 //     posts: [{ id, at, text,
+//               photos: [data URLs]   up to PHOTOS_MAX
+//               pending: true         waiting for the coach's Approve
 //               contractIds: [...]   who sees it: [] for all contracts
 //               by: { kind: 'creator' | 'team' | 'student', id, name, photo },
 //               reactions: { '👍': [person ids] },
@@ -46,6 +55,15 @@ import { posterOf } from './team';
 // the rest, newest first. A pinned post still only shows to its contracts.
 // Its writer can change a post's text; its writer or the coach can delete
 // it (its comments go with it), and the same for a comment.
+// Photos: up to 4 on a post (a post can be photos alone). Shrunk in the
+// browser here; the real app uploads them.
+// Stopped students (the coach, from their card): no box, and no
+// commenting; they still read and react. Their posts stay.
+// Approve first (the Feed's ⋯): a student's new post shows only to them
+// and the coach, waiting. Approve puts it in the Feed as new (its time is
+// then); Decline deletes it. Either way the student hears, privately, on
+// their own Feed (outcomesFor): "Your post is live", or "<coach> didn't
+// share your post this time", with the coach's note when there is one.
 // New posts: posts by others they can see, since they last had the Feed
 // open, put a dot on the Feed tab (AcademyTop.jsx, AppLayout.jsx).
 //
@@ -53,8 +71,8 @@ import { posterOf } from './team';
 // something to look at until the coach writes their own. One of them is
 // for the newest contract only.
 //
-// postsFor(student) → the posts they can see, pinned first, then newest
-//   first (every post for the coach, student null)
+// postsFor(student) → the posts they can see: waiting ones first, then
+//   pinned, then newest first (every post for the coach, student null)
 // audienceOf(post) → 'All contracts', 'Yoga batch' or 'Yoga batch +1'
 // pickableContracts() → [{ id, title }]: the contracts a post can go to
 // studentsPost() → true when students can write posts
@@ -79,6 +97,15 @@ import { posterOf } from './team';
 // canDelete(item, who) → its writer or the coach
 // deletePost(postId, who), deleteComment(postId, commentId, who) → true
 //   when it saved
+// PHOTOS_MAX; readPostPhoto(file) → a data URL (throws an Error that's
+//   safe to show)
+// isStopped(student id), setStopped(student id, on, who) → true when it saved
+// approveFirst(), setApproveFirst(on) → true when it saved
+// approvePost(postId, who), declinePost(postId, who, note) → true when it
+//   saved
+// outcomesFor(student) → what they haven't closed yet, newest first
+// closeOutcome(id) → true when it saved
+// waitingPosts() → the posts waiting for the coach, newest first (the bell)
 // markFeedSeen(who) → true when it saved: they've seen every post now
 // useFeedNews(student) → true while there's a post they haven't seen;
 //   follows new posts
@@ -119,9 +146,13 @@ const filled = (data) => ({
   sampleVersion: data.sampleVersion,
   studentsPost: data.studentsPost !== false,
   seenBy: data.seenBy ?? {},
+  approveFirst: data.approveFirst === true,
+  stopped: data.stopped ?? [],
+  outcomes: data.outcomes ?? [],
   posts: data.posts.map((p) => ({
     ...p,
     contractIds: p.contractIds ?? [],
+    photos: p.photos ?? [],
     reactions: p.reactions ?? {},
     comments: (p.comments ?? []).map((c) => ({ ...c, reactions: c.reactions ?? {} })),
     commentsOff: p.commentsOff === true,
@@ -142,6 +173,9 @@ function readOrSample() {
   if (data) {
     fresh.studentsPost = data.studentsPost !== false;
     fresh.seenBy = data.seenBy ?? {};
+    fresh.approveFirst = data.approveFirst === true;
+    fresh.stopped = data.stopped ?? [];
+    fresh.outcomes = data.outcomes ?? [];
     fresh.posts = [...data.posts.filter((p) => !isSample(p)), ...fresh.posts];
   }
   save(fresh);
@@ -158,7 +192,7 @@ function heldBy(student) {
     .map((c) => c.id);
 }
 
-const order = (a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0) || b.at - a.at;
+const order = (a, b) => Number(Boolean(b.pending)) - Number(Boolean(a.pending)) || (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0) || b.at - a.at;
 
 export function postsFor(student) {
   const posts = [...readOrSample().posts].sort(order);
@@ -167,7 +201,7 @@ export function postsFor(student) {
   return posts.filter(
     (p) =>
       (p.by.kind === 'student' && p.by.id === student.id) ||
-      (p.contractIds.length === 0 ? mine.size > 0 : p.contractIds.some((id) => mine.has(id))),
+      (!p.pending && (p.contractIds.length === 0 ? mine.size > 0 : p.contractIds.some((id) => mine.has(id)))),
   );
 }
 
@@ -187,11 +221,13 @@ export function setStudentsPost(on) {
   return save({ ...readOrSample(), studentsPost: Boolean(on) });
 }
 
-export const canWrite = (who, student = null) => who.kind !== 'student' || (studentsPost() && heldBy(student ?? who).length > 0);
+export const canWrite = (who, student = null) =>
+  who.kind !== 'student' || (studentsPost() && !isStopped(who.id) && heldBy(student ?? who).length > 0);
 
-export function createPost(by, text, { contractIds = [], student = null } = {}) {
+export function createPost(by, text, { contractIds = [], student = null, photos = [] } = {}) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
-  if (!clean.trim() || !canWrite(by, student)) return null;
+  const pics = photos.slice(0, PHOTOS_MAX);
+  if ((!clean.trim() && pics.length === 0) || !canWrite(by, student)) return null;
   const data = readOrSample();
   const known = contractsById();
   const audience = by.kind === 'student' ? heldBy(student ?? by) : contractIds.filter((id) => known.has(id));
@@ -201,9 +237,11 @@ export function createPost(by, text, { contractIds = [], student = null } = {}) 
     at: Date.now(),
     text: clean,
     contractIds: [...new Set(audience)],
+    photos: pics,
     by: { kind: poster.kind, id: poster.id, name: poster.name, photo: poster.photo ?? null },
     reactions: {},
   };
+  if (by.kind === 'student' && data.approveFirst) post.pending = true;
   return save({ ...data, posts: [post, ...data.posts] }) ? post : null;
 }
 
@@ -242,7 +280,7 @@ export function createComment(postId, by, text) {
   if (!clean.trim()) return null;
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
-  if (!post || !canComment(post)) return null;
+  if (!post || !canComment(post) || post.pending || (by.kind === 'student' && isStopped(by.id))) return null;
   const poster = posterOf(by);
   const comment = {
     id: newId('cmt'),
@@ -271,7 +309,7 @@ export function editPost(postId, text, who) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
-  if (!post || !clean.trim() || !isWriter(post, who)) return false;
+  if (!post || (!clean.trim() && post.photos.length === 0) || !isWriter(post, who)) return false;
   if (clean === post.text) return true;
   post.text = clean;
   post.editedAt = Date.now();
@@ -295,6 +333,70 @@ export function deleteComment(postId, commentId, who) {
   post.comments = post.comments.filter((c) => c.id !== commentId);
   return save(data);
 }
+
+// ---------- Photos ----------
+export const PHOTOS_MAX = 4;
+export const readPostPhoto = (file) => readPhoto(file, { maxSide: 1200 });
+
+// ---------- Stopping a student, approving posts ----------
+export const isStopped = (studentId) => readOrSample().stopped.includes(studentId);
+
+export function setStopped(studentId, on, who) {
+  if (who.kind === 'student') return false;
+  const data = readOrSample();
+  const rest = data.stopped.filter((id) => id !== studentId);
+  return save({ ...data, stopped: on ? [...rest, studentId] : rest });
+}
+
+export const approveFirst = () => readOrSample().approveFirst;
+
+export function setApproveFirst(on) {
+  return save({ ...readOrSample(), approveFirst: Boolean(on) });
+}
+
+export function approvePost(postId, who) {
+  const data = readOrSample();
+  const post = data.posts.find((p) => p.id === postId);
+  if (!post?.pending || who.kind === 'student') return false;
+  delete post.pending;
+  post.at = Date.now();
+  data.outcomes = [...data.outcomes, outcome(post, 'approved')];
+  return save(data);
+}
+
+export function declinePost(postId, who, note = '') {
+  const data = readOrSample();
+  const post = data.posts.find((p) => p.id === postId && p.pending);
+  if (who.kind === 'student' || !post) return false;
+  return save({
+    ...data,
+    posts: data.posts.filter((p) => p.id !== postId),
+    outcomes: [...data.outcomes, outcome(post, 'declined', String(note ?? '').trim().slice(0, 300))],
+  });
+}
+
+const outcome = (post, kind, note = '') => ({
+  id: newId('out'),
+  at: Date.now(),
+  studentId: post.by.id,
+  kind,
+  ...(kind === 'approved' ? { postId: post.id } : { text: post.text, photos: post.photos }),
+  note,
+  closed: false,
+});
+
+export const outcomesFor = (student) =>
+  student ? readOrSample().outcomes.filter((o) => o.studentId === student.id && !o.closed).sort((a, b) => b.at - a.at) : [];
+
+export function closeOutcome(id) {
+  const data = readOrSample();
+  const o = data.outcomes.find((x) => x.id === id);
+  if (!o) return false;
+  o.closed = true;
+  return save(data);
+}
+
+export const waitingPosts = () => readOrSample().posts.filter((p) => p.pending).sort((a, b) => b.at - a.at);
 
 // ---------- New posts ----------
 const newsFor = (student, who) => {

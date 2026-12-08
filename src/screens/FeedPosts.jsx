@@ -1,11 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, MessageCircle, MoreHorizontal, Pin, Search, SmilePlus, Trash2, Users } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, MessageCircle, MoreHorizontal, Pin, Search, SmilePlus, Trash2, Users, X } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LinkedText from '../components/LinkedText';
 import { useStudentBrand } from '../data/branding';
 import { REACTIONS } from '../data/chatRooms';
 import {
+  PHOTOS_MAX,
   POST_MAX,
+  approveFirst,
+  approvePost,
+  closeOutcome,
   audienceOf,
   canComment,
   canDelete,
@@ -14,23 +18,33 @@ import {
   canWrite,
   createComment,
   createPost,
+  declinePost,
   deleteComment,
   deletePost,
   editPost,
+  isStopped,
   isWriter,
   markFeedSeen,
   onFeedChange,
+  outcomesFor,
   pickableContracts,
   postsFor,
+  readPostPhoto,
+  setApproveFirst,
   setCommentsOff,
   setPinned,
+  setStopped,
   setStudentsPost,
   studentsPost,
   togglePostReaction,
 } from '../data/feed';
 import { mockAccount } from '../data/myPage';
 import { posterOf } from '../data/team';
+import { roomPath } from '../data/chatRooms';
+import { startDm } from '../data/directChats';
 import { Composer, Photo, ago } from './ChatParts';
+import PersonCard from './PersonCard';
+import { PersonContext, usePerson } from './personContext';
 import './ChatRoomInfo.css';
 import './FeedPosts.css';
 
@@ -60,8 +74,8 @@ import './FeedPosts.css';
 // at the top finds one by its name. It's back to All contracts after each
 // post. A student picks nothing: their post goes to their contracts, and
 // with none they have no box.
-// ⋯ (the coach's only): Students can post, a switch. Off, students have
-// no box, and only the coach posts.
+// ⋯ (the coach's only): Who can post? All students; All students, after
+// I approve; or Only me (students have no box). Labels as Room info's.
 // A post: who wrote it (the coach with the Creator tag), how long ago and,
 // for the coach, who sees it ("All contracts", "Yoga batch +1"), then its text
 // with links clickable. A long one shows its first eight lines, with See
@@ -77,17 +91,34 @@ import './FeedPosts.css';
 // Pinned posts come first, marked "Pinned"; a changed one says "Edited".
 // A comment's writer or the coach can delete it (🗑 beside ☺, on hover).
 // Opening the Feed marks every post seen: the Feed tab's dot goes.
+// Photos: 🖼 in the box adds up to 4 (or paste them); each shows small
+// with ✕ to take it off. On a post they show as a grid (Photos below); a
+// click opens one large.
+// A person's photo or name opens their card (PersonCard.jsx): Message, and
+// on the coach's, for a student, Stop posting (or Allow posting). Stopped,
+// they lose the box and can't comment; they still read and react.
+// All students, after I approve (Who can post?, in the coach's ⋯):
+// a student's new post says "Waiting for approval" to them, with nothing
+// under it, and comes first in the coach's Feed with Decline and Approve.
+// Decline asks first (Add a note, if they want one). The student then sees, on
+// their own Feed, "Your post is live" or "<coach> didn't share your post
+// this time" (Outcome below), until they close it. The coach's bell lists
+// each post waiting (data/feedUpdates.js).
 //
 // student: the signed-in student, or null for the coach
 // ------------------------------------------------------------
 
-export default function FeedPosts({ student }) {
-  const me = student
-    ? { kind: 'student', id: student.id, name: student.name, photo: student.photo ?? null }
-    : { kind: 'creator', id: 'creator', name: mockAccount.name, photo: null };
+export default function FeedPosts({ student, preview = false, onOpenChat = null }) {
+  const me = useMemo(
+    () =>
+      student
+        ? { kind: 'student', id: student.id, name: student.name, photo: student.photo ?? null }
+        : { kind: 'creator', id: 'creator', name: mockAccount.name, photo: null },
+    [student],
+  );
   const coach = !student;
   const brand = useStudentBrand();
-  const load = () => ({ posts: postsFor(student), open: canWrite(me, student) });
+  const load = () => ({ posts: postsFor(student), open: canWrite(me, student), outcomes: outcomesFor(student) });
   const [feed, setFeed] = useState(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -99,21 +130,68 @@ export default function FeedPosts({ student }) {
     });
   }, [student?.id]);
 
+  // A person's card (PersonCard.jsx), from their photo or name: Message,
+  // and for the coach, Stop posting
+  const [card, setCard] = useState(null);
+  const people = useMemo(() => ({ me, student, open: (person, anchor) => setCard({ person, anchor }) }), [me, student]);
+  const closeCard = useCallback(() => setCard(null), []);
+  const messagePerson = () => {
+    const id = startDm(me, student, card.person);
+    setCard(null);
+    if (!id) return;
+    if (onOpenChat) onOpenChat(id);
+    else window.location.href = preview ? `${roomPath(id)}?preview=1` : roomPath(id);
+  };
+
   return (
-    <section className="fd" aria-label="Posts">
-      {feed.open && <Write me={me} student={student} coach={coach} brand={brand} />}
-      {feed.posts.length === 0 ? (
-        <p className="fd-none">No posts yet</p>
-      ) : (
-        <ul className="fd-list">
-          {feed.posts.map((post) => (
-            <li key={post.id}>
-              <Post post={post} me={me} coach={coach} brand={brand} />
-            </li>
-          ))}
-        </ul>
+    <PersonContext.Provider value={people}>
+      <section className="fd" aria-label="Posts">
+        {feed.outcomes.map((o) => (
+          <Outcome key={o.id} outcome={o} brand={brand} />
+        ))}
+        {feed.open && <Write me={me} student={student} coach={coach} brand={brand} />}
+        {feed.posts.length === 0 ? (
+          <p className="fd-none">No posts yet</p>
+        ) : (
+          <ul className="fd-list">
+            {feed.posts.map((post) => (
+              <li key={post.id}>
+                <Post post={post} me={me} coach={coach} brand={brand} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {card && (
+        <PersonCard
+          key={`${card.person.kind}-${card.person.id}`}
+          person={card.person}
+          anchor={card.anchor}
+          me={me}
+          student={student}
+          brand={brand}
+          onMessage={messagePerson}
+          onClose={closeCard}
+        >
+          {coach && card.person.kind === 'student' && <StopButton person={card.person} me={me} />}
+        </PersonCard>
       )}
-    </section>
+    </PersonContext.Provider>
+  );
+}
+
+// Stop posting, or Allow posting, on a student's card (the coach's)
+function StopButton({ person, me }) {
+  const stopped = isStopped(person.id);
+  return (
+    <button
+      type="button"
+      className={`pcard__customer fd-stop ${stopped ? '' : 'fd-stop--off'}`}
+      onClick={() => setStopped(person.id, !stopped, me)}
+    >
+      {stopped ? <Check size={17} aria-hidden="true" /> : <Ban size={17} aria-hidden="true" />}
+      {stopped ? 'Allow posting' : 'Stop posting'}
+    </button>
   );
 }
 
@@ -140,8 +218,11 @@ function Write({ me, student, coach, brand }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [to, setTo] = useState([]); // the coach's pick: [] for all contracts
+  const [photos, setPhotos] = useState([]);
+  const [error, setError] = useState('');
   const box = useRef(null);
-  const ready = text.trim().length > 0;
+  const file = useRef(null);
+  const ready = text.trim().length > 0 || photos.length > 0;
 
   // Grows with what's typed
   useLayoutEffect(() => {
@@ -158,10 +239,26 @@ function Write({ me, student, coach, brand }) {
   const close = () => {
     setText('');
     setTo([]);
+    setPhotos([]);
+    setError('');
     setOpen(false);
   };
   const post = () => {
-    if (ready && createPost(me, text, { contractIds: to, student })) close();
+    if (!ready) return;
+    if (createPost(me, text, { contractIds: to, student, photos })) close();
+    else setError('That didn’t post. Try fewer or smaller photos.');
+  };
+  const addPhotos = async (files) => {
+    setError('');
+    const room = PHOTOS_MAX - photos.length;
+    const picked = [...files].slice(0, room);
+    try {
+      const read = await Promise.all(picked.map(readPostPhoto));
+      setPhotos((list) => [...list, ...read].slice(0, PHOTOS_MAX));
+      if (files.length > room) setError(`Up to ${PHOTOS_MAX} photos on a post.`);
+    } catch (e) {
+      setError(e.message);
+    }
   };
 
   if (!open) {
@@ -194,6 +291,13 @@ function Write({ me, student, coach, brand }) {
           placeholder="Write something"
           aria-label="Write something"
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const images = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+            if (images.length) {
+              e.preventDefault();
+              addPhotos(images);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -204,9 +308,48 @@ function Write({ me, student, coach, brand }) {
           }}
         />
       </div>
+      {photos.length > 0 && (
+        <ul className="fd-thumbs" aria-label="Photos">
+          {photos.map((src, i) => (
+            <li key={i} className="fd-thumb">
+              <img src={src} alt="" />
+              <button
+                type="button"
+                className="fd-thumb__x"
+                aria-label="Remove photo"
+                onClick={() => setPhotos((list) => list.filter((_, j) => j !== i))}
+              >
+                <X size={14} strokeWidth={2.6} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="fd-write__error">{error}</p>}
       <div className="fd-write__bar">
         {coach && <Audience value={to} onChange={setTo} />}
-        <button type="button" className="fd-btn fd-btn--quiet" onClick={close}>
+        <button
+          type="button"
+          className="fd-menu__btn fd-write__photo"
+          aria-label="Add photos"
+          title="Add photos"
+          disabled={photos.length >= PHOTOS_MAX}
+          onClick={() => file.current?.click()}
+        >
+          <ImagePlus size={19} aria-hidden="true" />
+        </button>
+        <input
+          ref={file}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            addPhotos(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <button type="button" className="fd-btn fd-btn--quiet fd-write__cancel" onClick={close}>
           Cancel
         </button>
         <button type="submit" className="fd-btn" disabled={!ready}>
@@ -291,10 +434,22 @@ function Audience({ value, onChange }) {
   );
 }
 
-// ⋯: Students can post
+// ⋯: Who can post, one of three (the same radios as Room info's "Who
+// can send messages?")
+const WHO_POSTS = [
+  { id: 'all', label: 'All students', students: true, approve: false },
+  { id: 'approve', label: 'All students, after I approve', students: true, approve: true },
+  { id: 'me', label: 'Only me', students: false, approve: false },
+];
+
 function FeedMenu() {
   const { open, setOpen, wrap } = usePopup();
   const on = studentsPost();
+  const picked = !on ? 'me' : approveFirst() ? 'approve' : 'all';
+  const pick = (o) => {
+    setStudentsPost(o.students);
+    setApproveFirst(o.approve);
+  };
   return (
     <span className="fd-menu" ref={wrap}>
       <button
@@ -309,20 +464,17 @@ function FeedMenu() {
         <MoreHorizontal size={18} aria-hidden="true" />
       </button>
       {open && (
-        <div className="fd-pop fd-menu__pop">
-          <span className="fd-menu__row">
-            <span id="fd-students-post">Students can post</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={on}
-              aria-labelledby="fd-students-post"
-              className="cri__switch"
-              onClick={() => setStudentsPost(!on)}
-            >
-              <span className="cri__switch-thumb" aria-hidden="true" />
-            </button>
-          </span>
+        <div className="fd-pop fd-menu__pop fd-who">
+          <fieldset className="cri__choice">
+            <legend className="cri__ask">Who can post?</legend>
+            {WHO_POSTS.map((o) => (
+              <label key={o.id} className="cri__option">
+                <input type="radio" name="fd-who-posts" checked={picked === o.id} onChange={() => pick(o)} />
+                <span className="cri__radio" aria-hidden="true" />
+                {o.label}
+              </label>
+            ))}
+          </fieldset>
         </div>
       )}
     </span>
@@ -337,7 +489,9 @@ function Post({ post, me, coach, brand }) {
   const [talk, setTalk] = useState(false); // its comments, open under it
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const count = post.comments.length;
+  const person = usePerson(post.by);
 
   // See more: only when the text runs past its first lines
   const textRef = useRef(null);
@@ -349,15 +503,24 @@ function Post({ post, me, coach, brand }) {
   }, [post.text, more, editing]);
 
   return (
-    <article className={`fd-post ${post.pinnedAt ? 'fd-post--pinned' : ''}`}>
+    <article id={`post-${post.id}`} className={`fd-post ${post.pinnedAt ? 'fd-post--pinned' : ''} ${post.pending ? 'fd-post--waiting' : ''}`}>
       <header className="fd-post__head">
-        <Photo by={post.by} brand={brand} size={40} />
+        {person ? (
+          <span className="cmm-person fd-post__face" {...person} tabIndex={-1}>
+            <Photo by={post.by} brand={brand} size={40} />
+          </span>
+        ) : (
+          <Photo by={post.by} brand={brand} size={40} />
+        )}
         <span className="fd-post__who">
           <span className="fd-post__name">
-            {post.by.name}
+            <span className={person ? 'cmm-person fd-post__by' : undefined} {...(person ?? {})} aria-label={undefined}>
+              {post.by.name}
+            </span>
             {creator && <span className="cmm-msg__tag">Creator</span>}
           </span>
           <span className="fd-post__meta">
+            {post.pending && <span className="fd-post__wait">Waiting for approval · </span>}
             {post.pinnedAt && (
               <span className="fd-post__pinned">
                 <Pin size={12} strokeWidth={2.4} aria-hidden="true" /> Pinned ·{' '}
@@ -370,16 +533,18 @@ function Post({ post, me, coach, brand }) {
             {coach && <> · {audienceOf(post)}</>}
           </span>
         </span>
-        <PostMenu post={post} me={me} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
+        {!(post.pending && coach) && <PostMenu post={post} me={me} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />}
       </header>
 
       {editing ? (
         <EditText text={post.text} onCancel={() => setEditing(false)} onSave={(text) => editPost(post.id, text, me) && setEditing(false)} />
       ) : (
         <>
-          <p ref={textRef} className={`fd-post__text ${more ? '' : 'fd-post__text--clamp'}`} style={{ '--lines': LINES }}>
-            <LinkedText text={post.text} />
-          </p>
+          {post.text && (
+            <p ref={textRef} className={`fd-post__text ${more ? '' : 'fd-post__text--clamp'}`} style={{ '--lines': LINES }}>
+              <LinkedText text={post.text} />
+            </p>
+          )}
           {long && !more && (
             <button type="button" className="fd-post__more" onClick={() => setMore(true)}>
               See more
@@ -388,6 +553,20 @@ function Post({ post, me, coach, brand }) {
         </>
       )}
 
+      {post.photos.length > 0 && <Photos photos={post.photos} />}
+
+      {post.pending ? (
+        coach && (
+          <div className="fd-post__foot fd-post__review">
+            <button type="button" className="fd-btn fd-btn--quiet" onClick={() => setDeclining(true)}>
+              Decline
+            </button>
+            <button type="button" className="fd-btn" onClick={() => approvePost(post.id, me)}>
+              Approve
+            </button>
+          </div>
+        )
+      ) : (
       <div className="fd-post__foot">
         <Reactions item={post} me={me} onReact={(emoji) => togglePostReaction(post.id, emoji, me)} />
         {(count > 0 || canComment(post)) && (
@@ -402,8 +581,11 @@ function Post({ post, me, coach, brand }) {
           </button>
         )}
       </div>
+      )}
 
-      {talk && <Comments post={post} me={me} brand={brand} />}
+      {talk && !post.pending && <Comments post={post} me={me} brand={brand} />}
+
+      {declining && <Decline post={post} me={me} onCancel={() => setDeclining(false)} />}
 
       {deleting && (
         <ConfirmDialog
@@ -417,6 +599,91 @@ function Post({ post, me, coach, brand }) {
         </ConfirmDialog>
       )}
     </article>
+  );
+}
+
+// Decline: asks first. A note is there only when they want one: "Add a
+// note" opens a small box for it. They hear, on their own Feed, that it
+// wasn't shared this time (Outcome)
+function Decline({ post, me, onCancel }) {
+  const [writing, setWriting] = useState(false);
+  const [note, setNote] = useState('');
+  const first = post.by.name.split(/\s+/)[0];
+  return (
+    <ConfirmDialog
+      title="Decline this post?"
+      confirmLabel="Decline"
+      danger
+      form={writing}
+      onCancel={onCancel}
+      onConfirm={() => declinePost(post.id, me, writing ? note : '')}
+    >
+      {first} sees that you didn’t share it this time.
+      {writing ? (
+        <textarea
+          className="fd-decline__note"
+          rows={2}
+          maxLength={300}
+          value={note}
+          placeholder={`A note for ${first}`}
+          aria-label={`A note for ${first}`}
+          autoFocus
+          onChange={(e) => setNote(e.target.value)}
+        />
+      ) : (
+        <button type="button" className="fd-post__more fd-decline__add" onClick={() => setWriting(true)}>
+          Add a note
+        </button>
+      )}
+    </ConfirmDialog>
+  );
+}
+
+// What happened to a post that waited, for the student who wrote it, at
+// the top of their Feed until they close it:
+//   Your post is live.  View post                                    ✕
+//   Harish Neel didn't share your post this time.  See your post    ✕
+//   "Let's take this to a 1:1 call."                ← the coach's note
+// View post scrolls to it; See your post shows what they wrote, so
+// nothing they typed is lost.
+function Outcome({ outcome: o, brand }) {
+  const [showing, setShowing] = useState(false);
+  const live = o.kind === 'approved';
+  const view = () => {
+    const el = document.getElementById(`post-${o.postId}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.classList.add('fd-post--flash');
+    setTimeout(() => el?.classList.remove('fd-post--flash'), 1600);
+  };
+  return (
+    <div className={`fd-out ${live ? 'fd-out--live' : ''}`} role="status">
+      <p className="fd-out__line">
+        {live ? 'Your post is live.' : `${mockAccount.name} didn’t share your post this time.`}{' '}
+        {live ? (
+          <button type="button" className="fd-post__more" onClick={view}>
+            View post
+          </button>
+        ) : (
+          <button type="button" className="fd-post__more" aria-expanded={showing} onClick={() => setShowing((x) => !x)}>
+            {showing ? 'Hide your post' : 'See your post'}
+          </button>
+        )}
+      </p>
+      {o.note && (
+        <p className="fd-out__note">
+          <Photo by={{ kind: 'creator', id: 'creator', name: mockAccount.name }} brand={brand} size={20} />“{o.note}”
+        </p>
+      )}
+      {showing && (
+        <div className="fd-out__post">
+          {o.text && <p className="fd-post__text">{o.text}</p>}
+          {o.photos?.length > 0 && <Photos photos={o.photos} />}
+        </div>
+      )}
+      <button type="button" className="fd-out__x" aria-label="Close" onClick={() => closeOutcome(o.id)}>
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -514,7 +781,7 @@ function Comments({ post, me, brand }) {
               <Photo by={c.by} brand={brand} size={30} />
               <div className="fd-cmt__body">
                 <p className="fd-cmt__head">
-                  <span className="fd-cmt__name">{c.by.name}</span>
+                  <CommentName by={c.by} />
                   {c.by.kind === 'creator' && <span className="cmm-msg__tag">Creator</span>}
                   <time className="fd-cmt__time" dateTime={new Date(c.at).toISOString()} title={new Date(c.at).toLocaleString('en-IN')}>
                     {when(c.at)}
@@ -537,7 +804,7 @@ function Comments({ post, me, brand }) {
           ))}
         </ul>
       )}
-      {canComment(post) ? (
+      {isStopped(me.id) && me.kind === 'student' ? null : canComment(post) ? (
         <Composer
           name={post.by.name}
           placeholder="Write a comment"
@@ -561,6 +828,73 @@ function Comments({ post, me, brand }) {
         </ConfirmDialog>
       )}
     </section>
+  );
+}
+
+// A comment's writer's name: opens their card, as on a post
+function CommentName({ by }) {
+  const person = usePerson(by);
+  return (
+    <span className={`fd-cmt__name ${person ? 'cmm-person fd-post__by' : ''}`} {...(person ?? {})} aria-label={undefined}>
+      {by.name}
+    </span>
+  );
+}
+
+// ---------- Photos ----------
+// One: the full width. Two: side by side. Three: one tall on the left,
+// two on the right. Four: two by two. A click opens it large.
+function Photos({ photos }) {
+  const [shown, setShown] = useState(null); // which one is open large
+  return (
+    <>
+      <div className={`fd-photos fd-photos--${photos.length}`}>
+        {photos.map((src, i) => (
+          <button key={i} type="button" className="fd-photos__one" aria-label={`Photo ${i + 1} of ${photos.length}`} onClick={() => setShown(i)}>
+            <img src={src} alt="" />
+          </button>
+        ))}
+      </div>
+      {shown !== null && <Viewer photos={photos} start={shown} onClose={() => setShown(null)} />}
+    </>
+  );
+}
+
+// A photo, large, on a dark screen: ‹ › (and the arrow keys) between
+// them; Escape, ✕ or a click outside closes it
+function Viewer({ photos, start, onClose }) {
+  const [i, setI] = useState(start);
+  const many = photos.length > 1;
+  const move = useCallback((d) => setI((x) => (x + d + photos.length) % photos.length), [photos.length]);
+  useEffect(() => {
+    const keys = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && many) move(-1);
+      else if (e.key === 'ArrowRight' && many) move(1);
+    };
+    document.addEventListener('keydown', keys);
+    return () => document.removeEventListener('keydown', keys);
+  }, [many, move, onClose]);
+  return (
+    <div className="fd-view" role="dialog" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <img src={photos[i]} alt="" />
+      <button type="button" className="fd-view__btn fd-view__x" aria-label="Close" onClick={onClose}>
+        <X size={20} aria-hidden="true" />
+      </button>
+      {many && (
+        <>
+          <button type="button" className="fd-view__btn fd-view__prev" aria-label="Previous photo" onClick={() => move(-1)}>
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+          <button type="button" className="fd-view__btn fd-view__next" aria-label="Next photo" onClick={() => move(1)}>
+            <ChevronRight size={22} aria-hidden="true" />
+          </button>
+          <span className="fd-view__n">
+            {i + 1} / {photos.length}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 

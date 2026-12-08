@@ -167,7 +167,7 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
           )}
         </div>
         <div className="cm-posts">
-          <FeedPosts student={student} />
+          <FeedPosts student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null} />
         </div>
       </div>
     </main>,

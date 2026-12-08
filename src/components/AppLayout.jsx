@@ -388,6 +388,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
               onOpenWebinar={onOpenWebinar}
               onOpenBatch={onOpenBatch}
               onOpenStorage={() => onNavigate('cloud-storage')}
+              onOpenFeed={() => onNavigate('community')}
             />
           </div>
         </header>

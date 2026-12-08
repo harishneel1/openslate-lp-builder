@@ -12,6 +12,8 @@ import { buildNoticeUpdates } from '../data/batchNotices';
 import { onBatchesChange } from '../data/batches';
 import { onRecordingsChange } from '../data/recordings';
 import { onSignupsChange } from '../data/webinarSignups';
+import { buildFeedUpdates } from '../data/feedUpdates';
+import { onFeedChange } from '../data/feed';
 import './UpdatesBell.css';
 
 // ------------------------------------------------------------
@@ -48,6 +50,9 @@ import './UpdatesBell.css';
 // A cancelled session's line (data/cancelUpdates.js) is a record of what
 // the coach did: never new, so it doesn't count or ring. It opens that
 // session's people.
+// A Feed post waiting for the coach's Approve (data/feedUpdates.js) is one
+// line while it waits, "Meera Joshi wants to post"; it opens the Feed
+// (onOpenFeed).
 // Follows bookings, sign-ups and recordings as they change, even from
 // another tab. A recording turns ready with time rather than an event, so
 // the minute tick (and opening the bell) picks it up.
@@ -60,7 +65,7 @@ const TICK_MS = 60_000; // keeps "12 min ago" moving
 // Live classes: a class cancelled (batchNotices.js); clicking it opens
 // that class's Classes tab (onOpenBatch). People join a class by buying
 // a contract, so their sign-ups are sales, not lines here.
-export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebinar, onOpenBatch, onOpenStorage }) {
+export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebinar, onOpenBatch, onOpenStorage, onOpenFeed }) {
   const [bookings, setBookings] = useState(loadBookings);
   const [signupsTick, setSignupsTick] = useState(0); // a new sign-up rebuilds the list
   const [recordingsTick, setRecordingsTick] = useState(0); // so does a recording starting or stopping
@@ -79,6 +84,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
   useEffect(() => onRecordingsChange(() => setRecordingsTick((n) => n + 1)), []);
   useEffect(() => onStorageChange(() => setRecordingsTick((n) => n + 1)), []); // files deleted, pretend storage
   useEffect(() => onBatchesChange(() => setClassesTick((n) => n + 1)), []); // a class cancelled, a break
+  useEffect(() => onFeedChange(() => setClassesTick((n) => n + 1)), []); // a post waiting, or handled
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(id);
@@ -95,6 +101,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
         ...buildCancelUpdates({ webinars, now }),
         ...buildRescheduleUpdates({ webinars, now }),
         ...buildNoticeUpdates({ now }),
+        ...buildFeedUpdates({ lastSeen, now }),
       ].sort((a, b) => b.at - a.at),
     // signupsTick, recordingsTick: they live outside React, so a change bumps them
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -206,6 +213,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                             else if (u.kind === 'recording') onOpenWebinar?.(u.webinarId, { tab: 'recording' });
                             else if (u.kind === 'storage') onOpenStorage?.();
                             else if (u.kind === 'batch-off') onOpenBatch?.(u.batchId, { tab: 'classes' });
+                            else if (u.kind === 'feed-waiting') onOpenFeed?.();
                             else onOpenBooking?.(u.bookingId);
                           }}
                         >
@@ -281,7 +289,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                                 </>
                               ) : u.kind === 'rescheduled-session' ? (
                                 `${u.title}, now ${u.when}`
-                              ) : u.kind === 'storage' ? (
+                              ) : u.kind === 'storage' || u.kind === 'feed-waiting' ? (
                                 u.detail
                               ) : (
                                 `${u.title}, ${u.when}`
@@ -310,6 +318,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
 }
 
 const VERBS = {
+  'feed-waiting': 'wants to post',
   booked: 'booked a call',
   rescheduled: 'rescheduled',
   cancelled: 'cancelled',

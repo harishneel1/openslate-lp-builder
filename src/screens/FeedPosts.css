@@ -439,11 +439,10 @@
 .fd-aud {
   position: relative;
   min-width: 0;
-  margin-right: auto;
 }
 
 /* Cancel and Post stay on the right, whole */
-.fd-write__bar .fd-btn:first-of-type {
+.fd-write__cancel {
   margin-left: auto;
 }
 
@@ -695,4 +694,324 @@
 
 .fd-cmt__delete:hover {
   color: var(--color-danger, #d92d20);
+}
+
+/* ---------- Photos ---------- */
+/* In the box: small, each with ✕ */
+.fd-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 0 48px;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-thumb {
+  position: relative;
+  width: 84px;
+  height: 84px;
+}
+
+.fd-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.fd-thumb__x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #fff;
+  background: #141414;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fd-write__error {
+  margin-left: 48px;
+  font-size: 13px;
+  color: var(--color-danger, #d92d20);
+}
+
+.fd-write__photo:disabled {
+  color: #c9c9ce;
+  background: none;
+  cursor: default;
+}
+
+/* On a post: a grid, by how many */
+.fd-photos {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.fd-photos--2 {
+  grid-template-columns: 1fr 1fr;
+  aspect-ratio: 2 / 1;
+}
+
+.fd-photos--3 {
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  aspect-ratio: 3 / 2;
+}
+
+.fd-photos--3 .fd-photos__one:first-child {
+  grid-row: span 2;
+}
+
+.fd-photos--4 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  aspect-ratio: 1 / 1;
+  max-height: 560px;
+}
+
+.fd-photos__one {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #f2f2f4;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.fd-photos__one img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* One photo: as it is, up to a tall limit */
+.fd-photos--1 .fd-photos__one img {
+  height: auto;
+  max-height: 520px;
+}
+
+.fd-photos__one:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Large, on a dark screen */
+.fd-view {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 56px 72px;
+  background: rgba(10, 10, 12, 0.88);
+}
+
+.fd-view img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.fd-view__btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fd-view__btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.fd-view__x {
+  top: 16px;
+  right: 16px;
+}
+
+.fd-view__prev {
+  left: 16px;
+}
+
+.fd-view__next {
+  right: 16px;
+}
+
+.fd-view__n {
+  position: absolute;
+  bottom: 20px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+@media (max-width: 640px) {
+  .fd-view {
+    padding: 56px 12px;
+  }
+
+  .fd-thumbs,
+  .fd-write__error {
+    margin-left: 0;
+  }
+}
+
+/* ---------- People, stopping, approving ---------- */
+.fd-post__face {
+  display: flex;
+  border-radius: 50%;
+}
+
+.fd-post__by:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Stop posting: red words; Allow posting: plain */
+.fd-stop--off {
+  color: var(--color-danger, #d92d20);
+}
+
+.fd-post__wait {
+  font-weight: 600;
+  color: #b4520c;
+}
+
+.fd-post--waiting {
+  border-color: #f6cfae;
+}
+
+.fd-post__review {
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* Who can post, in the Feed's ⋯ */
+.fd-who {
+  min-width: 260px;
+  padding: 14px 16px 8px;
+}
+
+/* ---------- What happened to a post that waited (the student's) ---------- */
+.fd-out {
+  position: relative;
+  padding: 14px 48px 14px 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+}
+
+.fd-out--live {
+  background: var(--color-success-tint, #ecfdf3);
+  border-color: transparent;
+}
+
+.fd-out__line {
+  font-size: 14.5px;
+  color: #26262b;
+}
+
+.fd-out__line .fd-post__more {
+  margin: 0 0 0 4px;
+}
+
+.fd-out__note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-style: italic;
+  color: #3d3d42;
+}
+
+.fd-out__note .cmm-msg__logo {
+  display: flex;
+  font-style: normal;
+}
+
+.fd-out__post {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f2;
+}
+
+.fd-out__post .fd-post__text {
+  margin-top: 0;
+  color: #55555b;
+}
+
+.fd-out__x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #6b6b72;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fd-out__x:hover {
+  color: #141414;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* View post: the post glows for a moment */
+.fd-post {
+  transition: box-shadow 0.4s;
+}
+
+.fd-post--flash {
+  box-shadow: 0 0 0 3px var(--color-primary-tint), 0 0 0 1px #f1b483;
+}
+
+/* Decline's note */
+.fd-decline__note {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #141414;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  outline: none;
+  resize: none;
+}
+
+.fd-decline__note:focus {
+  border-color: #f1b483;
+  box-shadow: 0 0 0 3px var(--color-primary-tint);
+}
+
+.fd-decline__add {
+  display: block;
+  margin-top: 10px;
+  font-size: 13.5px;
 }
