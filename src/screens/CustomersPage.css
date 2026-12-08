@@ -76,6 +76,8 @@
 
 .cus-badge {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
@@ -102,6 +104,11 @@
   background: #fdecec;
 }
 
+.cus-badge--revoked {
+  color: #55555b;
+  background: #f0f0f2;
+}
+
 .cus .cs__search input {
   width: 260px;
 }
@@ -121,7 +128,7 @@
 .cus__cols,
 .cus-row {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) 110px;
+  grid-template-columns: 18px minmax(160px, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) 96px 18px;
   align-items: center;
   gap: 16px;
 }
@@ -138,13 +145,178 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.cus__cols > :last-child {
+.cus__cols > :nth-child(5) {
   text-align: right;
 }
 
+/* ---------- Ticking people, for Download CSV ---------- */
+/* Above the row's link, with a bigger target than the box */
+.cus-check {
+  position: relative;
+  z-index: var(--z-raised);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: -10px;
+  padding: 10px;
+  box-sizing: content-box;
+  cursor: pointer;
+}
+
+.cus-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #1f1f22;
+  cursor: pointer;
+}
+
+.cus-row--on,
+.cus-row--on:hover {
+  background: #f4f4f6;
+}
+
+/* Room under the list, so the bar never covers the last row */
+.cus--picking {
+  padding-bottom: 88px;
+}
+
+/* Bottom centre and dark, like a toast (Toast.css) */
+.cus-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 20px;
+  color: #fff;
+  white-space: nowrap;
+  background: #1f1f22;
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  transform: translateX(-50%);
+  animation: cus-bar-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cus-bar__count {
+  margin: 0 12px 0 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.cus-bar__count strong {
+  font-weight: 600;
+  color: #fff;
+}
+
+.cus-bar__clear,
+.cus-bar__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  border: 0;
+  border-radius: var(--radius-sm, 8px);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cus-bar__clear {
+  color: rgba(255, 255, 255, 0.75);
+  background: none;
+}
+
+.cus-bar__clear:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cus-bar__go {
+  color: #1f1f22;
+  background: #fff;
+}
+
+.cus-bar__go:hover {
+  background: #ececef;
+}
+
+.cus-bar button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@keyframes cus-bar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
 .cus-row {
+  position: relative;
   min-height: 76px;
   padding: 14px 24px;
+  transition: background 0.15s;
+}
+
+/* The whole row opens the customer, through their name */
+.cus-row:hover {
+  background: #fafafb;
+}
+
+.cus-row__open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cus-row__open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cus-row:hover .cus-row__open {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cus-row__open:focus-visible {
+  outline: none;
+}
+
+.cus-row__open:focus-visible::after {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+/* What sits above the row's link */
+.cus-line__copy,
+.cus-more {
+  position: relative;
+  z-index: var(--z-raised);
+}
+
+.cus-row__chevron {
+  color: #c4c4ca;
+  transition: color 0.15s, transform 0.15s;
+}
+
+.cus-row:hover .cus-row__chevron {
+  color: var(--color-text-muted);
+  transform: translateX(2px);
 }
 
 .cus-row + .cus-row {
@@ -357,7 +529,7 @@
 @media (max-width: 1020px) {
   .cus__cols,
   .cus-row {
-    grid-template-columns: minmax(140px, 1fr) minmax(0, 1.3fr) 110px;
+    grid-template-columns: 18px minmax(140px, 1fr) minmax(0, 1.3fr) 96px 18px;
   }
 
   .cus__cols > :nth-child(4),
@@ -368,7 +540,13 @@
 
 /* Phones: the face beside a stack */
 @media (max-width: 720px) {
+  /* Only the tick-everyone box stays, beside Customer */
   .cus__cols {
+    grid-template-columns: 18px minmax(0, 1fr);
+    padding: 12px 16px;
+  }
+
+  .cus__cols > :nth-child(n + 3) {
     display: none;
   }
 
@@ -387,14 +565,20 @@
   }
 
   .cus-row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 18px minmax(0, 1fr);
     grid-template-areas:
-      'who'
-      'contact'
-      'contracts'
-      'status';
-    gap: 8px;
+      'check who'
+      '. contact'
+      '. contracts'
+      '. status';
+    gap: 8px 16px;
     padding: 16px;
+  }
+
+  .cus-row > .cus-check {
+    grid-area: check;
+    align-self: start;
+    margin-top: -8px;
   }
 
   .cus-row__who {
@@ -415,6 +599,12 @@
     justify-content: flex-start;
   }
 
+  .cus-row__chevron {
+    position: absolute;
+    top: 18px;
+    right: 16px;
+  }
+
   .cus-sum {
     grid-template-columns: 1fr;
   }
@@ -427,9 +617,36 @@
     border-top: 1px solid var(--color-border);
     border-left: 0;
   }
+
+  .cus-bar {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    transform: none;
+    animation-name: cus-bar-in-phone;
+  }
+
+  .cus-bar__count {
+    flex: 1;
+  }
+
+  .cus-bar__clear {
+    display: none;
+  }
+}
+
+@keyframes cus-bar-in-phone {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cus-bar {
+    animation: none;
+  }
+
   .cus-more__card {
     transition: opacity 0.15s, visibility 0.15s;
   }

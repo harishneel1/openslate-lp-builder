@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { User } from 'lucide-react';
 import { academyCoursesPath } from '../data/courses';
 import { mockAccount } from '../data/myPage';
-import { updateStudent, usedByOther } from '../data/students';
+import { BIO_MAX, updateStudent, usedByOther } from '../data/students';
 import AcademyTop from '../components/AcademyTop';
-import { AccountSection, NameField, PhotoPicker, SignInDetails } from '../components/AccountSections';
+import { AccountSection, BioField, NameField, PhotoPicker, SignInDetails } from '../components/AccountSections';
 import { tintClass } from '../utils/tint';
 import { initials } from '../utils/initials';
 import './AccountPage.css';
@@ -19,6 +19,7 @@ import './AccountPage.css';
 //   │ Profile                                                  │
 //   │ (PS)  [Change photo] [Remove]                            │
 //   │ Name  [Priya Sharma           ] [Save]                   │
+//   │ Bio   [A few lines about them            ]        [Save] │
 //   ├──────────────────────────────────────────────────────────┤
 //   │ Sign-in details                                          │
 //   │ [📱] Phone number   +91 98765 43210              [Edit]  │
@@ -28,6 +29,8 @@ import './AccountPage.css';
 // Name: from their sign-up, and theirs to change (empty when we don't
 // know it). Their initials on our orange tint until they add a
 // photo, as the top bar's.
+// Bio: theirs to write, up to BIO_MAX characters; the coach sees it on
+// their Customers page (CustomerPage.jsx).
 // Sign-in details: the coach's drawer, and also refused when another
 // student uses it. Their courses stay: the old number or email is kept
 // with them (students.js), so sign-ups made with it still count.
@@ -67,6 +70,7 @@ export default function AccountPage({ student }) {
               onSave={(photo) => updateStudent(student.id, { photo })}
             />
             <NameField name={student.name ?? ''} onSave={(name) => updateStudent(student.id, { name })} />
+            <BioField bio={student.bio ?? ''} max={BIO_MAX} onSave={(bio) => updateStudent(student.id, { bio })} />
           </AccountSection>
 
           <SignInDetails

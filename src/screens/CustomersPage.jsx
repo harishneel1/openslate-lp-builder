@@ -1,10 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Contact, Copy, Download, FlaskConical, Search } from 'lucide-react';
-// Only the flags customers.js can name are bundled
-import {
-  AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW,
-  LK, MV, MY, NL, NP, NZ, OM, PH, PK, QA, RU, SA, SG, TH, US, ZA,
-} from 'country-flag-icons/react/3x2';
+import { ChevronDown, ChevronRight, Contact, Download, FlaskConical, Search } from 'lucide-react';
 import {
   addSampleCustomers,
   clearSampleCustomers,
@@ -13,10 +8,10 @@ import {
   customersOf,
   hasSampleCustomers,
   isActive,
-  STATUS_LABELS,
   onCustomersChange,
 } from '../data/customers';
-import { copyText } from '../utils/copyText';
+import { CountryPill, CopyLine, StatusBadge } from './CustomerParts';
+import CustomerPage from './CustomerPage';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
 import './CallsPage.css'; // the empty state
 import './CloudStoragePage.css'; // the meter, search, select and filter chips
@@ -27,7 +22,7 @@ import './CustomersPage.css';
 // Customers: everyone who has bought or joined any contract, free or
 // paid, one row each (data/customers.js). Laid out like Cloud Storage.
 //
-//   Customers                                        [⤓ Download CSV]
+//   Customers
 //   ┌─────────────────────────────┬─────────────────────────────┐
 //   │ 248 customers               │ 6 countries                 │
 //   │ ██████████████████████▌     │ ███████████████▌▌▌▌         │
@@ -36,10 +31,13 @@ import './CustomersPage.css';
 //   ┌──────────────────────────────────────────────────────────────┐
 //   │ All customers 248          [Search          ] [All contracts ▾]│
 //   │ (All 248) (Active 238) (Refunded 10)                         │
-//   │ Customer              Contact               Contracts    Status │
-//   │ Priya Sharma          priya@example.com ⧉   Mentorship +2 Active │
-//   │ [▭ INDIA]             +91 98765 43210 ⧉                         │
+//   │ ☐ Customer            Contact               Contracts    Status │
+//   │ ☑ Priya Sharma        priya@example.com ⧉   Mentorship +2 Active │
+//   │   [▭ INDIA]           +91 98765 43210 ⧉                         │
 //   └──────────────────────────────────────────────────────────────┘
+//            ┌──────────────────────────────────────────────┐
+//            │ 12 customers selected   Clear  [⤓ Download CSV] │
+//            └──────────────────────────────────────────────┘
 //
 // At the top, one card in two matching halves: how many customers, split
 // Active and Refunded; and how many countries, split by where they are
@@ -53,9 +51,14 @@ import './CustomersPage.css';
 // Email and phone each have a copy button; it turns into a tick once copied.
 // Newest sign-up first. Contracts shows their latest; +N opens a card
 // with every contract and when they joined it.
-// Download CSV: the list as it's searched and filtered, with country and
-// what they spent (only in the file).
-// Rows don't open anything yet: the customer's own page comes next.
+// Download: tick people on the left (the box in the column names ticks
+// everyone the search and filters show, not only what's on screen), and
+// a dark bar comes up at the bottom with how many and Download CSV. The
+// file has country and what they spent (only in the file). Changing the
+// search or filters clears the ticks, so the file never has anyone the
+// coach can't see; so does Esc.
+// A row opens that customer's page (CustomerPage.jsx); ← All customers
+// comes back to the list as it was.
 // ------------------------------------------------------------
 
 function useCustomers() {
@@ -106,6 +109,11 @@ export default function CustomersPage() {
   const [query, setQuery] = useState('');
   const [contract, setContract] = useState('');
   const [filter, setFilter] = useState('all');
+  // The customer whose page is open (CustomerPage.jsx). The list keeps its
+  // search and filters underneath, for when they come back.
+  const [openId, setOpenId] = useState(null);
+  // Ticked people, by id
+  const [picked, setPicked] = useState(() => new Set());
 
   useEffect(() => {
     document.title = 'Customers';
@@ -133,33 +141,60 @@ export default function CustomersPage() {
   );
   const shown = useMemo(() => matching.filter(FILTERS.find((f) => f.id === filter).test), [matching, filter]);
 
+  // Only who's still shown counts, if someone drops out underneath
+  const chosen = useMemo(() => shown.filter((p) => picked.has(p.id)), [shown, picked]);
+  const allOn = chosen.length > 0 && chosen.length === shown.length;
+
+  const clearPicks = () => setPicked((was) => (was.size ? new Set() : was));
+  const pickAll = () => setPicked(allOn ? new Set() : new Set(shown.map((p) => p.id)));
+  const pick = (id) =>
+    setPicked((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  // What's shown changes, so the ticks go
+  const search = (v) => {
+    setQuery(v);
+    clearPicks();
+  };
+  const pickContract = (v) => {
+    setContract(v);
+    clearPicks();
+  };
+  const pickFilter = (v) => {
+    setFilter(v);
+    clearPicks();
+  };
+
   const download = () => {
-    const blob = new Blob([customersCsv(shown)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([customersCsv(chosen)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'customers.csv';
+    a.download = fileNameOf(contracts.find((c) => c.id === contractOn)?.title);
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const showAll = () => {
-    setQuery('');
-    setContract('');
-    setFilter('all');
+    search('');
+    pickContract('');
+    pickFilter('all');
   };
 
+  const open = (id) => {
+    setOpenId(id);
+    window.scrollTo(0, 0);
+  };
+
+  if (openId) return <CustomerPage id={openId} onBack={() => setOpenId(null)} />;
+
   return (
-    <div className="oh cs cus">
+    <div className={`oh cs cus ${chosen.length > 0 ? 'cus--picking' : ''}`}>
       <div className="cs__top">
         <h1 className="oh__title">Customers</h1>
-        {customers.length > 0 && (
-          <div className="cs__top-actions">
-            <button type="button" className="oh__edit" onClick={download} disabled={shown.length === 0}>
-              <Download size={16} aria-hidden="true" /> Download CSV
-            </button>
-          </div>
-        )}
       </div>
 
       {customers.length > 0 && <Summary customers={customers} />}
@@ -179,14 +214,14 @@ export default function CustomersPage() {
                     type="search"
                     value={query}
                     placeholder="Search name, email or phone"
-                    onChange={(e) => setQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+                    onChange={(e) => search(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Escape' && search('')}
                   />
                 </label>
                 {contracts.length > 1 && (
                   <label className="cs__sort">
                     <span className="oh__sr-only">Contract</span>
-                    <select value={contractOn} onChange={(e) => setContract(e.target.value)}>
+                    <select value={contractOn} onChange={(e) => pickContract(e.target.value)}>
                       <option value="">All contracts</option>
                       {contracts.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -206,7 +241,7 @@ export default function CustomersPage() {
                   type="button"
                   className={`cs__chip ${filter === f.id ? 'cs__chip--on' : ''}`}
                   aria-pressed={filter === f.id}
-                  onClick={() => setFilter(f.id)}
+                  onClick={() => pickFilter(f.id)}
                 >
                   {f.id !== 'all' && <span className={`cs__chip-dot cus-dot--${f.id}`} aria-hidden="true" />}
                   {f.label} <span className="cs__chip-count">{count(counts[f.id])}</span>
@@ -240,15 +275,28 @@ export default function CustomersPage() {
           </div>
         ) : (
           <>
-          <div className="cus__cols" aria-hidden="true">
-            <span className="cus__cols-who">Customer</span>
-            <span>Contact</span>
-            <span>Contracts</span>
-            <span>Status</span>
+          <div className="cus__cols">
+            <Check
+              on={allOn}
+              some={chosen.length > 0 && !allOn}
+              label={allOn ? 'Untick everyone' : `Tick all ${count(shown.length)} shown`}
+              onChange={pickAll}
+            />
+            <span className="cus__cols-who" aria-hidden="true">Customer</span>
+            <span aria-hidden="true">Contact</span>
+            <span aria-hidden="true">Contracts</span>
+            <span aria-hidden="true">Status</span>
+            <span />
           </div>
           <ul className="cus__list">
             {shown.map((p) => (
-              <CustomerRow key={p.id} person={p} />
+              <CustomerRow
+                key={p.id}
+                person={p}
+                on={picked.has(p.id)}
+                onPick={() => pick(p.id)}
+                onOpen={() => open(p.id)}
+              />
             ))}
           </ul>
           </>
@@ -256,6 +304,53 @@ export default function CustomersPage() {
       </section>
 
       <CustomerTestControls />
+
+      {chosen.length > 0 && <PickedBar n={chosen.length} onClear={clearPicks} onDownload={download} />}
+    </div>
+  );
+}
+
+// 'customers.csv', or 'customers-vastu-masterclass.csv' for one contract
+function fileNameOf(contract) {
+  const slug = String(contract ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug ? `customers-${slug}.csv` : 'customers.csv';
+}
+
+// A tick box; some: a dash, for when only some are ticked
+function Check({ on, some = false, label, onChange }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = some;
+  }, [some]);
+  return (
+    <label className="cus-check">
+      <input ref={ref} type="checkbox" checked={on} onChange={onChange} aria-label={label} />
+    </label>
+  );
+}
+
+// ---------- The bar that comes up once anyone's ticked ----------
+function PickedBar({ n, onClear, onDownload }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !e.defaultPrevented && onClear();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClear]);
+
+  return (
+    <div className="cus-bar" role="region" aria-label="Selected customers">
+      <p className="cus-bar__count" aria-live="polite">
+        <strong>{count(n)}</strong> {n === 1 ? 'customer' : 'customers'} selected
+      </p>
+      <button type="button" className="cus-bar__clear" onClick={onClear}>
+        Clear
+      </button>
+      <button type="button" className="cus-bar__go" onClick={onDownload}>
+        <Download size={16} aria-hidden="true" /> Download CSV
+      </button>
     </div>
   );
 }
@@ -319,7 +414,7 @@ function Split({ big, unit, total, parts }) {
 }
 
 // ---------- One customer ----------
-function CustomerRow({ person: p }) {
+function CustomerRow({ person: p, on, onPick, onOpen }) {
   // One line per contract, with when they first joined it, newest first
   const byContract = new Map();
   [...p.joins].reverse().forEach((j) => !byContract.has(j.contractId) && byContract.set(j.contractId, j));
@@ -329,9 +424,14 @@ function CustomerRow({ person: p }) {
   const cardId = useId();
 
   return (
-    <li className={`cus-row ${isActive(p) ? '' : 'cus-row--inactive'}`}>
+    <li className={`cus-row ${isActive(p) ? '' : 'cus-row--inactive'} ${on ? 'cus-row--on' : ''}`}>
+      <Check on={on} label={`Tick ${name}`} onChange={onPick} />
       <div className="cus-row__who">
-        <h3 className="cus-row__name">{name}</h3>
+        <h3 className="cus-row__name">
+          <button type="button" className="cus-row__open" onClick={onOpen}>
+            {name}
+          </button>
+        </h3>
         {p.country && <CountryPill country={p.country} />}
       </div>
 
@@ -363,52 +463,11 @@ function CustomerRow({ person: p }) {
 
       <p className="cus-row__status">
         <span className="oh__sr-only">Status: </span>
-        <span className={`cus-badge cus-badge--${isActive(p) ? 'active' : 'refunded'}`}>{STATUS_LABELS[p.status]}</span>
+        <StatusBadge status={p.status} />
       </p>
+
+      <ChevronRight size={18} className="cus-row__chevron" aria-hidden="true" />
     </li>
-  );
-}
-
-// ---------- Country, and copying ----------
-const FLAGS = { AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW, LK, MV, MY, NL, NP, NZ, OM, PH, PK, QA, RU, SA, SG, TH, US, ZA };
-
-function CountryPill({ country }) {
-  const Flag = FLAGS[country.code];
-  return (
-    <p className="cus-pill" title={country.name}>
-      {Flag && <Flag className="cus-pill__flag" aria-hidden="true" />}
-      <span className="cus-pill__name">{country.short}</span>
-    </p>
-  );
-}
-
-// An email or phone number, with a button that copies it. The tick shows
-// for a moment once it's copied.
-function CopyLine({ text, what, phone = false }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    if (!(await copyText(text))) return;
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 1500);
-  };
-
-  return (
-    <span className={`cus-line ${phone ? 'cus-line--phone' : ''}`}>
-      <span className="cus-line__text">{text}</span>
-      <button
-        type="button"
-        className={`cus-line__copy ${copied ? 'cus-line__copy--done' : ''}`}
-        onClick={copy}
-        aria-label={copied ? 'Copied' : `Copy ${what}`}
-        data-tip={copied ? 'Copied' : undefined}
-      >
-        {copied ? <Check size={14} strokeWidth={2.75} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      </button>
-    </span>
   );
 }
 
@@ -456,7 +515,7 @@ function CustomerTestControls() {
                 Clear samples
               </button>
               <p className="proto__note">
-                10 people across your contracts: two on more than one, one with no phone, one refunded, one cancelled.
+                10 people who paid or joined through checkout: two on more than one, one with no phone, one refunded, one part refunded, one who paid in two currencies.
               </p>
             </div>
           </div>

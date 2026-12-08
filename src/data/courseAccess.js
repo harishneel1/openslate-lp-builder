@@ -1,6 +1,7 @@
 import { loadBookings } from './bookingsStore';
 import { isRemoved, peopleOf } from './webinarSignups';
 import { contractSignupsOf, isRefunded } from './contractSignupsStore';
+import { isRevoked } from './revokedAccess';
 
 // ------------------------------------------------------------
 // Who holds a contract right now, for course access. A course opens for
@@ -18,6 +19,8 @@ import { contractSignupsOf, isRefunded } from './contractSignupsStore';
 //   any other contract      (a live class's too) everyone who signed up on its own checkout
 //                           page (contractSignupsStore.js), unless that
 //                           sign-up was refunded, in full or in part
+// Anyone whose access the coach revoked from their Customers page
+// (revokedAccess.js) doesn't hold it either, whatever the kind.
 // The made-up sign-up numbers on the sample contracts (mockServices.js)
 // are only a number, not people, so they never give access.
 // In the real product the server checks this.
@@ -38,6 +41,10 @@ const last10 = (v) => String(v?.number ?? v ?? '').replace(/\D/g, '').slice(-10)
 
 export function holdersOf(contract) {
   if (!contract) return [];
+  return everyHolder(contract).filter((h) => !isRevoked(contract.id, h));
+}
+
+function everyHolder(contract) {
   if (contract.callId) {
     return loadBookings()
       .filter((b) => b.serviceId === contract.callId && b.status !== 'cancelled')

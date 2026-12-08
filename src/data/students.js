@@ -13,7 +13,8 @@ import { getAllServices } from './mockServices';
 //   - students are kept in this browser, one record each:
 //       { id: 'stu-…', name, email, phone ('+91 9876543210' or ''),
 //         emails: [...], phones: [...]  every email and number they've had,
-//         photo: null, createdAt }
+//         photo: null, bio: '' (up to BIO_MAX characters, theirs to
+//         write on My account; the coach sees it on Customers), createdAt }
 //   - who's signed in is kept in this browser too
 //
 // Access (RBAC): a student sees a course when it's published and they
@@ -42,12 +43,15 @@ import { getAllServices } from './mockServices';
 // currentStudent() → the signed-in student, or null
 // signIn({ phone } | { email }) → the student
 // signOut()
-// updateStudent(id, { photo } | { phone } | { email }) → { student } or
+// updateStudent(id, { photo } | { name } | { bio } | { phone } | { email }) → { student } or
 //   { error }: a new number or email joins the ones they've had, so their
 //   courses stay; a photo is a small data URL, or null to remove it
 // usedByOther(id, { phone } | { email }) → true when someone else has it
 // studentIdFor({ email, phone }) → the id of the student with that email
 //   or number, or null (they haven't signed in yet): whose progress to read
+// studentFor({ email, phone }) → that student's record, or null: their
+//   photo and bio for a customer's page (CustomerPage.jsx)
+// BIO_MAX → how long a bio can be
 // onStudentChange(fn) → runs fn when someone signs in or out, or a sign-up
 //   is saved or refunded (here or in another tab); returns the function
 //   that stops it
@@ -64,6 +68,7 @@ const KEY = 'pagebuilder:students';
 const SESSION = 'pagebuilder:student-session';
 const CHANGED = 'students-changed';
 
+export const BIO_MAX = 300;
 export const INDIAN_MOBILE = /^[6-9]\d{9}$/;
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const fullPhone = (national) => `+91 ${national}`;
@@ -205,6 +210,7 @@ export function updateStudent(id, changes) {
   if (!student) return { error: 'You’ve been signed out. Sign in again.' };
   if ('photo' in changes) student.photo = changes.photo || null;
   if (changes.name) student.name = String(changes.name).trim();
+  if ('bio' in changes) student.bio = String(changes.bio ?? '').trim().slice(0, BIO_MAX);
   if (changes.phone) {
     student.phone = fullPhone(digits(changes.phone).slice(-10));
     student.phones = uniq([...(student.phones ?? []), student.phone]);
@@ -218,16 +224,19 @@ export function updateStudent(id, changes) {
   return { student };
 }
 
-export function studentIdFor({ email, phone }) {
+export function studentFor({ email, phone }) {
   const e = lower(email);
   const p = digits(phone).slice(-10);
-  const found = load().find(
-    (s) =>
-      (e && (s.emails ?? [s.email]).map(lower).includes(e)) ||
-      (p.length === 10 && (s.phones ?? [s.phone]).some((x) => digits(x).slice(-10) === p)),
+  return (
+    load().find(
+      (s) =>
+        (e && (s.emails ?? [s.email]).map(lower).includes(e)) ||
+        (p.length === 10 && (s.phones ?? [s.phone]).some((x) => digits(x).slice(-10) === p)),
+    ) ?? null
   );
-  return found?.id ?? null;
 }
+
+export const studentIdFor = (who) => studentFor(who)?.id ?? null;
 
 export function canSee(student, course) {
   if (!student || !isPublished(course)) return false;

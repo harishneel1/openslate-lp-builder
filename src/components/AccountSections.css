@@ -225,6 +225,61 @@
   border-color: #d97706;
 }
 
+/* ---------- Bio ---------- */
+.acs-bio {
+  margin-top: 20px;
+  max-width: 560px;
+}
+
+.acs-bio__input {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--po-input-border, #d6d6da);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+.acs-bio__input:hover {
+  border-color: #bdbdc2;
+}
+
+.acs-bio__input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.acs-bio__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.acs-bio__foot .acs-saved,
+.acs-bio__foot .acs-error {
+  margin: 0;
+}
+
+.acs-bio__end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.acs-bio__count {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Sign-in details ---------- */
 .acs-rows {
   margin: 0;

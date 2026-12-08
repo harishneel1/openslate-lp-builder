@@ -1,7 +1,18 @@
 import { loadBookings, onBookingsChange } from './bookingsStore';
 import { isRemoved, onSignupsChange, peopleOf } from './webinarSignups';
-import { allContractSignups, isRefunded, onContractSignupsChange } from './contractSignupsStore';
+import {
+  addSampleSignups,
+  allContractSignups,
+  clearSampleSignups,
+  hasSampleSignups,
+  isRefunded,
+  onContractSignupsChange,
+} from './contractSignupsStore';
 import { getAllServices } from './mockServices';
+import { isPublished, linkedContracts, loadCourses } from './courses';
+import { holds } from './courseAccess';
+import { isRevoked, onRevokesChange, revokedAt } from './revokedAccess';
+import { addSamplePosts, clearSamplePosts } from './feedPosts';
 
 // ------------------------------------------------------------
 // Customers: everyone who has bought or joined any of the coach's
@@ -13,29 +24,40 @@ import { getAllServices } from './mockServices';
 //   a webinar's contract    everyone who registered (webinarSignups.js)
 //   any other contract      everyone who signed up on its checkout page
 //                           (contractSignupsStore.js)
-//   sample customers        added from Prototype controls on the page
+//   (sample customers, from Prototype controls, are checkout sign-ups too)
 //
-// Someone whose every sign-up has ended (refunded, cancelled or removed)
-// still shows: they came into the system. Their status says why.
+// Someone whose every sign-up has ended (refunded, cancelled, removed, or
+// access revoked from their page) still shows: they came into the
+// system. Their status says why.
 //
 // One person, matched by email, else the last 10 digits of their phone.
 // In the real product the server works this out.
 //
 // customersOf() → [{ id, name, email, phone ('+91 98765 43210' or ''),
-//   joins: [{ contractId, title, at (ms), paid, currency, refunded, ended }],
-//     newest first; paid and refunded in the currency's main unit
-//   status: 'active' | 'refunded' | 'cancelled',
+//   joins: [{ contractId, title, kind ('call' | 'webinar' | null),
+//     source ('booking' | 'webinar' | 'checkout'), ref (that
+//     record's id: a checkout's is its sign-up id, which Sales refunds), at (ms),
+//     paid, currency, refunded, answers: [{ question, answer }],
+//     ended: null | 'refunded' | 'cancelled' | 'revoked', endedAt }],
+//     newest first; paid and refunded in the currency's main unit.
+//     ended 'revoked' only when nothing else ended it first.
+//   status: 'active' | 'refunded' | 'cancelled' | 'revoked',
 //   country: { code: 'IN', name: 'India', short: 'India' } | null, from their
 //     phone's country code (null with no phone or one we don't know),
 //   firstAt, lastAt (ms), sample }], newest sign-up first
-// customersCsv(list) → a CSV file's text (Excel-ready), for Download CSV
-// addSampleCustomers(), clearSampleCustomers(), hasSampleCustomers()
+// customerById(id) → one of customersOf(), or null
+// coursesOf(person) → the published courses they can open now
+// spentOf(person) → what they paid, less refunds, per currency (never
+//   converted): [{ currency, amount }], rupees first; [] for nothing
+// moneyOf(amount, currency) → '₹4,999', '$49'
+// customersCsv(list) → a CSV file's text (Excel-ready), for the selected customers
+// addSampleCustomers(), clearSampleCustomers(), hasSampleCustomers(): with
+//   a few sample Feed posts (feedPosts.js)
 // onCustomersChange(fn) → runs fn when any source changes; returns the
 //   function that stops it
 // ------------------------------------------------------------
 
-const SAMPLE_KEY = 'pagebuilder:sample-customers';
-const SAMPLES_CHANGED = 'sample-customers-changed';
+const OLD_SAMPLE_KEY = 'pagebuilder:sample-customers';
 
 const lower = (v) => String(v ?? '').trim().toLowerCase();
 const last10 = (v) => String(v?.number ?? v ?? '').replace(/\D/g, '').slice(-10);
@@ -45,25 +67,9 @@ const currencyOf = (c) => (c === 'USD' || c === 'EUR' ? c : 'INR');
 const num = (v) => Math.max(0, Number(v) || 0);
 
 // ---------- Samples ----------
-
-function readSamples() {
-  try {
-    const list = JSON.parse(localStorage.getItem(SAMPLE_KEY) ?? '[]');
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeSamples(list) {
-  try {
-    localStorage.setItem(SAMPLE_KEY, JSON.stringify(list));
-    window.dispatchEvent(new Event(SAMPLES_CHANGED));
-    return true;
-  } catch {
-    return false;
-  }
-}
+// Made as checkout sign-ups (contractSignupsStore.js, marked sample), so
+// each paid one has a real order behind it: Refund works on their page,
+// and their payments show in Sales.
 
 const SAMPLE_PEOPLE = [
   ['Priya Sharma', '+91 98765 43210'],
@@ -78,6 +84,11 @@ const SAMPLE_PEOPLE = [
   ['Daniel Brooks', '+1 415 555 0142'],
 ];
 
+const SAMPLE_ANSWERS = [
+  { question: 'What would you like help with?', answer: 'Planning a new home layout before we start building.' },
+  { question: 'How did you hear about us?', answer: 'Instagram' },
+];
+
 // Made-up contracts for samples when the coach has none yet
 const SAMPLE_CONTRACTS = [
   { id: 'sample-mentorship', title: '1:1 Mentorship', price: 4999 },
@@ -86,41 +97,59 @@ const SAMPLE_CONTRACTS = [
 ];
 
 // Ten people across the coach's contracts: two on more than one, one
-// with no phone, one refunded, one cancelled
+// with no phone, one refunded in full, one in part, one who paid in
+// rupees and dollars
 export function addSampleCustomers(now = Date.now()) {
   const own = getAllServices();
   const contracts = own.length > 0 ? own : SAMPLE_CONTRACTS;
   const pick = (i) => contracts[i % contracts.length];
-  const made = SAMPLE_PEOPLE.map(([name, phone], i) => {
+  const made = SAMPLE_PEOPLE.flatMap(([name, phone], i) => {
     const first = name.split(' ')[0].toLowerCase();
-    const count = i === 0 ? 3 : i === 4 ? 2 : 1;
-    const joins = Array.from({ length: count }, (_, k) => {
-      const c = pick(i + k);
-      const paid = num(c.price);
-      const ended = i === 6 ? 'refunded' : i === 8 ? 'cancelled' : null;
+    const email = i === 9 ? 'dan.brooks@example.com' : `${first}@example.com`;
+    const count = i === 0 ? 3 : i === 4 || i === 9 ? 2 : 1;
+    return Array.from({ length: count }, (_, k) => {
+      // Daniel, in the US, also paid for one in dollars
+      const dollars = i === 9 && k === 1;
+      const c = dollars ? contracts.find((x) => num(x.price) > 0 && x !== pick(i)) ?? pick(i + k) : pick(i + k);
+      const price = dollars ? 49 : num(c.price);
+      const free = price === 0;
+      const back = free ? 0 : i === 6 ? price : i === 8 ? Math.round(price / 2) : 0;
       return {
         contractId: c.id,
-        title: c.title,
-        at: now - (i * 3 + k * 11 + 1) * 26 * 3_600_000,
-        paid,
-        currency: currencyOf(c.currency),
-        refunded: ended === 'refunded' ? paid : 0,
-        ended,
+        contractTitle: c.title,
+        name,
+        email,
+        phone,
+        answers: k === 0 && i % 3 === 0 ? SAMPLE_ANSWERS : [],
+        currency: dollars ? 'USD' : currencyOf(c.currency),
+        price,
+        coupon: null,
+        discount: 0,
+        gst: null,
+        total: price,
+        free,
+        gstDetails: null,
+        createdAt: new Date(now - (i * 3 + k * 11 + 1) * 26 * 3_600_000).toISOString(),
+        ...(back > 0 ? { refundedAt: now - (i * 2 + 1) * 26 * 3_600_000, refunded: back } : {}),
       };
     });
-    return {
-      id: `cus-sample-${now.toString(36)}${i}`,
-      name,
-      email: i === 9 ? 'dan.brooks@example.com' : `${first}@example.com`,
-      phone,
-      joins,
-    };
   });
-  return writeSamples(made);
+  // Samples from before they were sign-ups
+  try {
+    localStorage.removeItem(OLD_SAMPLE_KEY);
+  } catch {
+    // fine
+  }
+  // A few of them have posted in the Feed (feedPosts.js)
+  addSamplePosts(SAMPLE_PEOPLE.map(([name, phone]) => ({ name, phone, email: made.find((r) => r.name === name)?.email })));
+  return addSampleSignups(made);
 }
 
-export const hasSampleCustomers = () => readSamples().length > 0;
-export const clearSampleCustomers = () => writeSamples([]);
+export const hasSampleCustomers = hasSampleSignups;
+export function clearSampleCustomers() {
+  clearSamplePosts();
+  return clearSampleSignups();
+}
 
 // ---------- Every sign-up, on any contract ----------
 
@@ -138,10 +167,15 @@ function joinsOf(contracts) {
       contractId: c.id,
       title: c.title,
       at: toMs(b.createdAt ?? b.start),
+      kind: 'call',
+      source: 'booking',
+      ref: b.id,
       paid: num(b.paid),
       currency: currencyOf(b.currency),
       refunded: 0,
       ended: b.status === 'cancelled' ? 'cancelled' : null,
+      endedAt: b.status === 'cancelled' ? toMs(b.cancelledAt) || null : null,
+      answers: answersOf(b.answers, b.topic ? [{ question: 'What they’d like to talk about', answer: b.topic }] : []),
     });
   });
 
@@ -154,10 +188,15 @@ function joinsOf(contracts) {
         contractId: c.id,
         title: c.title,
         at: toMs(p.registeredAt),
+        kind: 'webinar',
+        source: 'webinar',
+        ref: p.id,
         paid: num(p.amount),
         currency: currencyOf(p.currency),
         refunded,
         ended: Number.isFinite(p.refundedAt) && refunded > 0 ? 'refunded' : isRemoved(p) ? 'cancelled' : null,
+        endedAt: Number.isFinite(p.refundedAt) ? p.refundedAt : Number.isFinite(p.removedAt) ? p.removedAt : null,
+        answers: answersOf(p.answers),
       });
     });
   });
@@ -169,14 +208,34 @@ function joinsOf(contracts) {
       contractId: r.contractId,
       title: c?.title ?? r.contractTitle ?? 'Deleted contract',
       at: toMs(r.createdAt),
+      kind: null,
+      source: 'checkout',
+      ref: r.id,
       paid: r.free ? 0 : num(r.total),
       currency: currencyOf(r.currency),
       refunded: num(r.refunded),
       ended: isRefunded(r) ? 'refunded' : null,
+      endedAt: isRefunded(r) ? r.refundedAt : null,
+      answers: answersOf(r.answers),
     });
   });
 
   return out;
+}
+
+// Answered questions only, as text: [{ question, answer }]
+function answersOf(list, fallback = []) {
+  const out = (Array.isArray(list) ? list : [])
+    .map((a) => ({ question: String(a?.question ?? '').trim(), answer: answerText(a?.answer) }))
+    .filter((a) => a.question && a.answer);
+  return out.length ? out : fallback;
+}
+
+// A phone answer is { code, number }, a multi-choice one a list
+function answerText(v) {
+  if (Array.isArray(v)) return v.filter(Boolean).join(', ');
+  if (v && typeof v === 'object') return `${v.code ?? ''} ${v.number ?? ''}`.trim();
+  return String(v ?? '').trim();
 }
 
 // ---------- Where they are, from their phone ----------
@@ -253,23 +312,40 @@ export function customersOf() {
     p.joins.push(join);
   };
 
-  joinsOf(getAllServices()).forEach(({ who, ...join }) => add(who, join));
-  readSamples().forEach((s) => s.joins.forEach((j) => add(s, j, true)));
+  joinsOf(getAllServices()).forEach(({ who, ...join }) => add(who, join, Boolean(who.sample)));
 
   return [...people.values()]
     .map((p) => {
-      const joins = p.joins.sort((a, b) => b.at - a.at);
+      // Access the coach took away, on what hadn't ended already
+      const joins = p.joins
+        .map((j) => {
+          if (j.ended || !isRevoked(j.contractId, p)) return j;
+          return { ...j, ended: 'revoked', endedAt: revokedAt(j.contractId, p) };
+        })
+        .sort((a, b) => b.at - a.at);
       const live = joins.some((j) => !j.ended);
+      const ends = new Set(joins.map((j) => j.ended));
       return {
         ...p,
         joins,
-        status: live ? 'active' : joins.some((j) => j.ended === 'refunded') ? 'refunded' : 'cancelled',
+        status: live ? 'active' : ends.has('refunded') ? 'refunded' : ends.has('revoked') ? 'revoked' : 'cancelled',
         country: countryOf(p.phone),
         firstAt: joins[joins.length - 1].at,
         lastAt: joins[0].at,
       };
     })
     .sort((a, b) => b.lastAt - a.lastAt);
+}
+
+export const customerById = (id) => customersOf().find((p) => p.id === id) ?? null;
+
+// The published courses they can open now, through any contract they hold
+export function coursesOf(person) {
+  const who = {
+    emails: new Set([lower(person.email)].filter(Boolean)),
+    phones: new Set([last10(person.phone)].filter((x) => x.length === 10)),
+  };
+  return loadCourses().filter((c) => isPublished(c) && linkedContracts(c).some((contract) => holds(contract, who)));
 }
 
 // Contracts that have anyone on them, for the filter: [{ id, title }]
@@ -283,22 +359,28 @@ export function contractsWithCustomers(list) {
 
 const SYMBOL = { INR: '₹', USD: '$', EUR: '€' };
 
-// What they paid, less refunds, per currency: '₹1,499; $49', or '0'
+// '₹4,999', '$49.50'
+export const moneyOf = (amount, currency = 'INR') =>
+  `${SYMBOL[currency] ?? ''}${Number(amount).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', { maximumFractionDigits: 2 })}`;
+
+// Rupees first, then dollars, then euros
+const CURRENCY_ORDER = ['INR', 'USD', 'EUR'];
+
+// What they paid, less refunds, in each currency they paid in, never
+// converted: [{ currency: 'INR', amount: 1499 }, { currency: 'USD', amount: 49 }],
+// or [] when nothing is kept
 export function spentOf(person) {
   const sums = {};
   person.joins.forEach((j) => {
     const kept = Math.max(0, j.paid - j.refunded);
     if (kept > 0) sums[j.currency] = (sums[j.currency] ?? 0) + kept;
   });
-  const parts = Object.entries(sums).map(
-    ([c, v]) => `${SYMBOL[c]}${v.toLocaleString(c === 'INR' ? 'en-IN' : 'en-US', { maximumFractionDigits: 2 })}`,
-  );
-  return parts.length ? parts.join('; ') : '0';
+  return CURRENCY_ORDER.filter((c) => sums[c] > 0).map((currency) => ({ currency, amount: sums[currency] }));
 }
 
-// Two on the page: Active, or Refunded for everyone whose sign-ups have
-// all ended (refunded, cancelled or removed)
-export const STATUS_LABELS = { active: 'Active', refunded: 'Refunded', cancelled: 'Refunded' };
+// On the list: Active, Refunded (refunded, cancelled or removed), or
+// Revoked (the coach took their access away)
+export const STATUS_LABELS = { active: 'Active', refunded: 'Refunded', cancelled: 'Refunded', revoked: 'Revoked' };
 
 export const isActive = (person) => person.status === 'active';
 
@@ -310,14 +392,19 @@ export function customersCsv(list) {
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const when = (ms) => (ms ? new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-  const head = ['Name', 'Email', 'Phone', 'Country', 'Contracts', 'Spent', 'Status', 'First joined', 'Last joined'];
-  const rows = list.map((p) => [
+  // A Spent column for each currency anyone in the file paid in, as plain
+  // numbers so Excel can add them up
+  const spent = list.map(spentOf);
+  const used = CURRENCY_ORDER.filter((c) => spent.some((parts) => parts.some((s) => s.currency === c)));
+  const currencies = used.length ? used : ['INR'];
+  const head = ['Name', 'Email', 'Phone', 'Country', 'Contracts', ...currencies.map((c) => `Spent (${c})`), 'Status', 'First joined', 'Last joined'];
+  const rows = list.map((p, i) => [
     p.name,
     p.email,
     p.phone,
     p.country?.name ?? '',
     [...new Set(p.joins.map((j) => j.title))].join('; '),
-    spentOf(p),
+    ...currencies.map((c) => spent[i].find((s) => s.currency === c)?.amount ?? 0),
     STATUS_LABELS[p.status],
     when(p.firstAt),
     when(p.lastAt),
@@ -328,13 +415,6 @@ export function customersCsv(list) {
 // ---------- Changes ----------
 
 export function onCustomersChange(fn) {
-  const stops = [onBookingsChange(fn), onSignupsChange(fn), onContractSignupsChange(fn)];
-  const onStorage = (e) => e.key === SAMPLE_KEY && fn();
-  window.addEventListener(SAMPLES_CHANGED, fn);
-  window.addEventListener('storage', onStorage);
-  return () => {
-    stops.forEach((stop) => stop());
-    window.removeEventListener(SAMPLES_CHANGED, fn);
-    window.removeEventListener('storage', onStorage);
-  };
+  const stops = [onBookingsChange(fn), onSignupsChange(fn), onContractSignupsChange(fn), onRevokesChange(fn)];
+  return () => stops.forEach((stop) => stop());
 }

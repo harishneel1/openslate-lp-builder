@@ -15,6 +15,8 @@ import './AccountSections.css';
 //   <AccountSection title sub>   a titled section, a rule under it
 //   <PhotoPicker>                the round photo, Change photo, Remove
 //   <NameField>                  Name, and Save once it's changed
+//   <BioField>                   Bio, a few lines about them, and Save
+//                                once it's changed (the student's only)
 //   <SignInDetails>              Phone number and Email, each with Edit
 //                                (Add when there's no email), opening
 //                                the drawer: the new one, Send OTP, then
@@ -152,6 +154,70 @@ export function NameField({ name, onSave }) {
           </p>
         )
       )}
+    </form>
+  );
+}
+
+// ---------- Bio ----------
+// A few lines about them, up to max characters. It can be cleared: Save
+// with nothing in it removes it. The count shows once they're near the end.
+// onSave(bio) → { error } when it couldn't be saved
+export function BioField({ bio, max, onSave }) {
+  const [draft, setDraft] = useState(bio);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+  const clean = draft.trim();
+  const changed = clean !== bio;
+  const near = draft.length >= max - 50;
+
+  const save = (e) => {
+    e.preventDefault();
+    if (!changed) return;
+    const failed = onSave(clean)?.error;
+    if (failed) return setError(failed);
+    setSaved(true);
+  };
+
+  return (
+    <form className="acs-bio" onSubmit={save} noValidate>
+      <label className="acs-label" htmlFor="acs-bio">
+        Bio
+      </label>
+      <textarea
+        id="acs-bio"
+        className="acs-bio__input"
+        value={draft}
+        rows={3}
+        maxLength={max}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setSaved(false);
+          setError(null);
+        }}
+      />
+      <div className="acs-bio__foot">
+        {error ? (
+          <p className="acs-error" role="alert">
+            {error}
+          </p>
+        ) : saved && !changed ? (
+          <p className="acs-saved" role="status">
+            <Check size={16} aria-hidden="true" /> Saved
+          </p>
+        ) : (
+          <span />
+        )}
+        <div className="acs-bio__end">
+          {near && (
+            <span className="acs-bio__count">
+              {draft.length}/{max}
+            </span>
+          )}
+          <button type="submit" className="acs-btn acs-btn--primary" disabled={!changed}>
+            Save
+          </button>
+        </div>
+      </div>
     </form>
   );
 }

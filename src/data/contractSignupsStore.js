@@ -36,6 +36,10 @@
 // refundSignup(id, amount, { at }) → the refunded record, or null (not
 //   found, free, already refunded, or the amount doesn't work: more than
 //   0 and no more than what they paid)
+// addSampleSignups(list) → saves made-up sign-ups for Prototype controls
+//   (each marked sample: true), ids and payment ids made up; true if saved
+// clearSampleSignups() → removes them, refunds and all
+// hasSampleSignups() → true while any are kept
 // onContractSignupsChange(fn) → runs fn when sign-ups change (here or in
 //   another tab); returns the function that stops it
 // CONTRACT_SIGNUPS_EVENT fires in this tab when one is saved or refunded
@@ -104,6 +108,23 @@ export function refundSignup(id, amount, { at = Date.now() } = {}) {
   const next = { ...record, refundedAt: at, refunded: back };
   return saveAll(all.map((r) => (r === record ? next : r))) ? next : null;
 }
+
+// ---------- Samples (Prototype controls) ----------
+
+export function addSampleSignups(list) {
+  const made = list.map((fields, i) => ({
+    ...fields,
+    id: `${newId('ord')}${i}`,
+    email: String(fields.email ?? '').trim(),
+    paymentId: fields.free ? null : `${newId('pay')}${i}`,
+    sample: true,
+  }));
+  return saveAll([...load(), ...made]);
+}
+
+export const clearSampleSignups = () => saveAll(load().filter((r) => !r.sample));
+
+export const hasSampleSignups = () => load().some((r) => r.sample);
 
 export function onContractSignupsChange(fn) {
   const fromOtherTab = (e) => {
