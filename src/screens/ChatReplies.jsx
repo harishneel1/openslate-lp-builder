@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { mockAccount } from '../data/myPage';
-import { canReply, postReply, toggleReaction } from '../data/chatRooms';
+import { canReply, mentionableIn, postReply, toggleReaction } from '../data/chatRooms';
 import { Composer, Message, isFollowUp } from './ChatParts';
 
 // ------------------------------------------------------------
@@ -81,7 +81,9 @@ export default function ChatReplies({ room, messageId, me, brand, onClose }) {
           key={message.id}
           name={room.name}
           placeholder="Reply"
-          onSend={(text) => postReply(room.id, message.id, me, text) !== null}
+          brand={brand}
+          people={() => mentionableIn(room, me)}
+          onSend={(text, mentions) => postReply(room.id, message.id, me, text, mentions) !== null}
         />
       ) : (
         <p className="cmm-only cmm-only--student">Only {mockAccount.name} can reply here</p>

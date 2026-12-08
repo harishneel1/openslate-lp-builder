@@ -51,7 +51,8 @@ import './UpdatesBell.css';
 // the coach did: never new, so it doesn't count or ring. It opens that
 // session's people.
 // A Feed post waiting for the coach's Approve (data/feedUpdates.js) is one
-// line while it waits, "Meera Joshi wants to post"; it opens the Feed
+// line while it waits, "Meera Joshi wants to post"; a student naming the
+// coach with @ is "Meera Joshi mentioned you". Both open the Feed
 // (onOpenFeed).
 // Follows bookings, sign-ups and recordings as they change, even from
 // another tab. A recording turns ready with time rather than an event, so
@@ -213,7 +214,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                             else if (u.kind === 'recording') onOpenWebinar?.(u.webinarId, { tab: 'recording' });
                             else if (u.kind === 'storage') onOpenStorage?.();
                             else if (u.kind === 'batch-off') onOpenBatch?.(u.batchId, { tab: 'classes' });
-                            else if (u.kind === 'feed-waiting') onOpenFeed?.();
+                            else if (u.kind === 'feed-waiting' || u.kind === 'feed-mention') onOpenFeed?.();
                             else onOpenBooking?.(u.bookingId);
                           }}
                         >
@@ -289,7 +290,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                                 </>
                               ) : u.kind === 'rescheduled-session' ? (
                                 `${u.title}, now ${u.when}`
-                              ) : u.kind === 'storage' || u.kind === 'feed-waiting' ? (
+                              ) : u.kind === 'storage' || u.kind === 'feed-waiting' || u.kind === 'feed-mention' ? (
                                 u.detail
                               ) : (
                                 `${u.title}, ${u.when}`
@@ -319,6 +320,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
 
 const VERBS = {
   'feed-waiting': 'wants to post',
+  'feed-mention': 'mentioned you',
   booked: 'booked a call',
   rescheduled: 'rescheduled',
   cancelled: 'cancelled',

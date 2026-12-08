@@ -1,0 +1,52 @@
+/* @mentions (Mentions.jsx): who it could be, above the box by default */
+.cmm-write__box {
+  position: relative;
+}
+
+.mn-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: min(280px, 100%);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--color-surface, #fff);
+  border: 1px solid #ececef;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(17, 17, 17, 0.12);
+}
+
+.mn-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 14px;
+  color: #141414;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+[aria-selected='true'] > .mn-pop__row {
+  background: #f2f2f4;
+}
+
+.mn-pop__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the text */
+.mn-name {
+  font-weight: 600;
+  color: #b4520c;
+}

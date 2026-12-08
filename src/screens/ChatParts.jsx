@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, SmilePlus } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
-import LinkedText from '../components/LinkedText';
 import { StudentPhoto } from '../components/AcademyTop';
 import { REACTIONS } from '../data/chatRooms';
+import { MentionText, useMentions } from './Mentions';
 import { usePerson } from './personContext';
 
 // ------------------------------------------------------------
@@ -110,7 +110,7 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
           </p>
         )}
         <p className="cmm-msg__text">
-          <LinkedText text={m.text} />
+          <MentionText text={m.text} mentions={m.mentions} />
         </p>
 
         {reactions.length > 0 && (
@@ -208,10 +208,12 @@ export function ago(at, now = Date.now()) {
 }
 
 // ---------- Writing ----------
-export function Composer({ name, onSend, placeholder = null, autoFocus = true }) {
+// people, brand: @mentions (Mentions.jsx); onSend(text, mentions) then
+export function Composer({ name, onSend, placeholder = null, autoFocus = true, people = null, brand = null }) {
   const [text, setText] = useState('');
   const box = useRef(null);
   const ready = text.trim().length > 0;
+  const mention = useMentions({ box, text, setText, people, brand });
 
   // Grows with what's typed, up to its max-height (about six lines)
   useLayoutEffect(() => {
@@ -226,7 +228,10 @@ export function Composer({ name, onSend, placeholder = null, autoFocus = true })
 
   const submit = () => {
     if (!ready) return;
-    if (onSend(text)) setText('');
+    if (onSend(text, mention.picked)) {
+      setText('');
+      mention.reset();
+    }
     box.current?.focus();
   };
 
@@ -245,8 +250,9 @@ export function Composer({ name, onSend, placeholder = null, autoFocus = true })
           value={text}
           placeholder={placeholder ?? `Message ${name}`}
           aria-label={placeholder ?? `Message ${name}`}
-          onChange={(e) => setText(e.target.value)}
+          onChange={mention.change}
           onKeyDown={(e) => {
+            if (mention.keyDown(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
@@ -256,6 +262,7 @@ export function Composer({ name, onSend, placeholder = null, autoFocus = true })
         <button type="submit" className="cmm-write__send" disabled={!ready} aria-label="Send">
           <ArrowUp size={18} strokeWidth={2.4} />
         </button>
+        {mention.pop}
       </div>
     </form>
   );

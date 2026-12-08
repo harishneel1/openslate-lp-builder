@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, MessageCircle, MoreHorizontal, Pin, Search, SmilePlus, Trash2, Users, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Film, MessageCircle, MoreHorizontal, Paperclip, Pin, Search, SmilePlus, Trash2, Users, X } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
-import LinkedText from '../components/LinkedText';
 import { useStudentBrand } from '../data/branding';
 import { REACTIONS } from '../data/chatRooms';
 import {
+  FILES_MAX,
   PHOTOS_MAX,
   POST_MAX,
   approveFirst,
@@ -22,9 +22,15 @@ import {
   deleteComment,
   deletePost,
   editPost,
+  filesOf,
+  fileTooBig,
   isStopped,
+  isVideo,
   isWriter,
+  keepPostFile,
+  loadPostFile,
   markFeedSeen,
+  mentionable,
   onFeedChange,
   outcomesFor,
   pickableContracts,
@@ -43,6 +49,7 @@ import { posterOf } from '../data/team';
 import { roomPath } from '../data/chatRooms';
 import { startDm } from '../data/directChats';
 import { Composer, Photo, ago } from './ChatParts';
+import { MentionText, useMentions } from './Mentions';
 import PersonCard from './PersonCard';
 import { PersonContext, usePerson } from './personContext';
 import './ChatRoomInfo.css';
@@ -78,7 +85,7 @@ import './FeedPosts.css';
 // I approve; or Only me (students have no box). Labels as Room info's.
 // A post: who wrote it (the coach with the Creator tag), how long ago and,
 // for the coach, who sees it ("All contracts", "Yoga batch +1"), then its text
-// with links clickable. A long one shows its first eight lines, with See
+// with links clickable and @names in orange. A long one shows its first eight lines, with See
 // more. Its reactions as in rooms (yours in our orange tint; a click adds
 // or takes off yours), and ☺+ opens the quick row of six. Then Comment
 // (or "3 comments"), which opens its comments under it: oldest first, each
@@ -91,9 +98,15 @@ import './FeedPosts.css';
 // Pinned posts come first, marked "Pinned"; a changed one says "Edited".
 // A comment's writer or the coach can delete it (🗑 beside ☺, on hover).
 // Opening the Feed marks every post seen: the Feed tab's dot goes.
-// Photos: 🖼 in the box adds up to 4 (or paste them); each shows small
-// with ✕ to take it off. On a post they show as a grid (Photos below); a
-// click opens one large.
+// 📎 in the box attaches photos (up to 4), and videos or other files (up to
+// 4, each up to 50 MB); pasting works too. Each shows small with ✕ to take
+// it off. On a post photos show as a grid (Photos below), a click opens one
+// large; a video plays in place; a file is a row that downloads it.
+// @ and a name names someone who can see the post (Mentions.jsx), in the
+// box, Edit and comments. A student named gets the Feed tab's dot; the
+// coach named gets a line in the bell.
+// Edit on the coach's own post changes who sees it too (All contracts ▾).
+// The first 10 posts show; the next 10 come as the end of the list nears.
 // A person's photo or name opens their card (PersonCard.jsx): Message, and
 // on the coach's, for a student, Stop posting (or Allow posting). Stopped,
 // they lose the box and can't comment; they still read and react.
@@ -133,6 +146,7 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null 
   // A person's card (PersonCard.jsx), from their photo or name: Message,
   // and for the coach, Stop posting
   const [card, setCard] = useState(null);
+  const [shown, setShown] = useState(PAGE); // posts drawn so far
   const people = useMemo(() => ({ me, student, open: (person, anchor) => setCard({ person, anchor }) }), [me, student]);
   const closeCard = useCallback(() => setCard(null), []);
   const messagePerson = () => {
@@ -154,11 +168,12 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null 
           <p className="fd-none">No posts yet</p>
         ) : (
           <ul className="fd-list">
-            {feed.posts.map((post) => (
+            {feed.posts.slice(0, shown).map((post) => (
               <li key={post.id}>
                 <Post post={post} me={me} coach={coach} brand={brand} />
               </li>
             ))}
+            {feed.posts.length > shown && <More onShow={() => setShown((n) => n + PAGE)} />}
           </ul>
         )}
       </section>
@@ -178,6 +193,21 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null 
       )}
     </PersonContext.Provider>
   );
+}
+
+// The next PAGE posts, as the end of the list comes near. Nothing to click
+const PAGE = 10;
+
+function More({ onShow }) {
+  const end = useRef(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onShow(), { rootMargin: '600px 0px' });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [onShow]);
+  return <li ref={end} className="fd-more" aria-hidden="true" />;
 }
 
 // Stop posting, or Allow posting, on a student's card (the coach's)
@@ -219,10 +249,13 @@ function Write({ me, student, coach, brand }) {
   const [text, setText] = useState('');
   const [to, setTo] = useState([]); // the coach's pick: [] for all contracts
   const [photos, setPhotos] = useState([]);
+  const [files, setFiles] = useState([]); // videos and other files
   const [error, setError] = useState('');
   const box = useRef(null);
   const file = useRef(null);
-  const ready = text.trim().length > 0 || photos.length > 0;
+  const ready = text.trim().length > 0 || photos.length > 0 || files.length > 0;
+  const full = photos.length >= PHOTOS_MAX && files.length >= FILES_MAX;
+  const mention = useMentions({ box, text, setText, brand, people: () => mentionable(coach ? to : null, me, student) });
 
   // Grows with what's typed
   useLayoutEffect(() => {
@@ -240,25 +273,45 @@ function Write({ me, student, coach, brand }) {
     setText('');
     setTo([]);
     setPhotos([]);
+    setFiles([]);
     setError('');
+    mention.reset();
     setOpen(false);
   };
-  const post = () => {
-    if (!ready) return;
-    if (createPost(me, text, { contractIds: to, student, photos })) close();
-    else setError('That didn’t post. Try fewer or smaller photos.');
-  };
-  const addPhotos = async (files) => {
-    setError('');
-    const room = PHOTOS_MAX - photos.length;
-    const picked = [...files].slice(0, room);
-    try {
-      const read = await Promise.all(picked.map(readPostPhoto));
-      setPhotos((list) => [...list, ...read].slice(0, PHOTOS_MAX));
-      if (files.length > room) setError(`Up to ${PHOTOS_MAX} photos on a post.`);
-    } catch (e) {
-      setError(e.message);
+  const [posting, setPosting] = useState(false);
+  const post = async () => {
+    if (!ready || posting) return;
+    setPosting(true);
+    const kept = await Promise.all(files.map(keepPostFile));
+    setPosting(false);
+    if (kept.includes(null)) {
+      setError('That didn’t post. Try fewer or smaller files.');
+      return;
     }
+    if (createPost(me, text, { contractIds: to, student, photos, files: kept, mentions: mention.picked })) close();
+    else setError('That didn’t post. Try fewer or smaller files.');
+  };
+  // Photos go in the grid; videos and anything else go below them
+  const attach = async (list) => {
+    setError('');
+    const all = [...list];
+    const pics = all.filter((f) => f.type.startsWith('image/'));
+    const rest = all.filter((f) => !f.type.startsWith('image/'));
+    const picRoom = PHOTOS_MAX - photos.length;
+    const fileRoom = FILES_MAX - files.length;
+    const big = rest.map(fileTooBig).find(Boolean);
+    const fit = rest.filter((f) => !fileTooBig(f)).slice(0, fileRoom);
+    const tooMany =
+      pics.length > picRoom
+        ? `Up to ${PHOTOS_MAX} photos on a post.`
+        : rest.length - (big ? 1 : 0) > fileRoom
+          ? `Up to ${FILES_MAX} files on a post.`
+          : '';
+    setFiles((now) => [...now, ...fit].slice(0, FILES_MAX));
+    const results = await Promise.allSettled(pics.slice(0, picRoom).map(readPostPhoto));
+    setPhotos((now) => [...now, ...results.filter((r) => r.status === 'fulfilled').map((r) => r.value)].slice(0, PHOTOS_MAX));
+    const failed = results.find((r) => r.status === 'rejected');
+    setError(big || (failed ? failed.reason.message : tooMany));
   };
 
   if (!open) {
@@ -290,15 +343,16 @@ function Write({ me, student, coach, brand }) {
           maxLength={POST_MAX}
           placeholder="Write something"
           aria-label="Write something"
-          onChange={(e) => setText(e.target.value)}
+          onChange={mention.change}
           onPaste={(e) => {
-            const images = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
-            if (images.length) {
+            const pasted = [...e.clipboardData.files];
+            if (pasted.length) {
               e.preventDefault();
-              addPhotos(images);
+              attach(pasted);
             }
           }}
           onKeyDown={(e) => {
+            if (mention.keyDown(e)) return;
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               post();
@@ -307,6 +361,7 @@ function Write({ me, student, coach, brand }) {
             }
           }}
         />
+        {mention.pop}
       </div>
       {photos.length > 0 && (
         <ul className="fd-thumbs" aria-label="Photos">
@@ -325,34 +380,52 @@ function Write({ me, student, coach, brand }) {
           ))}
         </ul>
       )}
+      {files.length > 0 && (
+        <ul className="fd-files fd-files--write" aria-label="Files">
+          {files.map((f, i) => (
+            <li key={i} className="fd-file">
+              <FileIcon file={f} />
+              <span className="fd-file__name">{f.name}</span>
+              <span className="fd-file__size">{sizeOf(f.size)}</span>
+              <button
+                type="button"
+                className="fd-file__x"
+                aria-label={`Remove ${f.name}`}
+                onClick={() => setFiles((list) => list.filter((_, j) => j !== i))}
+              >
+                <X size={15} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {error && <p className="fd-write__error">{error}</p>}
       <div className="fd-write__bar">
         {coach && <Audience value={to} onChange={setTo} />}
         <button
           type="button"
           className="fd-menu__btn fd-write__photo"
-          aria-label="Add photos"
-          title="Add photos"
-          disabled={photos.length >= PHOTOS_MAX}
+          aria-label="Attach"
+          title="Attach"
+          disabled={full}
           onClick={() => file.current?.click()}
         >
-          <ImagePlus size={19} aria-hidden="true" />
+          <Paperclip size={18} aria-hidden="true" />
         </button>
         <input
           ref={file}
           type="file"
-          accept="image/*"
           multiple
           hidden
           onChange={(e) => {
-            addPhotos(e.target.files);
+            attach(e.target.files);
             e.target.value = '';
           }}
         />
         <button type="button" className="fd-btn fd-btn--quiet fd-write__cancel" onClick={close}>
           Cancel
         </button>
-        <button type="submit" className="fd-btn" disabled={!ready}>
+        <button type="submit" className="fd-btn" disabled={!ready || posting}>
           Post
         </button>
       </div>
@@ -537,12 +610,20 @@ function Post({ post, me, coach, brand }) {
       </header>
 
       {editing ? (
-        <EditText text={post.text} onCancel={() => setEditing(false)} onSave={(text) => editPost(post.id, text, me) && setEditing(false)} />
+        <EditText
+          text={post.text}
+          to={post.by.kind === 'student' ? null : post.contractIds}
+          photos={post.photos.length + filesOf(post).length > 0}
+          brand={brand}
+          people={(to) => mentionable(post.by.kind === 'student' ? post.contractIds : to, me)}
+          onCancel={() => setEditing(false)}
+          onSave={(text, to, mentions) => editPost(post.id, text, me, to, mentions) && setEditing(false)}
+        />
       ) : (
         <>
           {post.text && (
             <p ref={textRef} className={`fd-post__text ${more ? '' : 'fd-post__text--clamp'}`} style={{ '--lines': LINES }}>
-              <LinkedText text={post.text} />
+              <MentionText text={post.text} mentions={post.mentions} />
             </p>
           )}
           {long && !more && (
@@ -554,6 +635,7 @@ function Post({ post, me, coach, brand }) {
       )}
 
       {post.photos.length > 0 && <Photos photos={post.photos} />}
+      {filesOf(post).length > 0 && <Files files={filesOf(post)} />}
 
       {post.pending ? (
         coach && (
@@ -687,12 +769,17 @@ function Outcome({ outcome: o, brand }) {
   );
 }
 
-// Changing a post's text, in its place: Save (or Ctrl or ⌘ Enter) keeps
+// Changing a post in its place (and, on the coach's own, who sees it):
+// Save (or Ctrl or ⌘ Enter) keeps
 // it, Cancel (or Escape) leaves it as it was
-function EditText({ text, onCancel, onSave }) {
+function EditText({ text, to: was, photos, people, brand, onCancel, onSave }) {
   const [value, setValue] = useState(text);
+  const [to, setTo] = useState(was ?? []);
   const box = useRef(null);
-  const ready = value.trim().length > 0 && value !== text;
+  const mention = useMentions({ box, text: value, setText: setValue, brand, people: () => people(to) });
+  const sameTo = !was || (to.length === was.length && to.every((id) => was.includes(id)));
+  const ready = (value.trim().length > 0 || photos) && (value !== text || !sameTo);
+  const save = () => ready && onSave(value, was ? to : undefined, mention.picked);
   useLayoutEffect(() => {
     const el = box.current;
     el.style.height = 'auto';
@@ -708,26 +795,31 @@ function EditText({ text, onCancel, onSave }) {
       className="fd-edit"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) onSave(value);
+        save();
       }}
     >
-      <textarea
-        ref={box}
-        value={value}
-        maxLength={POST_MAX}
-        aria-label="Post"
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            if (ready) onSave(value);
-          } else if (e.key === 'Escape') {
-            onCancel();
-          }
-        }}
-      />
+      <div className="fd-edit__box">
+        <textarea
+          ref={box}
+          value={value}
+          maxLength={POST_MAX}
+          aria-label="Post"
+          onChange={mention.change}
+          onKeyDown={(e) => {
+            if (mention.keyDown(e)) return;
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              save();
+            } else if (e.key === 'Escape') {
+              onCancel();
+            }
+          }}
+        />
+        {mention.pop}
+      </div>
       <div className="fd-edit__bar">
-        <button type="button" className="fd-btn fd-btn--quiet" onClick={onCancel}>
+        {was && <Audience value={to} onChange={setTo} />}
+        <button type="button" className="fd-btn fd-btn--quiet fd-write__cancel" onClick={onCancel}>
           Cancel
         </button>
         <button type="submit" className="fd-btn" disabled={!ready}>
@@ -796,7 +888,7 @@ function Comments({ post, me, brand }) {
                   </span>
                 </p>
                 <p className="fd-cmt__text">
-                  <LinkedText text={c.text} />
+                  <MentionText text={c.text} mentions={c.mentions} />
                 </p>
                 <Reactions item={c} me={me} small add={false} onReact={(emoji) => togglePostReaction(post.id, emoji, me, c.id)} />
               </div>
@@ -808,7 +900,9 @@ function Comments({ post, me, brand }) {
         <Composer
           name={post.by.name}
           placeholder="Write a comment"
-          onSend={(text) => Boolean(createComment(post.id, me, text))}
+          brand={brand}
+          people={() => mentionable(post.contractIds, me)}
+          onSend={(text, mentions) => Boolean(createComment(post.id, me, text, mentions))}
         />
       ) : (
         <p className="fd-cmts__off">Comments are off</p>
@@ -840,6 +934,88 @@ function CommentName({ by }) {
     </span>
   );
 }
+
+// ---------- Videos and files ----------
+// A video plays in place; any other file is a row that downloads it
+function Files({ files }) {
+  const videos = files.filter(isVideo);
+  const rest = files.filter((f) => !isVideo(f));
+  return (
+    <>
+      {videos.map((f) => (
+        <Video key={f.id} file={f} />
+      ))}
+      {rest.length > 0 && (
+        <ul className="fd-files">
+          {rest.map((f) => (
+            <li key={f.id}>
+              <FileRow file={f} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+// The kept file, as a link the page can use while it's open
+function useFileUrl(file) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let made = null;
+    let live = true;
+    loadPostFile(file).then((blob) => {
+      if (!live || !blob) return;
+      made = URL.createObjectURL(blob);
+      setUrl(made);
+    });
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [file.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return url;
+}
+
+function Video({ file }) {
+  const url = useFileUrl(file);
+  return url ? (
+    <video className="fd-video" src={url} controls preload="metadata" aria-label={file.name} />
+  ) : (
+    <div className="fd-files">
+      <FileRow file={file} />
+    </div>
+  );
+}
+
+function FileRow({ file }) {
+  const url = useFileUrl(file);
+  const inside = (
+    <>
+      <FileIcon file={file} />
+      <span className="fd-file__name">{file.name}</span>
+      <span className="fd-file__size">{sizeOf(file.size)}</span>
+    </>
+  );
+  return url ? (
+    <a className="fd-file fd-file--link" href={url} download={file.name}>
+      {inside}
+    </a>
+  ) : (
+    <span className="fd-file">{inside}</span>
+  );
+}
+
+function FileIcon({ file }) {
+  const Icon = isVideo(file) ? Film : FileText;
+  return (
+    <span className="fd-file__icon" aria-hidden="true">
+      <Icon size={17} />
+    </span>
+  );
+}
+
+const sizeOf = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 // ---------- Photos ----------
 // One: the full width. Two: side by side. Three: one tall on the left,

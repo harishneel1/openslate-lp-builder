@@ -1,11 +1,12 @@
 import { todayIn, zoned } from '../utils/slots';
 import { coachZone } from './buildBookingsJson';
 import { agoLabel } from './bookingUpdates';
-import { waitingPosts } from './feed';
+import { mentionsOfCoach, waitingPosts } from './feed';
 
 // ------------------------------------------------------------
-// Feed posts waiting for the coach's Approve, for the bell
-// (UpdatesBell.jsx): one line each, while it waits.
+// The Feed, for the bell (UpdatesBell.jsx): a post waiting for the
+// coach's Approve, one line while it waits; and a post or comment where a
+// student named the coach with @, for two weeks.
 //
 //   (MJ) Meera Joshi wants to post                     12 min ago
 //        “My mat corner at home!”
@@ -18,17 +19,39 @@ import { waitingPosts } from './feed';
 // The first words of a post, up to about a line
 const clip = (text, max = 80) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, '')}…` : text);
 
+const KEEP = 14 * 24 * 60 * 60 * 1000;
+
 export function buildFeedUpdates({ lastSeen = 0, now = Date.now() }) {
   const zone = coachZone();
-  return waitingPosts().map((p) => ({
+  const mentions = mentionsOfCoach()
+    .filter(({ item }) => now - item.at < KEEP)
+    .map(({ item }) => ({
+      key: `feed-mention:${item.id}`,
+      kind: 'feed-mention',
+      at: item.at,
+      name: item.by.name,
+      first: item.by.name,
+      detail: `“${clip(item.text.replace(/\s+/g, ' '))}”`,
+      today: zoned(item.at, zone).date === todayIn(zone, now),
+      unread: item.at > lastSeen,
+      ago: agoLabel(item.at, now, zone),
+    }));
+  const waiting = waitingPosts().map((p) => ({
     key: `feed-waiting:${p.id}`,
     kind: 'feed-waiting',
     at: p.at,
     name: p.by.name,
     first: p.by.name,
-    detail: p.text ? `“${clip(p.text.replace(/\s+/g, ' '))}”` : p.photos.length === 1 ? 'A photo' : `${p.photos.length} photos`,
+    detail: p.text
+      ? `“${clip(p.text.replace(/\s+/g, ' '))}”`
+      : p.photos.length === 1
+        ? 'A photo'
+        : p.photos.length > 1
+          ? `${p.photos.length} photos`
+          : (p.files ?? [])[0]?.name ?? '',
     today: zoned(p.at, zone).date === todayIn(zone, now),
     unread: p.at > lastSeen,
     ago: agoLabel(p.at, now, zone),
   }));
+  return [...waiting, ...mentions];
 }

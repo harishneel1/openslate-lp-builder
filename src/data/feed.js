@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { REACTIONS } from './chatRooms';
+import { REACTIONS, keepMentions, participantsOf } from './chatRooms';
 import { holds, matchOf } from './courseAccess';
 import { getAllServices } from './mockServices';
 import { mockAccount } from './myPage';
 import { posterOf } from './team';
 import { readPhoto } from '../utils/readPhoto';
+import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 
 // ------------------------------------------------------------
 // The Feed's posts (CommunityPage.jsx, FeedPosts.jsx): one stream, newest
@@ -23,6 +24,11 @@ import { readPhoto } from '../utils/readPhoto';
 //                  wrote), note (the coach's, optional), closed }]
 //     posts: [{ id, at, text,
 //               photos: [data URLs]   up to PHOTOS_MAX
+//               mentions: [{ kind, id, name }]   the people named with @
+//                 (comments have them too)
+//               files: [{ id, name, size, type }]   videos and other files,
+//                 up to FILES_MAX, each up to FILE_MB; the files themselves
+//                 are in IndexedDB by id (missing on old posts)
 //               pending: true         waiting for the coach's Approve
 //               contractIds: [...]   who sees it: [] for all contracts
 //               by: { kind: 'creator' | 'team' | 'student', id, name, photo },
@@ -99,6 +105,9 @@ import { readPhoto } from '../utils/readPhoto';
 //   when it saved
 // PHOTOS_MAX; readPostPhoto(file) → a data URL (throws an Error that's
 //   safe to show)
+// FILES_MAX, FILE_MB; fileTooBig(file) → '' or a line to show;
+//   keepPostFile(file) → a promise of { id, name, size, type } or null;
+//   loadPostFile(f) → a promise of the Blob or null; filesOf(post); isVideo(f)
 // isStopped(student id), setStopped(student id, on, who) → true when it saved
 // approveFirst(), setApproveFirst(on) → true when it saved
 // approvePost(postId, who), declinePost(postId, who, note) → true when it
@@ -107,8 +116,11 @@ import { readPhoto } from '../utils/readPhoto';
 // closeOutcome(id) → true when it saved
 // waitingPosts() → the posts waiting for the coach, newest first (the bell)
 // markFeedSeen(who) → true when it saved: they've seen every post now
-// useFeedNews(student) → true while there's a post they haven't seen;
-//   follows new posts
+// useFeedNews(student) → true while there's a post they haven't seen, or a
+//   comment naming them; follows new posts
+// mentionable(contractIds, who, student) → [{ kind, id, name, photo }] who
+//   can be named with @ (contractIds null: a student writer's own); names(post or comment, who, student) → true when it
+//   names them; mentionsOfCoach() → [{ post, item }] naming the coach
 // onFeedChange(fn) → runs fn when a post or the switch changes (here or in
 //   another tab); returns the function that stops it
 // POST_MAX: the longest a post can be
@@ -224,10 +236,11 @@ export function setStudentsPost(on) {
 export const canWrite = (who, student = null) =>
   who.kind !== 'student' || (studentsPost() && !isStopped(who.id) && heldBy(student ?? who).length > 0);
 
-export function createPost(by, text, { contractIds = [], student = null, photos = [] } = {}) {
+export function createPost(by, text, { contractIds = [], student = null, photos = [], files = [], mentions = [] } = {}) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
   const pics = photos.slice(0, PHOTOS_MAX);
-  if ((!clean.trim() && pics.length === 0) || !canWrite(by, student)) return null;
+  const attached = files.slice(0, FILES_MAX);
+  if ((!clean.trim() && pics.length === 0 && attached.length === 0) || !canWrite(by, student)) return null;
   const data = readOrSample();
   const known = contractsById();
   const audience = by.kind === 'student' ? heldBy(student ?? by) : contractIds.filter((id) => known.has(id));
@@ -238,6 +251,8 @@ export function createPost(by, text, { contractIds = [], student = null, photos 
     text: clean,
     contractIds: [...new Set(audience)],
     photos: pics,
+    files: attached,
+    mentions: mentionsIn(clean, mentions),
     by: { kind: poster.kind, id: poster.id, name: poster.name, photo: poster.photo ?? null },
     reactions: {},
   };
@@ -275,7 +290,7 @@ export function setCommentsOff(postId, off, who) {
   return save(data);
 }
 
-export function createComment(postId, by, text) {
+export function createComment(postId, by, text, mentions = []) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
   if (!clean.trim()) return null;
   const data = readOrSample();
@@ -286,6 +301,7 @@ export function createComment(postId, by, text) {
     id: newId('cmt'),
     at: Date.now(),
     text: clean,
+    mentions: mentionsIn(clean, mentions),
     by: { kind: poster.kind, id: poster.id, name: poster.name, photo: poster.photo ?? null },
     reactions: {},
   };
@@ -305,14 +321,18 @@ export function setPinned(postId, on, who) {
   return save(data);
 }
 
-export function editPost(postId, text, who) {
+export function editPost(postId, text, who, contractIds, mentions = []) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
-  if (!post || (!clean.trim() && post.photos.length === 0) || !isWriter(post, who)) return false;
-  if (clean === post.text) return true;
-  post.text = clean;
-  post.editedAt = Date.now();
+  if (!post || (!clean.trim() && post.photos.length === 0 && filesOf(post).length === 0) || !isWriter(post, who)) return false;
+  // Who sees it: only the coach's own posts; a student's follows their contracts
+  if (contractIds && post.by.kind !== 'student') post.contractIds = [...contractIds];
+  if (clean !== post.text) {
+    post.text = clean;
+    post.mentions = mentionsIn(clean, [...(post.mentions ?? []), ...mentions]);
+    post.editedAt = Date.now();
+  }
   return save(data);
 }
 
@@ -322,7 +342,9 @@ export function deletePost(postId, who) {
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
   if (!post || !canDelete(post, who)) return false;
-  return save({ ...data, posts: data.posts.filter((p) => p.id !== postId) });
+  const ok = save({ ...data, posts: data.posts.filter((p) => p.id !== postId) });
+  if (ok) dropFiles(post);
+  return ok;
 }
 
 export function deleteComment(postId, commentId, who) {
@@ -337,6 +359,22 @@ export function deleteComment(postId, commentId, who) {
 // ---------- Photos ----------
 export const PHOTOS_MAX = 4;
 export const readPostPhoto = (file) => readPhoto(file, { maxSide: 1200 });
+
+// Videos and other files: their name, size and type here, the file itself
+// in the browser's IndexedDB (fileBlobs.js) by its id
+export const FILES_MAX = 4;
+export const FILE_MB = 50;
+export const filesOf = (post) => post.files ?? [];
+export const isVideo = (f) => String(f.type).startsWith('video/');
+export const fileTooBig = (file) => (file.size > FILE_MB * 1024 * 1024 ? `${file.name} is over ${FILE_MB} MB.` : '');
+// → a promise of { id, name, size, type }, or null if it couldn't be kept
+export async function keepPostFile(file) {
+  const id = newId('file');
+  const ok = await saveBlob(id, file);
+  return ok ? { id, name: file.name, size: file.size, type: file.type || 'application/octet-stream' } : null;
+}
+export const loadPostFile = (f) => loadBlob(f.id);
+const dropFiles = (post) => filesOf(post).forEach((f) => deleteBlob(f.id));
 
 // ---------- Stopping a student, approving posts ----------
 export const isStopped = (studentId) => readOrSample().stopped.includes(studentId);
@@ -368,11 +406,13 @@ export function declinePost(postId, who, note = '') {
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId && p.pending);
   if (who.kind === 'student' || !post) return false;
-  return save({
+  const ok = save({
     ...data,
     posts: data.posts.filter((p) => p.id !== postId),
     outcomes: [...data.outcomes, outcome(post, 'declined', String(note ?? '').trim().slice(0, 300))],
   });
+  if (ok) dropFiles(post);
+  return ok;
 }
 
 const outcome = (post, kind, note = '') => ({
@@ -398,15 +438,63 @@ export function closeOutcome(id) {
 
 export const waitingPosts = () => readOrSample().posts.filter((p) => p.pending).sort((a, b) => b.at - a.at);
 
+// ---------- @mentions ----------
+// Who can be named in a post or its comments: the people who can see it.
+// The coach, everyone holding its contracts (all of them for "All
+// contracts"), and anyone who's written in the Feed; not the writer.
+export function mentionable(contractIds, who, student = null) {
+  const to = contractIds ?? (who.kind === 'student' ? heldBy(student ?? who) : []);
+  const ids = to.length ? to : getAllServices().map((c) => c.id);
+  const people = participantsOf({ contractIds: ids }).map(({ kind, id, name, photo }) => ({ kind, id, name, photo: photo ?? null }));
+  const names = new Set(people.map((p) => p.name.toLowerCase()));
+  for (const post of readOrSample().posts) {
+    for (const by of [post.by, ...post.comments.map((c) => c.by)]) {
+      if (by.kind !== 'student' || names.has(by.name.toLowerCase())) continue;
+      names.add(by.name.toLowerCase());
+      people.push({ kind: by.kind, id: by.id, name: by.name, photo: by.photo ?? null });
+    }
+  }
+  const me = posterOf(who);
+  return people.filter((p) => p.name && !(p.kind === me.kind && p.id === me.id) && p.name !== me.name);
+}
+
+const mentionsIn = keepMentions; // chatRooms.js
+
+// Is this person named? A student by their id, or by any email or number
+// they've had (the people holding a contract are known by those)
+export function names(item, who, student = null) {
+  return (item.mentions ?? []).some((m) => {
+    if (who.kind !== 'student') return m.kind === 'creator';
+    if (m.kind !== 'student') return false;
+    if (m.id === who.id) return true;
+    const match = matchOf(student ?? who);
+    return (m.id.startsWith('e:') && match.emails.has(m.id.slice(2))) || (m.id.startsWith('p:') && match.phones.has(m.id.slice(2)));
+  });
+}
+
+// Comments that name the coach, newest first, for the bell
+export function mentionsOfCoach() {
+  const out = [];
+  for (const post of readOrSample().posts) {
+    if (post.by.kind === 'student' && !post.pending && names(post, { kind: 'creator' })) out.push({ post, item: post });
+    for (const c of post.comments) if (c.by.kind === 'student' && names(c, { kind: 'creator' })) out.push({ post, item: c });
+  }
+  return out.sort((a, b) => b.item.at - a.item.at);
+}
+
 // ---------- New posts ----------
+// New: a post they haven't seen, or a comment naming them
 const newsFor = (student, who) => {
   const since = readOrSample().seenBy[who.id] ?? 0;
-  return postsFor(student).some((p) => p.at > since && !isWriter(p, who));
+  return postsFor(student).some(
+    (p) => (p.at > since && !isWriter(p, who)) || p.comments.some((c) => c.at > since && !isWriter(c, who) && names(c, who, student)),
+  );
 };
 
 export function markFeedSeen(who) {
   const data = readOrSample();
-  if (!postsFor(null).some((p) => p.at > (data.seenBy[who.id] ?? 0))) return true;
+  const since = data.seenBy[who.id] ?? 0;
+  if (!postsFor(null).some((p) => p.at > since || p.comments.some((c) => c.at > since))) return true;
   return save({ ...data, seenBy: { ...data.seenBy, [who.id]: Date.now() } });
 }
 

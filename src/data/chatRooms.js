@@ -50,11 +50,14 @@ import { posterOf } from './team';
 // participantsOf(room) → [{ kind, id, name, photo, contact }]: the creator
 //   first, then everyone holding one of its contracts, A to Z. The sample
 //   rooms' made-up people are the ones who've written in them.
-// postMessage(roomId, by, text) → the message, or null when it's empty,
-//   they can't message here, or it didn't save
+// postMessage(roomId, by, text, mentions) → the message, or null when it's
+//   empty, they can't message here, or it didn't save
+// mentionableIn(room, who) → who they can name with @: everyone in it but them
+// keepMentions(text, people) → [{ kind, id, name }]: those still named in
+//   the text with @, once each (saved on a message, reply, post or comment)
 // lastMessage(room) → its newest message, or null
 // canReply(room, who): whoever can send messages in it can reply to any
-// postReply(roomId, messageId, by, text) → the reply, or null
+// postReply(roomId, messageId, by, text, mentions) → the reply, or null
 // toggleReaction(roomId, messageId, replyId or null, emoji, who) → true when
 //   it saved: adds theirs, or takes it off when it's there
 // REACTIONS: the quick row
@@ -178,7 +181,7 @@ const personOf = (p) => ({ kind: p.kind, id: p.id, name: p.name, photo: p.photo 
 
 const mine = (m, who) => m.by.kind === who.kind && m.by.id === who.id;
 
-export function postReply(roomId, messageId, by, text) {
+export function postReply(roomId, messageId, by, text, mentions = []) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, MAX_TEXT);
   if (!clean.trim()) return null;
   const list = read() ?? [];
@@ -189,6 +192,7 @@ export function postReply(roomId, messageId, by, text) {
     id: newId('rep'),
     at: Date.now(),
     text: clean,
+    mentions: keepMentions(clean, mentions),
     by: personOf(posterOf(by)),
     reactions: {},
   };
@@ -283,6 +287,21 @@ export function participantsOf(room) {
   return [creator, ...sorted];
 }
 
+export function mentionableIn(room, who) {
+  const me = posterOf(who);
+  return participantsOf(room)
+    .filter((p) => p.name && !(p.kind === me.kind && p.id === me.id) && p.name !== me.name)
+    .map(({ kind, id, name, photo }) => ({ kind, id, name, photo: photo ?? null }));
+}
+
+export function keepMentions(text, people) {
+  const kept = new Map();
+  for (const p of people ?? []) {
+    if (p?.name && text.includes(`@${p.name}`)) kept.set(`${p.kind}:${p.id}`, { kind: p.kind, id: p.id, name: p.name });
+  }
+  return [...kept.values()];
+}
+
 export function roomsFor(student) {
   const rooms = loadRooms();
   if (!student) return rooms;
@@ -293,7 +312,7 @@ export function roomsFor(student) {
 
 export const lastMessage = (room) => room?.messages?.at(-1) ?? null;
 
-export function postMessage(roomId, by, text) {
+export function postMessage(roomId, by, text, mentions = []) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, MAX_TEXT);
   if (!clean.trim()) return null;
   const list = read() ?? [];
@@ -303,6 +322,7 @@ export function postMessage(roomId, by, text) {
     id: newId('msg'),
     at: Date.now(),
     text: clean,
+    mentions: keepMentions(clean, mentions),
     by: personOf(posterOf(by)),
   };
   room.messages = [...(room.messages ?? []), message];

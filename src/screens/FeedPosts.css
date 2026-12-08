@@ -58,6 +58,7 @@
 }
 
 .fd-write__top {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -643,6 +644,25 @@
   }
 }
 
+/* A narrow box (a phone, beside the coach's sidebar): who sees it gets its
+   own line, whole */
+.fd-write,
+.fd-edit {
+  container-type: inline-size;
+}
+
+@container (max-width: 380px) {
+  .fd-write__bar,
+  .fd-edit__bar {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .fd-aud {
+    flex-basis: 100%;
+  }
+}
+
 /* ---------- Pinned, edited, deleted ---------- */
 .fd-post__pinned {
   font-weight: 600;
@@ -660,6 +680,22 @@
 /* Changing a post's text, in its place */
 .fd-edit {
   margin-top: 12px;
+}
+
+.fd-edit__box {
+  position: relative;
+}
+
+/* @mentions: below the post box and Edit (a comment's opens above) */
+.fd-write__top .mn-pop,
+.fd-edit__box .mn-pop {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.fd-write__top .mn-pop {
+  left: 48px;
+  width: min(280px, calc(100% - 48px));
 }
 
 .fd-edit textarea {
@@ -681,9 +717,14 @@
 
 .fd-edit__bar {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 4px;
   margin-top: 10px;
+}
+
+.fd-edit__bar .fd-btn {
+  flex: none;
 }
 
 /* A comment's ☺ and 🗑, side by side */
@@ -874,6 +915,99 @@
   }
 }
 
+/* ---------- Videos and files ---------- */
+.fd-video {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin-top: 12px;
+  background: #000;
+  border-radius: 12px;
+}
+
+.fd-files {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-files--write {
+  margin: 0 0 0 48px;
+}
+
+.fd-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 14px;
+  color: #141414;
+  background: #f6f6f8;
+  border-radius: 10px;
+}
+
+.fd-file--link {
+  text-decoration: none;
+}
+
+.fd-file--link:hover {
+  background: #efeff2;
+}
+
+.fd-file__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: #b4520c;
+  background: var(--color-primary-tint);
+  border-radius: 8px;
+}
+
+.fd-file__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-file__size {
+  flex: none;
+  font-size: 13px;
+  color: #6b6b73;
+}
+
+.fd-file__x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #6b6b73;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fd-file__x:hover {
+  color: #141414;
+  background: #e9e9ec;
+}
+
+@media (max-width: 640px) {
+  .fd-files--write {
+    margin-left: 0;
+  }
+}
+
 /* ---------- People, stopping, approving ---------- */
 .fd-post__face {
   display: flex;
@@ -1014,4 +1148,9 @@
   display: block;
   margin-top: 10px;
   font-size: 13.5px;
+}
+
+/* Where the next posts start loading */
+.fd-more {
+  height: 1px;
 }

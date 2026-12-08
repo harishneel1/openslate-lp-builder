@@ -7,6 +7,7 @@ import {
   canPost,
   canReply,
   markRead,
+  mentionableIn,
   messagesPath,
   onRoomsChange,
   participantsOf,
@@ -481,9 +482,9 @@ function Room({ room, me, brand, onBack, infoOpen, onInfo, onThread }) {
     if (el && stuck.current) el.scrollTop = el.scrollHeight;
   }, [count]);
 
-  const send = (text) => {
+  const send = (text, mentions) => {
     stuck.current = true;
-    return postMessage(room.id, me, text) !== null;
+    return postMessage(room.id, me, text, mentions) !== null;
   };
 
   // Read while it's open, new messages and replies included
@@ -560,7 +561,7 @@ function Room({ room, me, brand, onBack, infoOpen, onInfo, onThread }) {
               </button>
             </p>
           )}
-          <Composer key={room.id} name={room.name} onSend={send} />
+          <Composer key={room.id} name={room.name} onSend={send} brand={brand} people={() => mentionableIn(room, me)} />
         </>
       ) : (
         <p className="cmm-only cmm-only--student">Only {mockAccount.name} can send messages</p>
