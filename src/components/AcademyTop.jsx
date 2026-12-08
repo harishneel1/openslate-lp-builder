@@ -3,6 +3,7 @@ import { BookOpen, ChevronRight, Compass, LogOut, MessageCircle, User } from 'lu
 import { academyCoursesPath } from '../data/courses';
 import { communityPath } from '../data/studentClasses';
 import { messagesPath, onRoomsChange, roomsFor, unreadOf } from '../data/chatRooms';
+import { useFeedNews } from '../data/feed';
 import { dmUnreadOf, dmsFor } from '../data/directChats';
 import { tintClass } from '../utils/tint';
 import '../styles/foundations.css';
@@ -22,7 +23,8 @@ import { useStudentBrand } from '../data/branding';
 // the one you're on in our orange tint; the student's picture on the
 // right. Feed and Messages are the community (CommunityPage.jsx), so the
 // word "Community" never has to show. Messages gets a small orange dot
-// while one of their rooms has something unread.
+// while one of their rooms has something unread, and Feed while there's a
+// post they haven't seen (data/feed.js).
 //
 // The picture opens their menu, in Cloud Storage's look: a white panel,
 // rows split by hairlines, each with a tinted tile.
@@ -52,9 +54,10 @@ export default function AcademyTop({ student = null, home = academyCoursesPath, 
   const keep = (path) => (preview ? `${path}?preview=1` : path);
   const brand = useStudentBrand();
   const news = useMessagesNews(student);
+  const feedNews = useFeedNews(student);
   const tabs = [
-    { id: 'feed', label: 'Feed', href: keep(communityPath), Icon: Compass },
-    { id: 'messages', label: 'Messages', href: keep(messagesPath), Icon: MessageCircle, dot: news && active !== 'messages' },
+    { id: 'feed', label: 'Feed', href: keep(communityPath), Icon: Compass, dot: feedNews && active !== 'feed', news: 'New posts' },
+    { id: 'messages', label: 'Messages', href: keep(messagesPath), Icon: MessageCircle, dot: news && active !== 'messages', news: 'New messages' },
     { id: 'courses', label: 'Courses', href: home, Icon: BookOpen },
   ];
   return (
@@ -65,7 +68,7 @@ export default function AcademyTop({ student = null, home = academyCoursesPath, 
         </span>
       </a>
       <nav className="acd__nav" aria-label="Academy">
-        {tabs.map(({ id, label, href, Icon, dot }) => (
+        {tabs.map(({ id, label, href, Icon, dot, news: what }) => (
           <a
             key={id}
             className={`acd__tab ${active === id ? 'acd__tab--on' : ''}`}
@@ -74,7 +77,7 @@ export default function AcademyTop({ student = null, home = academyCoursesPath, 
           >
             <span className="nav-icon">
               <Icon size={19} aria-hidden="true" />
-              {dot && <span className="nav-dot" aria-label="New messages" />}
+              {dot && <span className="nav-dot" aria-label={what} />}
             </span>
             {label}
           </a>

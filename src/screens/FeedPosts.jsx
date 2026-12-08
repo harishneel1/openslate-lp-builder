@@ -1,23 +1,36 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, MoreHorizontal, Search, SmilePlus, Users } from 'lucide-react';
+import { Check, ChevronDown, MessageCircle, MoreHorizontal, Pin, Search, SmilePlus, Trash2, Users } from 'lucide-react';
+import ConfirmDialog from '../components/ConfirmDialog';
 import LinkedText from '../components/LinkedText';
 import { useStudentBrand } from '../data/branding';
 import { REACTIONS } from '../data/chatRooms';
 import {
   POST_MAX,
   audienceOf,
+  canComment,
+  canDelete,
+  canPin,
+  canTurnOffComments,
   canWrite,
+  createComment,
   createPost,
+  deleteComment,
+  deletePost,
+  editPost,
+  isWriter,
+  markFeedSeen,
   onFeedChange,
   pickableContracts,
   postsFor,
+  setCommentsOff,
+  setPinned,
   setStudentsPost,
   studentsPost,
   togglePostReaction,
 } from '../data/feed';
 import { mockAccount } from '../data/myPage';
 import { posterOf } from '../data/team';
-import { Photo, ago } from './ChatParts';
+import { Composer, Photo, ago } from './ChatParts';
 import './ChatRoomInfo.css';
 import './FeedPosts.css';
 
@@ -32,7 +45,11 @@ import './FeedPosts.css';
 //   │ (HN) Harish Neel  Creator                  │
 //   │      2h ago · All contracts                │  ← who sees it: the coach's only
 //   │ This week's practice…                      │
-//   │ [🙏 2] [👍 1] [☺+]                          │
+//   │ [🙏 2] [👍 1] [☺+]              💬 2 comments │
+//   ├────────────────────────────────────────────┤  ← a click opens them
+//   │ (PS) Priya Sharma  1h ago                  │
+//   │      Starting tomorrow…                    │
+//   │ ( Write a comment                     (↑) )│
 //   └────────────────────────────────────────────┘
 //
 // Writing: one click opens the box, with Cancel and Post; Ctrl or ⌘ Enter
@@ -49,7 +66,17 @@ import './FeedPosts.css';
 // for the coach, who sees it ("All contracts", "Yoga batch +1"), then its text
 // with links clickable. A long one shows its first eight lines, with See
 // more. Its reactions as in rooms (yours in our orange tint; a click adds
-// or takes off yours), and ☺+ opens the quick row of six.
+// or takes off yours), and ☺+ opens the quick row of six. Then Comment
+// (or "3 comments"), which opens its comments under it: oldest first, each
+// with its own reactions, then the rooms' box to write one. Whoever sees a
+// post can comment, even when students can't post.
+// ⋯ on a post: Pin to top (the coach), Edit (its writer, in place),
+// Turn off comments and Delete (its writer or the coach; Delete asks
+// first). With comments off, those there stay and the box gives way to
+// "Comments are off"; with none, Comment is left out.
+// Pinned posts come first, marked "Pinned"; a changed one says "Edited".
+// A comment's writer or the coach can delete it (🗑 beside ☺, on hover).
+// Opening the Feed marks every post seen: the Feed tab's dot goes.
 //
 // student: the signed-in student, or null for the coach
 // ------------------------------------------------------------
@@ -63,7 +90,14 @@ export default function FeedPosts({ student }) {
   const load = () => ({ posts: postsFor(student), open: canWrite(me, student) });
   const [feed, setFeed] = useState(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => onFeedChange(() => setFeed(load())), [student?.id]);
+  useEffect(() => {
+    // Open, they've seen every post, and each new one as it comes
+    markFeedSeen(me);
+    return onFeedChange(() => {
+      markFeedSeen(me);
+      setFeed(load());
+    });
+  }, [student?.id]);
 
   return (
     <section className="fd" aria-label="Posts">
@@ -300,7 +334,10 @@ const LINES = 8; // shown before See more
 
 function Post({ post, me, coach, brand }) {
   const creator = post.by.kind === 'creator';
-  const reactions = Object.entries(post.reactions ?? {}).filter(([, people]) => people.length > 0);
+  const [talk, setTalk] = useState(false); // its comments, open under it
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const count = post.comments.length;
 
   // See more: only when the text runs past its first lines
   const textRef = useRef(null);
@@ -309,10 +346,10 @@ function Post({ post, me, coach, brand }) {
   useLayoutEffect(() => {
     const el = textRef.current;
     if (el && !more) setLong(el.scrollHeight > el.clientHeight + 1);
-  }, [post.text, more]);
+  }, [post.text, more, editing]);
 
   return (
-    <article className="fd-post">
+    <article className={`fd-post ${post.pinnedAt ? 'fd-post--pinned' : ''}`}>
       <header className="fd-post__head">
         <Photo by={post.by} brand={brand} size={40} />
         <span className="fd-post__who">
@@ -321,43 +358,259 @@ function Post({ post, me, coach, brand }) {
             {creator && <span className="cmm-msg__tag">Creator</span>}
           </span>
           <span className="fd-post__meta">
+            {post.pinnedAt && (
+              <span className="fd-post__pinned">
+                <Pin size={12} strokeWidth={2.4} aria-hidden="true" /> Pinned ·{' '}
+              </span>
+            )}
             <time dateTime={new Date(post.at).toISOString()} title={new Date(post.at).toLocaleString('en-IN')}>
               {when(post.at)}
             </time>
+            {post.editedAt && <> · Edited</>}
             {coach && <> · {audienceOf(post)}</>}
           </span>
         </span>
+        <PostMenu post={post} me={me} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
       </header>
 
-      <p ref={textRef} className={`fd-post__text ${more ? '' : 'fd-post__text--clamp'}`} style={{ '--lines': LINES }}>
-        <LinkedText text={post.text} />
-      </p>
-      {long && !more && (
-        <button type="button" className="fd-post__more" onClick={() => setMore(true)}>
-          See more
-        </button>
+      {editing ? (
+        <EditText text={post.text} onCancel={() => setEditing(false)} onSave={(text) => editPost(post.id, text, me) && setEditing(false)} />
+      ) : (
+        <>
+          <p ref={textRef} className={`fd-post__text ${more ? '' : 'fd-post__text--clamp'}`} style={{ '--lines': LINES }}>
+            <LinkedText text={post.text} />
+          </p>
+          {long && !more && (
+            <button type="button" className="fd-post__more" onClick={() => setMore(true)}>
+              See more
+            </button>
+          )}
+        </>
       )}
 
       <div className="fd-post__foot">
-        {reactions.map(([emoji, people]) => {
-          const on = people.includes(me.id);
-          return (
-            <button
-              key={emoji}
-              type="button"
-              className={`cmm-react ${on ? 'cmm-react--on' : ''}`}
-              aria-pressed={on}
-              aria-label={`${emoji} ${people.length}${on ? ', including you' : ''}`}
-              onClick={() => togglePostReaction(post.id, emoji, me)}
-            >
-              <span aria-hidden="true">{emoji}</span>
-              <span className="cmm-react__n">{people.length}</span>
-            </button>
-          );
-        })}
-        <ReactButton onPick={(emoji) => togglePostReaction(post.id, emoji, me)} />
+        <Reactions item={post} me={me} onReact={(emoji) => togglePostReaction(post.id, emoji, me)} />
+        {(count > 0 || canComment(post)) && (
+          <button
+            type="button"
+            className={`fd-post__talk ${talk ? 'fd-post__talk--on' : ''}`}
+            aria-expanded={talk}
+            onClick={() => setTalk((o) => !o)}
+          >
+            <MessageCircle size={16} aria-hidden="true" />
+            {count === 0 ? 'Comment' : `${count} ${count === 1 ? 'comment' : 'comments'}`}
+          </button>
+        )}
       </div>
+
+      {talk && <Comments post={post} me={me} brand={brand} />}
+
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this post?"
+          confirmLabel="Delete"
+          danger
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => deletePost(post.id, me)}
+        >
+          {count > 0 ? 'Its comments go with it. ' : ''}This can’t be undone.
+        </ConfirmDialog>
+      )}
     </article>
+  );
+}
+
+// Changing a post's text, in its place: Save (or Ctrl or ⌘ Enter) keeps
+// it, Cancel (or Escape) leaves it as it was
+function EditText({ text, onCancel, onSave }) {
+  const [value, setValue] = useState(text);
+  const box = useRef(null);
+  const ready = value.trim().length > 0 && value !== text;
+  useLayoutEffect(() => {
+    const el = box.current;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  useEffect(() => {
+    const el = box.current;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  return (
+    <form
+      className="fd-edit"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) onSave(value);
+      }}
+    >
+      <textarea
+        ref={box}
+        value={value}
+        maxLength={POST_MAX}
+        aria-label="Post"
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            if (ready) onSave(value);
+          } else if (e.key === 'Escape') {
+            onCancel();
+          }
+        }}
+      />
+      <div className="fd-edit__bar">
+        <button type="button" className="fd-btn fd-btn--quiet" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="fd-btn" disabled={!ready}>
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// A post's or a comment's reactions, then ☺+
+function Reactions({ item, me, onReact, small = false, add = true }) {
+  const reactions = Object.entries(item.reactions ?? {}).filter(([, people]) => people.length > 0);
+  if (!add && reactions.length === 0) return null;
+  return (
+    <span className={`fd-reacts ${small ? 'fd-reacts--small' : ''}`}>
+      {reactions.map(([emoji, people]) => {
+        const on = people.includes(me.id);
+        return (
+          <button
+            key={emoji}
+            type="button"
+            className={`cmm-react ${on ? 'cmm-react--on' : ''}`}
+            aria-pressed={on}
+            aria-label={`${emoji} ${people.length}${on ? ', including you' : ''}`}
+            onClick={() => onReact(emoji)}
+          >
+            <span aria-hidden="true">{emoji}</span>
+            <span className="cmm-react__n">{people.length}</span>
+          </button>
+        );
+      })}
+      {add && <ReactButton onPick={onReact} />}
+    </span>
+  );
+}
+
+// ---------- Its comments ----------
+// Oldest first, each with its writer, when, its text and reactions (☺+
+// beside its time, on hover; always there on touch screens); then
+// the box to write one (Enter sends, Shift Enter makes a new line). With
+// comments off, a quiet line in its place.
+function Comments({ post, me, brand }) {
+  const [deleting, setDeleting] = useState(null); // the comment's id
+  return (
+    <section className="fd-cmts" aria-label="Comments">
+      {post.comments.length > 0 && (
+        <ul className="fd-cmts__list">
+          {post.comments.map((c) => (
+            <li key={c.id} className="fd-cmt">
+              <Photo by={c.by} brand={brand} size={30} />
+              <div className="fd-cmt__body">
+                <p className="fd-cmt__head">
+                  <span className="fd-cmt__name">{c.by.name}</span>
+                  {c.by.kind === 'creator' && <span className="cmm-msg__tag">Creator</span>}
+                  <time className="fd-cmt__time" dateTime={new Date(c.at).toISOString()} title={new Date(c.at).toLocaleString('en-IN')}>
+                    {when(c.at)}
+                  </time>
+                  <span className="fd-cmt__react">
+                    <ReactButton onPick={(emoji) => togglePostReaction(post.id, emoji, me, c.id)} />
+                    {canDelete(c, me) && (
+                      <button type="button" className="fd-react__add fd-cmt__delete" aria-label="Delete comment" title="Delete" onClick={() => setDeleting(c.id)}>
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                </p>
+                <p className="fd-cmt__text">
+                  <LinkedText text={c.text} />
+                </p>
+                <Reactions item={c} me={me} small add={false} onReact={(emoji) => togglePostReaction(post.id, emoji, me, c.id)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canComment(post) ? (
+        <Composer
+          name={post.by.name}
+          placeholder="Write a comment"
+          onSend={(text) => Boolean(createComment(post.id, me, text))}
+        />
+      ) : (
+        <p className="fd-cmts__off">Comments are off</p>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this comment?"
+          confirmLabel="Delete"
+          danger
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            deleteComment(post.id, deleting, me);
+            setDeleting(null);
+          }}
+        >
+          This can’t be undone.
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+// ⋯ on a post: what they may do with it. Pin to top (the coach), Edit (its
+// writer), Turn off comments (either), Delete (either, in red, after
+// asking). Left out when there's nothing for them.
+function PostMenu({ post, me, onEdit, onDelete }) {
+  const { open, setOpen, wrap } = usePopup();
+  const items = [
+    canPin(me) && { label: post.pinnedAt ? 'Unpin' : 'Pin to top', run: () => setPinned(post.id, !post.pinnedAt, me) },
+    isWriter(post, me) && { label: 'Edit', run: onEdit },
+    canTurnOffComments(post, me) && {
+      label: post.commentsOff ? 'Turn on comments' : 'Turn off comments',
+      run: () => setCommentsOff(post.id, !post.commentsOff, me),
+    },
+    canDelete(post, me) && { label: 'Delete', run: onDelete, danger: true },
+  ].filter(Boolean);
+  if (items.length === 0) return null;
+  return (
+    <span className="fd-menu fd-post__menu" ref={wrap}>
+      <button
+        type="button"
+        className="fd-menu__btn"
+        aria-label="Post options"
+        aria-haspopup="true"
+        aria-expanded={open}
+        title="Post options"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="fd-pop fd-menu__pop" role="menu">
+          {items.map(({ label, run, danger }) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              className={`fd-aud__row ${danger ? 'fd-aud__row--danger' : ''}`}
+              onClick={() => {
+                setOpen(false);
+                run();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }
 

@@ -21,6 +21,7 @@ import KycBanner from './KycBanner';
 import { useMember } from '../data/team';
 import UpdatesBell from './UpdatesBell';
 import { useMessagesNews } from './AcademyTop';
+import { useFeedNews } from '../data/feed';
 import InlineTitle from './InlineTitle';
 import '../styles/foundations.css';
 import './AppLayout.css';
@@ -337,6 +338,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
   const brand = useBranding();
   const member = useMember();
   const news = useMessagesNews(null);
+  const feedNews = useFeedNews(null);
   useBrandTab(brand);
 
   // One tree for both modes: the top bar and sidebar change, but the page
@@ -356,12 +358,12 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
           {/* The academy's Feed and Messages, in the middle, as students
               see them, with the coach's own controls (CommunityPage.jsx).
               Messages gets a small orange dot while a room has something
-              unread. */}
+              unread, and Feed while there's a post they haven't seen. */}
           <nav className="topnav__tabs" aria-label="Academy">
             {[
-              { id: 'community', label: 'Feed', Icon: Compass },
-              { id: 'messages', label: 'Messages', Icon: MessageCircle, dot: news && activeNav !== 'messages' },
-            ].map(({ id, label, Icon, dot }) => (
+              { id: 'community', label: 'Feed', Icon: Compass, dot: feedNews && activeNav !== 'community', what: 'New posts' },
+              { id: 'messages', label: 'Messages', Icon: MessageCircle, dot: news && activeNav !== 'messages', what: 'New messages' },
+            ].map(({ id, label, Icon, dot, what }) => (
               <button
                 key={id}
                 type="button"
@@ -371,7 +373,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
               >
                 <span className="nav-icon">
                   <Icon size={19} aria-hidden="true" />
-                  {dot && <span className="nav-dot" aria-label="New messages" />}
+                  {dot && <span className="nav-dot" aria-label={what} />}
                 </span>
                 {label}
               </button>
