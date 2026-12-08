@@ -72,7 +72,7 @@ function useNow() {
   return now;
 }
 
-export default function CouponsPage() {
+export default function CouponsPage({ tabs = null }) {
   const coupons = useCoupons();
   const tick = useNow();
   // Read again whenever the coupons change too, so one made just now shows as Live
@@ -153,11 +153,13 @@ export default function CouponsPage() {
     <div className="ct cpn">
       <header className="ct__head">
         <div className="ct__head-text">
-          <h1 className="ct__title">Coupons</h1>
+          <h1 className="ct__title">{tabs ? 'Contracts' : 'Coupons'}</h1>
           <p className="ct__sub">Codes people type at checkout to get money off any of your paid contracts.</p>
         </div>
         {coupons.length > 0 && <NewButton onClick={() => setEditing({ coupon: null })} />}
       </header>
+
+      {tabs}
 
       {coupons.length === 0 ? (
         <section className="ct__panel ct__empty">

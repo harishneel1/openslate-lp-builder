@@ -33,6 +33,7 @@ import BookingsPage from './screens/BookingsPage';
 import ContractsPage from './screens/ContractsPage';
 import CoursesPage from './screens/CoursesPage';
 import CouponsPage from './screens/CouponsPage';
+import ContractTabs from './screens/ContractTabs';
 import CustomersPage from './screens/CustomersPage';
 import CallsPage from './screens/CallsPage';
 import LiveClassesPage from './screens/LiveClassesPage';
@@ -1217,9 +1218,10 @@ function App() {
           onOpenBatch={openBatch}
           onSaveWebinar={saveWebinarFromContract}
           onFocus={setContractFocus}
+          tabs={<ContractTabs on="services" onChange={handleNavigate} />}
         />
       ) : activeNav === 'coupons' ? (
-        <CouponsPage />
+        <CouponsPage tabs={<ContractTabs on="coupons" onChange={handleNavigate} />} />
       ) : activeNav === 'customers' ? (
         <CustomersPage key={customerToOpen ?? 'list'} startId={customerToOpen} />
       ) : activeNav === 'courses' ? (

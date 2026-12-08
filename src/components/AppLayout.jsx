@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
   ChevronDown, ChevronRight, ArrowLeft, Check, AlertTriangle,
   LayoutGrid, Sparkles, BarChart3, Briefcase, ShoppingCart,
   ArrowLeftRight, User, TrendingUp, SlidersHorizontal, MonitorPlay,
-  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings,BookOpen, TicketPercent, Contact,
+  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings, BookOpen, Contact,
   Compass, MessageCircle
 } from 'lucide-react';
 import { SETUP_CHANGED_EVENT, savedHandle } from '../data/myPage';
@@ -25,37 +25,34 @@ import InlineTitle from './InlineTitle';
 import '../styles/foundations.css';
 import './AppLayout.css';
 
+// Two groups, split by a hairline: what the coach sells (their offerings,
+// and the storefront that sells them), then who bought and the money.
+// Coupons is a tab inside Contracts (also: Contracts stays lit there);
+// Cloud Storage sits at the foot, with Settings. Bookings has no item
+// here: the "Your calendar" card at the top is the way in.
 const sidebarItems = [
   // Where 1:1 calls are made and managed. My offerings only shows them.
   // Users, not Video: Video is Workshops in the top nav.
-  { id: 'calls', label: '1:1 calls', icon: Users },
+  { id: 'calls', label: '1:1 calls', icon: Users, group: 1 },
   // Webinars, each with its pages (landing, sign-up, thank you). The id is
   // still 'page-builder' so saves made when this was Funnels open here.
   // MonitorPlay, not Video: Video is Workshops in the top nav.
-  { id: 'page-builder', label: 'Webinars', icon: MonitorPlay },
+  { id: 'page-builder', label: 'Webinars', icon: MonitorPlay, group: 1 },
   // Batches: classes that meet every week, joined by paying monthly
   // (LiveClassesPage.jsx). Repeat, for classes that come round every week.
   // hidden: left out of the sidebar for now. Everything else about live
   // classes still works; remove `hidden` to bring the item back.
-  { id: 'live-classes', label: 'Live classes', icon: Repeat, hidden: false },
-  { id: 'services', label: 'Contracts', icon: Briefcase },
-  // Codes people type at checkout for a percentage off a paid contract
-  // (CouponsPage.jsx), so they sit right under Contracts
-  { id: 'coupons', label: 'Coupons', icon: TicketPercent },
-  // Everyone who has bought or joined any contract, free or paid
-  // (CustomersPage.jsx), so it sits right under Coupons
-  { id: 'customers', label: 'Customers', icon: Contact },
-    { id: 'courses', label: 'Courses', icon: BookOpen },
+  { id: 'live-classes', label: 'Live classes', icon: Repeat, hidden: false, group: 1 },
+  { id: 'courses', label: 'Courses', icon: BookOpen, group: 1 },
+  // Their storefront (the offerings page). The id is still 'my-page'.
+  { id: 'my-page', label: 'Storefront', icon: Store, group: 1 },
+  // Everyone who has bought or joined any contract, free or paid (CustomersPage.jsx)
+  { id: 'customers', label: 'Customers', icon: Contact, group: 2 },
+  // Contracts, with Coupons as its second tab ('coupons')
+  { id: 'services', label: 'Contracts', icon: Briefcase, also: ['coupons'], group: 2 },
   // The coach's money with us: what they can withdraw and the account
   // statement (SalesPage.jsx). ArrowLeftRight, for money in and out.
-  { id: 'sales', label: 'Sales', icon: ArrowLeftRight },
-  // Everything they keep with us, and how much of their 20 GB free it
-  // uses: webinar recordings now, their own files later (CloudStoragePage.jsx)
-  { id: 'cloud-storage', label: 'Cloud Storage', icon: Cloud },
-  // Their storefront (the offerings page): set up once and shared, so it
-  // sits last. The id is still 'my-page'. Bookings has no item here: the
-  // "Your calendar" card at the top is the way in.
-  { id: 'my-page', label: 'Storefront', icon: Store },
+  { id: 'sales', label: 'Sales', icon: ArrowLeftRight, group: 2 },
 ];
 
 // Published webinars that aren't over yet, soonest first: { start, end }
@@ -148,14 +145,27 @@ function useHasStorefront() {
   return has;
 }
 
-// Settings and who's signed in, at the foot of the sidebar: everything
-// about the account in one corner. Settings is one click, always in view,
+// Cloud Storage, Settings and who's signed in, at the foot of the
+// sidebar: everything about the account in one corner. Settings is one click, always in view,
 // and plain: no dots or tags on it. A team member has no Settings: it's
 // the owner's alone (data/team.js).
 function SidebarFoot({ activeNav, onNavigate }) {
   const member = useMember();
   return (
     <div className="sidebar__foot">
+      {/* Everything they keep with us, and how much of their 20 GB free it
+          uses (CloudStoragePage.jsx). The bell's storage alert opens it too. */}
+      <button
+        type="button"
+        onClick={() => onNavigate('cloud-storage')}
+        className={`sidebar__item ${activeNav === 'cloud-storage' ? 'sidebar__item--active' : ''}`}
+        title="Cloud Storage"
+      >
+        <span className="sidebar__icon-wrap">
+          <Cloud size={20} className="sidebar__icon" />
+        </span>
+        <span className="sidebar__label">Cloud Storage</span>
+      </button>
       {!member && (
         <button
           type="button"
@@ -406,23 +416,27 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
               <CalendarCard active={activeNav === 'bookings'} onOpen={() => onNavigate('bookings')} />
 
               <nav className="sidebar__nav">
-                {sidebarItems.filter((item) => !item.hidden).map(({ id, label, icon: Icon, badge, hasMenu }) => {
+                {sidebarItems.filter((item) => !item.hidden).map(({ id, label, icon: Icon, badge, hasMenu, also = [], group }, i, shown) => {
                   // Storefront, before it has a link: a small "Set up" tag
                   const tag = id === 'my-page' && !hasStorefront ? 'Set up' : badge;
+                  const on = activeNav === id || also.includes(activeNav);
+                  const newGroup = i > 0 && shown[i - 1].group !== group;
                   return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => onNavigate(id)}
-                      className={`sidebar__item ${activeNav === id ? 'sidebar__item--active' : ''}`}
-                    >
-                      <span className="sidebar__icon-wrap">
-                        <Icon size={20} className="sidebar__icon" />
-                      </span>
-                      <span className="sidebar__label">{label}</span>
-                      {tag && <span className="sidebar__badge">{tag}</span>}
-                      {hasMenu && <ChevronDown size={16} className="sidebar__chevron" />}
-                    </button>
+                    <Fragment key={id}>
+                      {newGroup && <span className="sidebar__divider" aria-hidden="true" />}
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(id)}
+                        className={`sidebar__item ${on ? 'sidebar__item--active' : ''}`}
+                      >
+                        <span className="sidebar__icon-wrap">
+                          <Icon size={20} className="sidebar__icon" />
+                        </span>
+                        <span className="sidebar__label">{label}</span>
+                        {tag && <span className="sidebar__badge">{tag}</span>}
+                        {hasMenu && <ChevronDown size={16} className="sidebar__chevron" />}
+                      </button>
+                    </Fragment>
                   );
                 })}
               </nav>

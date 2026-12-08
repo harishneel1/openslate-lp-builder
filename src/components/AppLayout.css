@@ -140,6 +140,13 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* Between the two groups: what they sell, then who bought and the money */
+.sidebar__divider {
+  height: 1px;
+  margin: 6px 12px;
+  background: var(--color-border);
+}
+
 .sidebar__item {
   display: flex;
   align-items: center;
