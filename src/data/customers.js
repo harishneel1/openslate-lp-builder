@@ -25,7 +25,7 @@ import { getAllServices } from './mockServices';
 //   joins: [{ contractId, title, at (ms), paid, currency, refunded, ended }],
 //     newest first; paid and refunded in the currency's main unit
 //   status: 'active' | 'refunded' | 'cancelled',
-//   country: { code: 'IN', name: 'India', flag: '🇮🇳' } | null, from their
+//   country: { code: 'IN', name: 'India', short: 'India' } | null, from their
 //     phone's country code (null with no phone or one we don't know),
 //   firstAt, lastAt (ms), sample }], newest sign-up first
 // customersCsv(list) → a CSV file's text (Excel-ready), for Download CSV
@@ -181,10 +181,11 @@ function joinsOf(contracts) {
 
 // ---------- Where they are, from their phone ----------
 
-// Country calling codes → country. +1 is shared by the US and Canada;
-// it shows as the US, which most of them are.
+// Country calling codes → [ISO code, name, short name for the row's pill
+// (when the name is long)]. +1 is shared by the US and Canada; it shows
+// as the US, which most of them are.
 const COUNTRIES = {
-  1: ['US', 'United States'],
+  1: ['US', 'United States', 'USA'],
   7: ['RU', 'Russia'],
   27: ['ZA', 'South Africa'],
   31: ['NL', 'Netherlands'],
@@ -192,7 +193,7 @@ const COUNTRIES = {
   34: ['ES', 'Spain'],
   39: ['IT', 'Italy'],
   41: ['CH', 'Switzerland'],
-  44: ['GB', 'United Kingdom'],
+  44: ['GB', 'United Kingdom', 'UK'],
   49: ['DE', 'Germany'],
   60: ['MY', 'Malaysia'],
   61: ['AU', 'Australia'],
@@ -218,9 +219,6 @@ const COUNTRIES = {
   977: ['NP', 'Nepal'],
 };
 
-// 'IN' → '🇮🇳'
-const flagOf = (code) => String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
-
 // '+91 98765 43210' → India. Only a number that starts with + says where.
 export function countryOf(phone) {
   const m = /^\+\s*(\d{1,3})/.exec(String(phone ?? '').trim());
@@ -228,7 +226,7 @@ export function countryOf(phone) {
   const digits = m[1];
   for (let len = Math.min(3, digits.length); len >= 1; len -= 1) {
     const hit = COUNTRIES[digits.slice(0, len)];
-    if (hit) return { code: hit[0], name: hit[1], flag: flagOf(hit[0]) };
+    if (hit) return { code: hit[0], name: hit[1], short: hit[2] ?? hit[1] };
   }
   return null;
 }
@@ -298,7 +296,9 @@ export function spentOf(person) {
   return parts.length ? parts.join('; ') : '0';
 }
 
-export const STATUS_LABELS = { active: 'Active', refunded: 'Inactive (refunded)', cancelled: 'Inactive (cancelled)' };
+// Two on the page: Active, or Refunded for everyone whose sign-ups have
+// all ended (refunded, cancelled or removed)
+export const STATUS_LABELS = { active: 'Active', refunded: 'Refunded', cancelled: 'Refunded' };
 
 export const isActive = (person) => person.status === 'active';
 

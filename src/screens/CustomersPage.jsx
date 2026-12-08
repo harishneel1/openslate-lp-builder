@@ -1,5 +1,10 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import { ChevronDown, Contact, Download, FlaskConical, Search } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Contact, Copy, Download, FlaskConical, Search } from 'lucide-react';
+// Only the flags customers.js can name are bundled
+import {
+  AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW,
+  LK, MV, MY, NL, NP, NZ, OM, PH, PK, QA, RU, SA, SG, TH, US, ZA,
+} from 'country-flag-icons/react/3x2';
 import {
   addSampleCustomers,
   clearSampleCustomers,
@@ -8,10 +13,10 @@ import {
   customersOf,
   hasSampleCustomers,
   isActive,
+  STATUS_LABELS,
   onCustomersChange,
 } from '../data/customers';
-import { initials } from '../utils/initials';
-import { tintClass } from '../utils/tint';
+import { copyText } from '../utils/copyText';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
 import './CallsPage.css'; // the empty state
 import './CloudStoragePage.css'; // the meter, search, select and filter chips
@@ -23,28 +28,31 @@ import './CustomersPage.css';
 // paid, one row each (data/customers.js). Laid out like Cloud Storage.
 //
 //   Customers                                        [⤓ Download CSV]
-//   ┌──────────────────────────────────────────────────────────────┐
-//   │ 248 customers                     238 active · 10 inactive   │
-//   │ ████████████████████████████▌▌▌▌                             │
-//   │ ● India 210  ● United States 24  ● UAE 8  ● Other 6          │
-//   └──────────────────────────────────────────────────────────────┘
+//   ┌─────────────────────────────┬─────────────────────────────┐
+//   │ 248 customers               │ 6 countries                 │
+//   │ ██████████████████████▌     │ ███████████████▌▌▌▌         │
+//   │ ● Active 238 ● Refunded 10  │ ● India 210 ● US 24 ● Other │
+//   └─────────────────────────────┴─────────────────────────────┘
 //   ┌──────────────────────────────────────────────────────────────┐
 //   │ All customers 248          [Search          ] [All contracts ▾]│
-//   │ (All 248) (Active 238) (Inactive 10)                         │
-//   │ Customer              Contact             Contracts   Last sign-up │
-//   │ (PS) Priya Sharma     priya@example.com   Mentorship +2   2 days ago
-//   │      🇮🇳 India         +91 98765 43210                         │
+//   │ (All 248) (Active 238) (Refunded 10)                         │
+//   │ Customer              Contact               Contracts    Status │
+//   │ Priya Sharma          priya@example.com ⧉   Mentorship +2 Active │
+//   │ [▭ INDIA]             +91 98765 43210 ⧉                         │
 //   └──────────────────────────────────────────────────────────────┘
 //
-// The meter: how many, how many still have something, and where they
-// are (their phone's country code: the top three countries, the rest
-// as Other, which includes people with no phone).
+// At the top, one card in two matching halves: how many customers, split
+// Active and Refunded; and how many countries, split by where they are
+// (their phone's country code: the top three countries, the rest as
+// Other, which includes people with no phone). The countries half shows
+// once anyone has a phone we can place.
 // Active: at least one sign-up that hasn't been refunded, cancelled or
-// removed. Inactive: all of them have. Inactive rows are quieter; the
-// reason is only in the CSV.
+// removed. Refunded: all of them have (cancelled and removed count here
+// too). Each row says which; Refunded rows are quieter.
+// Under each name, a grey pill with their country's flag and short name.
+// Email and phone each have a copy button; it turns into a tick once copied.
 // Newest sign-up first. Contracts shows their latest; +N opens a card
-// with every contract and when they joined it. Last sign-up is their
-// newest, relative, with the date on hover (it's the contract shown).
+// with every contract and when they joined it.
 // Download CSV: the list as it's searched and filtered, with country and
 // what they spent (only in the file).
 // Rows don't open anything yet: the customer's own page comes next.
@@ -56,7 +64,6 @@ function useCustomers() {
   return list;
 }
 
-const DAY = 86_400_000;
 const THIS_YEAR = new Date().getFullYear();
 
 // '12 Nov', or '12 Nov 2025' in another year
@@ -67,31 +74,17 @@ const dayOf = (ms) =>
     ...(new Date(ms).getFullYear() === THIS_YEAR ? {} : { year: 'numeric' }),
   });
 
-// 'Mon, 7 Dec 2026', for hover
-const fullDayOf = (ms) =>
-  new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-
-// 'Today', 'Yesterday', '3 days ago', '2 weeks ago', then '12 Nov'
-function agoOf(ms, now = Date.now()) {
-  const start = (t) => new Date(t).setHours(0, 0, 0, 0);
-  const days = Math.round((start(now) - start(ms)) / DAY);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
-  if (days < 28) return `${Math.floor(days / 7)} ${days < 14 ? 'week' : 'weeks'} ago`;
-  return dayOf(ms);
-}
-
 const count = (n) => n.toLocaleString('en-IN');
 
 const FILTERS = [
   { id: 'all', label: 'All', test: () => true },
   { id: 'active', label: 'Active', test: isActive },
-  { id: 'inactive', label: 'Inactive', test: (p) => !isActive(p) },
+  { id: 'refunded', label: 'Refunded', test: (p) => !isActive(p) },
 ];
 
 // The top three countries, then everyone else as Other
-const COUNTRY_TINTS = ['video', 'document', 'image'];
+// Not green or red: those mean Active and Refunded on the other half
+const COUNTRY_TINTS = ['video', 'document', 'violet'];
 function countriesOf(list) {
   const by = new Map();
   list.forEach((p) => {
@@ -251,7 +244,7 @@ export default function CustomersPage() {
             <span className="cus__cols-who">Customer</span>
             <span>Contact</span>
             <span>Contracts</span>
-            <span className="cus__cols-last">Last sign-up</span>
+            <span>Status</span>
           </div>
           <ul className="cus__list">
             {shown.map((p) => (
@@ -270,43 +263,58 @@ export default function CustomersPage() {
 // ---------- How many, and where ----------
 function Summary({ customers }) {
   const active = customers.filter(isActive).length;
-  const inactive = customers.length - active;
+  const refunded = customers.length - active;
   const places = countriesOf(customers);
-  const pct = (n) => (n > 0 ? Math.max(0.8, (n / customers.length) * 100) : 0);
+  const countries = new Set(customers.map((p) => p.country?.code).filter(Boolean)).size;
 
   return (
-    <section className="oh__panel cs-meter cus-sum" aria-labelledby="cus-sum-title">
-      <div className="cs-meter__top">
-        <h2 className="cs-meter__used" id="cus-sum-title">
-          <span className="cs-meter__big">{count(customers.length)}</span> {customers.length === 1 ? 'customer' : 'customers'}
-        </h2>
-        <p className="cus-sum__split">
-          <span>
-            <strong>{count(active)}</strong> active
-          </span>
-          {inactive > 0 && (
-            <span>
-              <strong>{count(inactive)}</strong> inactive
-            </span>
-          )}
-        </p>
-      </div>
+    <section className={`oh__panel cus-sum ${countries > 0 ? '' : 'cus-sum--one'}`} aria-label="Summary">
+      <Split
+        big={count(customers.length)}
+        unit={customers.length === 1 ? 'customer' : 'customers'}
+        total={customers.length}
+        parts={[
+          { id: 'active', label: 'Active', n: active, tint: 'cus-dot--active' },
+          { id: 'refunded', label: 'Refunded', n: refunded, tint: 'cus-dot--refunded' },
+        ]}
+      />
+      {countries > 0 && (
+        <Split
+          big={count(countries)}
+          unit={countries === 1 ? 'country' : 'countries'}
+          total={customers.length}
+          parts={places.map((c) => ({ ...c, tint: `cs-kind--${c.tint}` }))}
+        />
+      )}
+    </section>
+  );
+}
 
-      <div className="cs-meter__bar" role="img" aria-label={places.map((c) => `${c.label} ${c.n}`).join(', ')}>
-        {places.map((c) => (
-          <span key={c.id} className={`cs-meter__seg cs-kind--${c.tint}`} style={{ width: `${pct(c.n)}%` }} />
-        ))}
+// One half: a number, a bar split into parts, and a key. Parts with
+// nobody stay in the key (as 0) but take no room on the bar.
+function Split({ big, unit, total, parts }) {
+  const pct = (n) => (n > 0 ? Math.max(1, (n / total) * 100) : 0);
+  return (
+    <div className="cus-split">
+      <p className="cus-split__head">
+        <span className="cus-split__big">{big}</span> {unit}
+      </p>
+      <div className="cs-meter__bar cus-split__bar" role="img" aria-label={parts.map((p) => `${p.label} ${p.n}`).join(', ')}>
+        {parts
+          .filter((p) => p.n > 0)
+          .map((p) => (
+            <span key={p.id} className={`cs-meter__seg ${p.tint}`} style={{ width: `${pct(p.n)}%` }} />
+          ))}
       </div>
-
-      <ul className="cs-meter__key">
-        {places.map((c) => (
-          <li key={c.id}>
-            <span className={`cs-meter__swatch cs-kind--${c.tint}`} aria-hidden="true" />
-            {c.label} <strong>{count(c.n)}</strong>
+      <ul className="cs-meter__key cus-split__key">
+        {parts.map((p) => (
+          <li key={p.id}>
+            <span className={`cs-meter__swatch ${p.tint}`} aria-hidden="true" />
+            {p.label} <strong>{count(p.n)}</strong>
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }
 
@@ -322,26 +330,15 @@ function CustomerRow({ person: p }) {
 
   return (
     <li className={`cus-row ${isActive(p) ? '' : 'cus-row--inactive'}`}>
-      <span className={`cus-face ${tintClass(p.id)}`} aria-hidden="true">
-        {initials(p.name) || name.charAt(0).toUpperCase()}
-      </span>
-
       <div className="cus-row__who">
         <h3 className="cus-row__name">{name}</h3>
-        {p.country && (
-          <p className="cus-row__place">
-            <span className="cus-row__flag" aria-hidden="true">
-              {p.country.flag}
-            </span>
-            {p.country.name}
-          </p>
-        )}
+        {p.country && <CountryPill country={p.country} />}
       </div>
 
       <div className="cus-row__contact">
         <span className="oh__sr-only">Contact: </span>
-        {p.email && <span className="cus-row__line">{p.email}</span>}
-        {p.phone && <span className="cus-row__line cus-row__phone">{p.phone}</span>}
+        {p.email && <CopyLine text={p.email} what="email" />}
+        {p.phone && <CopyLine text={p.phone} what="phone number" phone />}
       </div>
 
       <div className="cus-row__contracts">
@@ -364,13 +361,54 @@ function CustomerRow({ person: p }) {
         )}
       </div>
 
-      <p className="cus-row__last">
-        <span className="oh__sr-only">Last sign-up: </span>
-        <span data-tip={fullDayOf(p.lastAt)} data-tip-align="end" tabIndex={0}>
-          {agoOf(p.lastAt)}
-        </span>
+      <p className="cus-row__status">
+        <span className="oh__sr-only">Status: </span>
+        <span className={`cus-badge cus-badge--${isActive(p) ? 'active' : 'refunded'}`}>{STATUS_LABELS[p.status]}</span>
       </p>
     </li>
+  );
+}
+
+// ---------- Country, and copying ----------
+const FLAGS = { AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW, LK, MV, MY, NL, NP, NZ, OM, PH, PK, QA, RU, SA, SG, TH, US, ZA };
+
+function CountryPill({ country }) {
+  const Flag = FLAGS[country.code];
+  return (
+    <p className="cus-pill" title={country.name}>
+      {Flag && <Flag className="cus-pill__flag" aria-hidden="true" />}
+      <span className="cus-pill__name">{country.short}</span>
+    </p>
+  );
+}
+
+// An email or phone number, with a button that copies it. The tick shows
+// for a moment once it's copied.
+function CopyLine({ text, what, phone = false }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const copy = async () => {
+    if (!(await copyText(text))) return;
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <span className={`cus-line ${phone ? 'cus-line--phone' : ''}`}>
+      <span className="cus-line__text">{text}</span>
+      <button
+        type="button"
+        className={`cus-line__copy ${copied ? 'cus-line__copy--done' : ''}`}
+        onClick={copy}
+        aria-label={copied ? 'Copied' : `Copy ${what}`}
+        data-tip={copied ? 'Copied' : undefined}
+      >
+        {copied ? <Check size={14} strokeWidth={2.75} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      </button>
+    </span>
   );
 }
 
