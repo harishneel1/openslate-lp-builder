@@ -21,6 +21,7 @@ import { Composer, Message, Photo, byDay, isFollowUp, listTime } from './ChatPar
 import DirectChat from './DirectChat';
 import PersonCard from './PersonCard';
 import { customerOf } from '../data/customers';
+import { posterOf } from '../data/team';
 import { PersonContext } from './personContext';
 import ChatRoomForm from './ChatRoomForm';
 import ChatRoomInfo from './ChatRoomInfo';
@@ -421,7 +422,7 @@ function RoomList({ items, openId, me, student, brand, onOpen, onNew, preview })
                   <span className="cmm-row__name">{name}</span>
                   {last && <span className="cmm-row__when">{listTime(last.at, now)}</span>}
                   <span className="cmm-row__last">
-                    {last ? (kind === 'dm' ? dmPreview(last, other) : preview_(last, me)) : 'No messages yet'}
+                    {last ? (kind === 'dm' ? dmPreview(last, me, other) : preview_(last, me)) : 'No messages yet'}
                   </span>
                   {unread > 0 && (
                     <span className="cmm-row__unread" aria-label={`${unread} unread`}>
@@ -438,12 +439,15 @@ function RoomList({ items, openId, me, student, brand, onOpen, onNew, preview })
   );
 }
 
-// A private chat's newest message: "You: …" for yours, else just theirs
-function dmPreview(message, other) {
-  const theirs = message.by.kind === other.kind && message.by.id === other.id;
+// A private chat's newest message: just theirs, "You: …" for yours, or an
+// admin's with their first name
+function dmPreview(message, me, other) {
   const text = message.text.replace(/\s+/g, ' ');
-  return theirs ? text : `You: ${text}`;
+  if (samePoster(message.by, other)) return text;
+  return `${samePoster(message.by, posterOf(me)) ? 'You' : firstName(message.by.name)}: ${text}`;
 }
+
+const samePoster = (a, b) => a.kind === b.kind && a.id === b.id;
 
 // "1 member", "128 members": everyone in it, the coach included
 function members(room) {
@@ -453,7 +457,7 @@ function members(room) {
 
 // "You: Thanks!", "Priya: Thanks!" (first names, to fit)
 function preview_(message, me) {
-  const who = message.by.kind === me.kind && message.by.id === me.id ? 'You' : firstName(message.by.name);
+  const who = samePoster(message.by, posterOf(me)) ? 'You' : firstName(message.by.name);
   return `${who}: ${message.text.replace(/\s+/g, ' ')}`;
 }
 

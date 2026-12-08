@@ -142,6 +142,13 @@ export function currentMember() {
   }
 }
 
+// Who a message is by (Messages): a signed-in admin posts as themselves,
+// with their own name; anyone else as they are
+export function posterOf(who) {
+  const member = who?.kind === 'creator' ? currentMember() : null;
+  return member ? { kind: 'team', id: member.id, name: member.name, photo: null } : who;
+}
+
 export function useMember() {
   const [member, setMember] = useState(currentMember);
   useEffect(() => onTeamChange(() => setMember(currentMember())), []);

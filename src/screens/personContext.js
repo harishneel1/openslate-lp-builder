@@ -12,7 +12,7 @@ export const PersonContext = createContext(null);
 
 export function usePerson(person) {
   const ctx = useContext(PersonContext);
-  if (!ctx || !person || isMe(person, ctx.me, ctx.student)) return null;
+  if (!ctx || !person || person.kind === 'team' || isMe(person, ctx.me, ctx.student)) return null;
   return {
     role: 'button',
     tabIndex: 0,

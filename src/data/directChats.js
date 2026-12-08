@@ -1,5 +1,7 @@
 import { mockAccount } from './myPage';
 import { participantsOf, roomsFor } from './chatRooms';
+import { studentById } from './students';
+import { posterOf } from './team';
 
 // ------------------------------------------------------------
 // Private messages (DMs): one-to-one chats under Messages, beside the rooms
@@ -137,10 +139,13 @@ export function otherOf(dm, me, student) {
 }
 
 // The rooms a person is in: the coach in all; a signed-in student by
-// their contracts; anyone else by the rooms' participants
+// their contracts (them, or another known by their account's id, as in a
+// room's messages); anyone else by the rooms' participants
 function roomsOf(person, me, student) {
   if (person.kind === 'creator') return roomsFor(null);
   if (isPerson(person, keysOf(me, student)) && student) return roomsFor(student);
+  const account = person.kind === 'student' ? studentById(person.id) : null;
+  if (account) return roomsFor(account);
   return roomsFor(null).filter((r) => participantsOf(r).some((p) => samePerson(p, person)));
 }
 
@@ -182,7 +187,7 @@ export function postDm(id, me, student, text) {
   const list = readOrSample();
   const dm = list.find((d) => d.id === id);
   if (!dm || !canMessage(me, student, otherOf(dm, me, student))) return null;
-  const message = { id: newId('dmm'), at: Date.now(), text: clean, by: personOf(me), reactions: {} };
+  const message = { id: newId('dmm'), at: Date.now(), text: clean, by: personOf(posterOf(me)), reactions: {} };
   dm.messages = [...(dm.messages ?? []), message];
   dm.readBy = { ...dm.readBy, [me.id]: message.at };
   return save(list) ? message : null;

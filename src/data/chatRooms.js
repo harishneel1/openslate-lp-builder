@@ -4,6 +4,7 @@ import { mockAccount } from './myPage';
 import { loadBookings } from './bookingsStore';
 import { isRemoved, peopleOf } from './webinarSignups';
 import { contractSignupsOf, isRefunded } from './contractSignupsStore';
+import { posterOf } from './team';
 
 // ------------------------------------------------------------
 // Chat rooms: the rooms under Community → Messages (CommunityMessages.jsx).
@@ -22,7 +23,8 @@ import { contractSignupsOf, isRefunded } from './contractSignupsStore';
 //     createdAt,
 //     readBy: { [person id]: when they last had it open },
 //     messages: [{ id, at, text,
-//                  by: { kind: 'creator' | 'student', id, name, photo },
+//                  by: { kind: 'creator' | 'team' | 'student', id, name, photo },
+//                  ('team': an admin, posting as themselves; data/team.js)
 //                  reactions: { '👍': [person ids] },
 //                  replies: [{ id, at, text, by, reactions }] }] }
 // Messages and replies are oldest first. A person's id: 'creator' for the
@@ -172,6 +174,8 @@ export const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '🎉'];
 
 export const canReply = (room, who) => canPost(room, who);
 
+const personOf = (p) => ({ kind: p.kind, id: p.id, name: p.name, photo: p.photo ?? null });
+
 const mine = (m, who) => m.by.kind === who.kind && m.by.id === who.id;
 
 export function postReply(roomId, messageId, by, text) {
@@ -185,7 +189,7 @@ export function postReply(roomId, messageId, by, text) {
     id: newId('rep'),
     at: Date.now(),
     text: clean,
-    by: { kind: by.kind, id: by.id, name: by.name, photo: by.photo ?? null },
+    by: personOf(posterOf(by)),
     reactions: {},
   };
   message.replies = [...(message.replies ?? []), reply];
@@ -299,7 +303,7 @@ export function postMessage(roomId, by, text) {
     id: newId('msg'),
     at: Date.now(),
     text: clean,
-    by: { kind: by.kind, id: by.id, name: by.name, photo: by.photo ?? null },
+    by: personOf(posterOf(by)),
   };
   room.messages = [...(room.messages ?? []), message];
   room.readBy = { ...room.readBy, [by.id]: message.at };
