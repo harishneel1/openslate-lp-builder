@@ -1,0 +1,321 @@
+/* Settings → Team (TeamSettings.jsx). The list reads like Customers
+   (CustomersPage.css); the drawer borrows a coupon's fields, pills and
+   buttons (CouponsPage.css). */
+
+/* ---------- Head: Team and Add member ---------- */
+.team__add {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.team__add:hover {
+  background: var(--color-primary-hover);
+}
+
+.team__add:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Nobody yet, or nobody matches ---------- */
+.team__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.team__empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--color-text-muted);
+  background: #f4f4f6;
+  border-radius: 50%;
+}
+
+.team__empty-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* ---------- Search, from 10 people on ---------- */
+.team__tools {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.team__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+.team__search svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+
+.team__search input {
+  width: 100%;
+  max-width: 320px;
+  padding: 8px 12px 8px 36px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.team__search input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- The list ---------- */
+.team__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr) 72px 32px;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding: 14px 24px;
+}
+
+.team__list .team-row + .team-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.team__list .team-row:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/* Column names: one grid with the rows, so they line up */
+.team__cols {
+  min-height: 0;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: #fafafb;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.team-row__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.team-row__face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: #f0f0f2;
+  border-radius: 50%;
+}
+
+.team-row__name-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.team-row__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.team-row__invited {
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8a4b0b;
+  background: #fef6e7;
+  border-radius: var(--radius-pill);
+}
+
+.team-row__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.team-row__added {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+/* An email or phone, and its copy button */
+.team-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.team-line__text {
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team-line + .team-line .team-line__text {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.team-line__copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #a8a8ae;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.team-line__copy:hover {
+  color: var(--color-text);
+  background: #f0f0f2;
+}
+
+.team-line__copy:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.team-line__copy--done,
+.team-line__copy--done:hover {
+  color: var(--color-success);
+  background: var(--color-success-tint);
+}
+
+/* ---------- The drawer ---------- */
+/* Mobile number: +91 inside the box */
+.team-phone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 0;
+  padding-bottom: 0;
+  cursor: text;
+}
+
+.team-phone__code {
+  flex: none;
+  color: #6b6b72;
+}
+
+.team-phone input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  font: inherit;
+  color: #141414;
+  font-variant-numeric: tabular-nums;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.team-phone input::placeholder {
+  color: #a8a8ae;
+}
+
+.team-phone:has(input[aria-invalid='true']) {
+  border-color: #c62828;
+}
+
+/* Already a student: one line, in amber */
+.team-drawer__warn {
+  padding: 10px 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #8a4b0b;
+  background: #fef6e7;
+  border-radius: var(--radius-sm);
+}
+
+
+/* ---------- Narrow screens: Added goes, then a stack ---------- */
+@media (max-width: 1100px) {
+  .team-row {
+    grid-template-columns: minmax(140px, 1fr) minmax(0, 1.4fr) 32px;
+  }
+
+  .team__cols > :nth-child(3),
+  .team-row__added {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .team__cols {
+    display: none;
+  }
+
+  .team-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    gap: 8px 12px;
+    padding: 16px 20px;
+  }
+
+  .team-row__who {
+    grid-column: 1;
+  }
+
+  .team-row__contact {
+    grid-column: 1 / -1;
+  }
+
+  .team-row .row-menu {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

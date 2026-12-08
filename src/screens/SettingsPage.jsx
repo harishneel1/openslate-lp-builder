@@ -1,4 +1,4 @@
-import { Check, ChevronDown, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, UserRound } from 'lucide-react';
+import { Check, ChevronDown, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PaymentStep, { PAYMENT_STEPS, PayoutControlRows, currentStep, stepsOf, usePayout } from './PayoutSetup';
 import { useInvoiceSettings } from './InvoiceSettings';
@@ -11,7 +11,7 @@ import CustomDomainSettings, { CustomDomainControlRows } from './CustomDomainSet
 import { customDomain, useCustomDomain } from '../data/customDomain';
 import BrandingSettings, { BrandingControlRows } from './BrandingSettings';
 import { branding, useBranding } from '../data/branding';
-import AccountSettings, { AccountControlRows } from './AccountSettings';
+import TeamSettings, { TeamControlRows } from './TeamSettings';
 import './OfferingsHome.css'; // the page frame and panels
 import '../components/PrototypeControls.css';
 import './SettingsPage.css';
@@ -35,9 +35,8 @@ import './SettingsPage.css';
 //                    locked until the domain's live, done once saved
 //     Custom email   sending from their own address; locked until branding's
 //                    saved. Coming soon for now (EmailComingSoon)
-//   Account (AccountSettings.jsx), one page: their own name and photo (not
-//     the storefront's), the phone and email they sign in with, and a
-//     Danger zone with Delete account (DeleteAccountFlow.jsx)
+//   Team (TeamSettings.jsx), one page: the people they let into their
+//     dashboard, as Admin or Restricted to some modules
 // Other pages join PAGES.
 //
 //   Settings
@@ -61,7 +60,7 @@ import './SettingsPage.css';
 //   one step ('payments-bank', 'payments-address', 'payments-kyc'),
 //   'whatsapp' (its Connection), 'whatsapp-connection' or
 //   'whatsapp-templates', 'whitelabel' (its first step not done), or one
-//   step ('domain', 'branding', 'email'), or 'account'; Payment details if
+//   step ('domain', 'branding', 'email'), or 'team'; Payment details if
 //   left out
 // startCreate: { product, moment } to open Templates on a new template for
 //   that message (a reminder's "Create a new template")
@@ -113,7 +112,7 @@ const PAGES = [
     ],
   },
   { id: 'whitelabel', label: 'White label', icon: Globe, children: WHITE_LABEL_STEPS },
-  { id: 'account', label: 'Account', icon: UserRound },
+  { id: 'team', label: 'Team', icon: Users },
 ];
 
 // Every page that can be open, in menu order
@@ -162,11 +161,11 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
   const onBranding = page === 'branding';
   const onEmail = page === 'email';
   const onWhiteLabel = onDomain || onBranding || onEmail;
-  const onAccount = page === 'account';
+  const onTeam = page === 'team';
 
   // Tell the app which page is open (the KYC banner hides on Payment details,
   // all three steps)
-  const reported = onWhatsApp || onWhiteLabel || onAccount ? page : 'payments';
+  const reported = onWhatsApp || onWhiteLabel || onTeam ? page : 'payments';
   const open = OPENABLE.find((p) => p.id === page);
   const panelLabel = open?.short ?? open?.label ?? 'Payment details';
   useEffect(() => {
@@ -189,8 +188,8 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
         />
 
         <section className="oh__panel settings__panel" aria-label={panelLabel}>
-          {onAccount ? (
-            <AccountSettings />
+          {onTeam ? (
+            <TeamSettings />
           ) : onEmail ? (
             <EmailComingSoon />
           ) : onBranding ? (
@@ -220,7 +219,7 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
       </div>
 
       <SettingsTestControls
-        section={onAccount ? 'account' : onWhiteLabel ? 'whitelabel' : onWhatsApp ? 'whatsapp' : 'payments'}
+        section={onTeam ? 'team' : onWhiteLabel ? 'whitelabel' : onWhatsApp ? 'whatsapp' : 'payments'}
       />
     </div>
   );
@@ -447,8 +446,8 @@ function SettingsTestControls({ section }) {
       </button>
       {open && (
         <div className="proto__body">
-          {section === 'account' ? (
-            <AccountControlRows />
+          {section === 'team' ? (
+            <TeamControlRows />
           ) : section === 'whitelabel' ? (
             <>
               <CustomDomainControlRows />

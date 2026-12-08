@@ -198,6 +198,11 @@
 /* Narrower: the menu becomes pills above the page, wrapping onto a
    second line rather than hiding one off the edge */
 @media (max-width: 860px) {
+  /* Team, the one section without pages, is a pill like the rest: no icon */
+  .smenu__item .smenu__icon {
+    display: none;
+  }
+
   .settings__layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;

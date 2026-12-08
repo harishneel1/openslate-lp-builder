@@ -20,16 +20,15 @@ import RefundDetailsPage from './screens/RefundDetailsPage.jsx'
 import PlansPage from './screens/PlansPage.jsx'
 import InvoicePage from './screens/InvoicePage.jsx'
 import MetaSignupMock from './screens/MetaSignupMock.jsx'
+import TeamJoinPage from './screens/TeamJoinPage.jsx'
 import { accountHandle, savedHandle } from './data/myPage'
 import { getMockProfile } from './data/mockProfile'
 import { isMyCall } from './data/myProfile'
 import { seriesBySlug } from './data/webinar'
 import { readCheckoutPath } from './data/contractCheckout'
 import { readCourseLandingPath } from './data/courses'
+import { readJoinPath } from './data/team'
 import { loadSaved } from './utils/storage'
-import { useCoachAccount } from './data/coachAccount'
-import PendingDeletionPage from './screens/PendingDeletionPage.jsx'
-import AccountUnavailablePage from './screens/AccountUnavailablePage.jsx'
 
 // /web/checkout/<contract id> → that contract's checkout, where people sign up and pay
 //   (ContractCheckoutPage; data/contractCheckout.js). Built from the contract's id, so
@@ -44,6 +43,8 @@ import AccountUnavailablePage from './screens/AccountUnavailablePage.jsx'
 // ?mock=course-example → the example course's landing page: Meera's sample yoga course
 //   (data/exampleCourse.js), to show what a finished landing page looks like. &embed=1 is
 //   the guide beside the course editor's Landing page and Pricing (courseAnnotations.js).
+// /web/team/join/<member id> → a team invite's link (TeamJoinPage; data/team.js): sign in
+//   with a code to the invited email, then the dashboard opens as that member.
 // /web/courses → the academy's Courses page, what students see (AcademyCoursesPage).
 //   "View as student" on the Courses page opens it. /web/community → its Community tab
 //   (CommunityPage): the student's next live class.
@@ -105,8 +106,11 @@ const offeringId = segments[1] ? decodeURIComponent(segments[1]) : null
 const contractCheckout = readCheckoutPath(window.location.pathname)
 // /web/course/<course id>: a course's landing page
 const courseLanding = readCourseLandingPath(window.location.pathname)
+// /web/team/join/<member id>: a team invite
+const teamJoin = readJoinPath(window.location.pathname)
 
 function Root() {
+  if (teamJoin) return <TeamJoinPage memberId={teamJoin} />
   if (courseLanding) {
     return <CourseLandingPage courseId={courseLanding} preview={params.get('preview') === '1'} region={params.get('region')} />
   }
@@ -210,22 +214,10 @@ function Root() {
 // Every page students see shows the coach's favicon in the browser tab,
 // once their branding's saved (Settings → Branding). The dashboard (App)
 // sets its own, in AppLayout.jsx.
-// While the coach's account is waiting to be deleted (Settings → Account →
-// Delete account, data/coachAccount.js), nothing else opens: the coach gets
-// PendingDeletionPage instead of the dashboard, and every other page
-// (storefront, links, checkout, academy) is AccountUnavailablePage.
 function Shell() {
   const page = Root()
   const brand = useBranding()
-  const account = useCoachAccount()
   useFavicon(page.type !== App && brand.saved ? brand.favicon || brand.logo : null)
-  if (account.deletion) {
-    return page.type === App ? (
-      <PendingDeletionPage deleteOn={account.deletion.deleteOn} signedOut={account.signedOut} />
-    ) : (
-      <AccountUnavailablePage email={account.email} />
-    )
-  }
   return page
 }
 
