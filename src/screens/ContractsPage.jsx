@@ -146,7 +146,7 @@ function useContracts() {
 // onFocus(focus | null): focus mode (App.jsx → AppLayout's FocusBar) while a
 //   contract is being made or changed: the sidebar steps aside and the bar's
 //   "← Contracts" goes back, asking first about unsaved changes
-export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCall, onOpenBatch, onSaveWebinar, onFocus, tabs = null }) {
+export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCall, onOpenBatch, onSaveWebinar, onFocus }) {
   const [contracts, refresh] = useContracts();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -314,8 +314,6 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
         </div>
         {contracts.length > 0 && <CreateButton onClick={() => setEditing({ id: null })} />}
       </header>
-
-      {tabs}
 
       {contracts.length === 0 ? (
         <section className="ct__panel ct__empty">

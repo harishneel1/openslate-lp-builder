@@ -1,4 +1,4 @@
-import { Check, ChevronDown, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
+import { Check, ChevronDown, FlaskConical, Globe, Landmark, LifeBuoy, Lock, Mail, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PaymentStep, { PAYMENT_STEPS, PayoutControlRows, currentStep, stepsOf, usePayout } from './PayoutSetup';
 import { useInvoiceSettings } from './InvoiceSettings';
@@ -12,6 +12,7 @@ import { customDomain, useCustomDomain } from '../data/customDomain';
 import BrandingSettings, { BrandingControlRows } from './BrandingSettings';
 import { branding, useBranding } from '../data/branding';
 import TeamSettings, { TeamControlRows } from './TeamSettings';
+import { SUPPORT_EMAIL } from '../data/metaSignup';
 import './OfferingsHome.css'; // the page frame and panels
 import '../components/PrototypeControls.css';
 import './SettingsPage.css';
@@ -318,6 +319,13 @@ function SettingsMenu({ page, onPage, connected, attention, steps }) {
             </li>
           );
         })}
+        {/* Get help, under a line: not a page of Settings, an email to us */}
+        <li className="smenu__help">
+          <a className="smenu__item" href={`mailto:${SUPPORT_EMAIL}`}>
+            <LifeBuoy size={18} className="smenu__icon" aria-hidden="true" />
+            <span className="smenu__label">Get help</span>
+          </a>
+        </li>
       </ul>
     </nav>
   );

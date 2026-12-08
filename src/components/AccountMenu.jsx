@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import { LifeBuoy, LogOut, Settings } from 'lucide-react';
+import { LifeBuoy, LogOut } from 'lucide-react';
 import { usePanel } from './DatePicker';
 import { SUPPORT_EMAIL } from '../data/metaSignup';
 import { signOutMember, useMember } from '../data/team';
@@ -7,30 +7,31 @@ import { initials } from '../utils/initials';
 import './AccountMenu.css';
 
 // ------------------------------------------------------------
-// Who's signed in, at the foot of the sidebar (AppLayout.jsx), under
-// Settings. Collapsed it's their initial; opened, their name too. A click
-// opens a small menu above it, for account things:
+// Who's signed in, at the foot of the sidebar (AppLayout.jsx). Collapsed
+// it's their initial; opened, their name too.
+//
+// The owner: a click opens Settings, so Settings has one way in, not two.
+// (Get help is at the foot of Settings' menu.) Lit while Settings is open.
+//
+// A team member (data/team.js) has no Settings: it's the owner's alone.
+// Their click opens a small menu above it instead:
 //
 //         ┌──────────────────┐
-//         │ Harish Neel      │
-//         │ ⚙ Settings       │
+//         │ Priya Shah       │
 //         │ ◎ Get help       │
+//         │ ⇥ Sign out       │
 //         └──────────────────┘
-//   (H) Harish Neel
+//   (P) Priya Shah
 //
-// Settings is also its own item just above (one click, always in view);
-// it's here too because the account is where some people look for it.
-// A team member signed in (data/team.js) sees their own name and initials,
-// Sign out, and no Settings: it's the owner's alone. (In the prototype,
-// Sign out goes back to the owner.)
+// (In the prototype, Sign out goes back to the owner.) The menu is fixed
+// to the screen, beside the avatar, so the sidebar's scrolling can't clip
+// it. Closes on a click outside, Escape (back to the avatar) or a pick.
 //
-// The menu is fixed to the screen, beside the avatar, so the sidebar's
-// scrolling can't clip it. Closes on a click outside, Escape (back to the
-// avatar) or a pick.
+// activeNav: App's open page, to light the row on Settings
 // onNavigate(id): App's sidebar navigation
 // ------------------------------------------------------------
 
-export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: ownerInitial = 'H', onNavigate }) {
+export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: ownerInitial = 'H', activeNav, onNavigate }) {
   const member = useMember();
   const name = member?.name ?? ownerName;
   const initial = member ? initials(member.name).charAt(0) || '?' : ownerInitial;
@@ -43,6 +44,34 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
     setPlace({ left: r.left, bottom: window.innerHeight - r.top + 8 });
   }, [open, triggerRef]);
 
+  const face = (
+    <>
+      <span className="acct__avatar" aria-hidden="true">
+        {initial}
+      </span>
+      <span className="acct__who sidebar__label">{name}</span>
+    </>
+  );
+
+  // The owner: straight to Settings
+  if (!member) {
+    const on = activeNav === 'settings';
+    return (
+      <div className="acct">
+        <button
+          type="button"
+          className={`acct__trigger ${on ? 'acct__trigger--on' : ''}`}
+          aria-label={`${name}: Settings`}
+          aria-current={on ? 'page' : undefined}
+          title="Settings"
+          onClick={() => onNavigate('settings')}
+        >
+          {face}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="acct" ref={wrapRef}>
       <button
@@ -54,10 +83,7 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
         aria-label={`${name}: your account`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className="acct__avatar" aria-hidden="true">
-          {initial}
-        </span>
-        <span className="acct__who sidebar__label">{name}</span>
+        {face}
       </button>
       {open && place && (
         <div
@@ -68,45 +94,28 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
           style={{ left: place.left, bottom: place.bottom }}
         >
           <p className="acct__name">{name}</p>
-          {!member && (
-            <button
-              type="button"
-              role="menuitem"
-              className="acct__item"
-              autoFocus
-              onClick={() => {
-                close(false);
-                onNavigate('settings');
-              }}
-            >
-              <Settings size={16} aria-hidden="true" />
-              Settings
-            </button>
-          )}
           <a
             role="menuitem"
             className="acct__item"
             href={`mailto:${SUPPORT_EMAIL}`}
-            autoFocus={Boolean(member)}
+            autoFocus
             onClick={() => close(false)}
           >
             <LifeBuoy size={16} aria-hidden="true" />
             Get help
           </a>
-          {member && (
-            <button
-              type="button"
-              role="menuitem"
-              className="acct__item"
-              onClick={() => {
-                close(false);
-                signOutMember();
-              }}
-            >
-              <LogOut size={16} aria-hidden="true" />
-              Sign out
-            </button>
-          )}
+          <button
+            type="button"
+            role="menuitem"
+            className="acct__item"
+            onClick={() => {
+              close(false);
+              signOutMember();
+            }}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            Sign out
+          </button>
         </div>
       )}
     </div>

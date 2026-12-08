@@ -3,7 +3,7 @@ import {
   ChevronDown, ChevronRight, ArrowLeft, Check, AlertTriangle,
   LayoutGrid, Sparkles, BarChart3, Briefcase, ShoppingCart,
   ArrowLeftRight, User, TrendingUp, SlidersHorizontal, MonitorPlay,
-  CalendarCheck, Users, Store, Video, Repeat, Cloud, Settings, BookOpen, Contact,
+  CalendarCheck, Users, Store, Video, Repeat, Cloud, BookOpen, TicketPercent, Contact,
   Compass, MessageCircle
 } from 'lucide-react';
 import { SETUP_CHANGED_EVENT, savedHandle } from '../data/myPage';
@@ -27,8 +27,7 @@ import './AppLayout.css';
 
 // Two groups, split by a hairline: what the coach sells (their offerings,
 // and the storefront that sells them), then who bought and the money.
-// Coupons is a tab inside Contracts (also: Contracts stays lit there);
-// Cloud Storage sits at the foot, with Settings. Bookings has no item
+// Cloud Storage sits at the foot, with their name (the way into Settings). Bookings has no item
 // here: the "Your calendar" card at the top is the way in.
 const sidebarItems = [
   // Where 1:1 calls are made and managed. My offerings only shows them.
@@ -48,8 +47,10 @@ const sidebarItems = [
   { id: 'my-page', label: 'Storefront', icon: Store, group: 1 },
   // Everyone who has bought or joined any contract, free or paid (CustomersPage.jsx)
   { id: 'customers', label: 'Customers', icon: Contact, group: 2 },
-  // Contracts, with Coupons as its second tab ('coupons')
-  { id: 'services', label: 'Contracts', icon: Briefcase, also: ['coupons'], group: 2 },
+  { id: 'services', label: 'Contracts', icon: Briefcase, group: 2 },
+  // Codes people type at checkout for a percentage off a paid contract
+  // (CouponsPage.jsx), so they sit right under Contracts
+  { id: 'coupons', label: 'Coupons', icon: TicketPercent, group: 2 },
   // The coach's money with us: what they can withdraw and the account
   // statement (SalesPage.jsx). ArrowLeftRight, for money in and out.
   { id: 'sales', label: 'Sales', icon: ArrowLeftRight, group: 2 },
@@ -145,12 +146,9 @@ function useHasStorefront() {
   return has;
 }
 
-// Cloud Storage, Settings and who's signed in, at the foot of the
-// sidebar: everything about the account in one corner. Settings is one click, always in view,
-// and plain: no dots or tags on it. A team member has no Settings: it's
-// the owner's alone (data/team.js).
+// Cloud Storage and who's signed in, at the foot of the sidebar. Their
+// name is the way into Settings (AccountMenu.jsx), so it isn't twice.
 function SidebarFoot({ activeNav, onNavigate }) {
-  const member = useMember();
   return (
     <div className="sidebar__foot">
       {/* Everything they keep with us, and how much of their 20 GB free it
@@ -166,20 +164,7 @@ function SidebarFoot({ activeNav, onNavigate }) {
         </span>
         <span className="sidebar__label">Cloud Storage</span>
       </button>
-      {!member && (
-        <button
-          type="button"
-          onClick={() => onNavigate('settings')}
-          className={`sidebar__item ${activeNav === 'settings' ? 'sidebar__item--active' : ''}`}
-          title="Settings"
-        >
-          <span className="sidebar__icon-wrap">
-            <Settings size={20} className="sidebar__icon" />
-          </span>
-          <span className="sidebar__label">Settings</span>
-        </button>
-      )}
-      <AccountMenu onNavigate={onNavigate} />
+      <AccountMenu activeNav={activeNav} onNavigate={onNavigate} />
     </div>
   );
 }
@@ -393,7 +378,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
             ))}
           </nav>
 
-          {/* Updates. Their account and Settings are at the foot of the sidebar. */}
+          {/* Updates. Their account (and through it, Settings) is at the foot of the sidebar. */}
           <div className="topnav__actions">
             <UpdatesBell
               webinars={webinars}
@@ -416,10 +401,9 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
               <CalendarCard active={activeNav === 'bookings'} onOpen={() => onNavigate('bookings')} />
 
               <nav className="sidebar__nav">
-                {sidebarItems.filter((item) => !item.hidden).map(({ id, label, icon: Icon, badge, hasMenu, also = [], group }, i, shown) => {
+                {sidebarItems.filter((item) => !item.hidden).map(({ id, label, icon: Icon, badge, hasMenu, group }, i, shown) => {
                   // Storefront, before it has a link: a small "Set up" tag
                   const tag = id === 'my-page' && !hasStorefront ? 'Set up' : badge;
-                  const on = activeNav === id || also.includes(activeNav);
                   const newGroup = i > 0 && shown[i - 1].group !== group;
                   return (
                     <Fragment key={id}>
@@ -427,7 +411,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
                       <button
                         type="button"
                         onClick={() => onNavigate(id)}
-                        className={`sidebar__item ${on ? 'sidebar__item--active' : ''}`}
+                        className={`sidebar__item ${activeNav === id ? 'sidebar__item--active' : ''}`}
                       >
                         <span className="sidebar__icon-wrap">
                           <Icon size={20} className="sidebar__icon" />

@@ -118,42 +118,6 @@
 }
 
 /* ================= The card holding the list ================= */
-/* ---------- Contracts | Coupons (ContractTabs.jsx) ---------- */
-.ct__tabs {
-  display: flex;
-  gap: 24px;
-  margin-top: 20px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.ct__tab {
-  margin-bottom: -1px;
-  padding: 10px 0 12px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  border-bottom: 3px solid transparent;
-}
-
-.ct__tab:hover {
-  color: var(--color-text);
-}
-
-.ct__tab[aria-selected='true'] {
-  color: var(--color-text);
-  border-bottom-color: var(--color-primary);
-}
-
-.ct__tab:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -4px;
-  border-radius: 4px;
-}
-
-.ct__tabs + .ct__panel {
-  margin-top: 24px;
-}
-
 .ct__panel {
   margin-top: 28px;
   background: var(--color-surface);
