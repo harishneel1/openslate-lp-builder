@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Pencil, Plus, Search, Send, Trash2, Users } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import Drawer from '../components/Drawer';
 import ConfirmDialog from '../components/ConfirmDialog';
 import RowMenu from '../components/RowMenu';
@@ -10,11 +10,11 @@ import { showPhone } from '../data/students';
 import {
   EMAIL,
   NAME_MAX,
+  OWNER,
   deleteMember,
   emailOnTeam,
   hasSampleTeam,
   inviteLink,
-  isStudent,
   phoneOnTeam,
   validPhone,
   loadTeam,
@@ -30,16 +30,20 @@ import './TeamSettings.css';
 // Settings → Team: the people the coach lets into their dashboard
 // (data/team.js). Only the owner sees this page.
 //
-//   Team 4                                          [+ Add member]
+//   Team 5                                          [+ Add member]
 //   [Search name, email or phone]            (from 10 people on)
 //   Member              Contact                         Added
+//   (HN) Harish Neel    harish.neel@gmail.com ⧉
+//        Owner          +91 98765 43210 ⧉
 //   (RK) Ramakoti       ramakoti@example.com ⧉          28 Oct   ⋯
-//        Invited        +91 99592 18528 ⧉
+//        Admin          +91 99592 18528 ⧉
 //
+// The owner (the coach) is always first, with no ⋯: they can't be edited
+// or deleted here. Everyone else is an Admin, or Invited until they join.
 // ⋯: Edit, Resend invite (while Invited), Delete.
 // Add member and Edit open the same drawer: name, mobile number and
-// email, all needed. Every member is an Admin for now (data/team.js). Adding
-// someone who's already a student shows one warning line.
+// email, all needed. Every member is an Admin for now (data/team.js). A
+// fixed note under them says what happens to someone who's already a student.
 // ------------------------------------------------------------
 
 const SEARCH_FROM = 10;
@@ -66,15 +70,17 @@ export default function TeamSettings() {
   const [toast, tell] = useToast();
 
   const q = query.trim().toLowerCase();
-  const searching = team.length >= SEARCH_FROM;
+  // The owner first, then the team
+  const everyone = [{ ...OWNER, id: 'owner', owner: true }, ...team];
+  const searching = everyone.length >= SEARCH_FROM;
   const shown = searching && q
-    ? team.filter(
+    ? everyone.filter(
         (m) =>
           m.name.toLowerCase().includes(q) ||
           m.email.includes(q) ||
           (/\d/.test(q) && m.phone.replace(/\D/g, '').includes(q.replace(/\D/g, ''))),
       )
-    : team;
+    : everyone;
 
   const onSaved = (member, isNew) => {
     setEditing(null);
@@ -98,71 +104,60 @@ export default function TeamSettings() {
     <>
       <div className="oh__panel-head oh__panel-head--split team__head">
         <h2 className="oh__panel-title">
-          Team {team.length > 0 && <span className="oh__count">{team.length}</span>}
+          Team <span className="oh__count">{everyone.length}</span>
         </h2>
         <button type="button" className="team__add" onClick={() => setEditing('new')}>
           <Plus size={16} strokeWidth={2.5} aria-hidden="true" /> Add member
         </button>
       </div>
 
-      {team.length === 0 ? (
+      {searching && (
+        <div className="team__tools">
+          <label className="team__search">
+            <Search size={16} aria-hidden="true" />
+            <span className="oh__sr-only">Search team</span>
+            <input
+              type="search"
+              value={query}
+              placeholder="Search name, email or phone"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+            />
+          </label>
+        </div>
+      )}
+
+      {shown.length === 0 ? (
         <div className="team__empty">
-          <span className="team__empty-icon" aria-hidden="true">
-            <Users size={22} />
-          </span>
-          <h3 className="team__empty-title">No team members yet</h3>
+          <h3 className="team__empty-title">No one matches “{query.trim()}”</h3>
         </div>
       ) : (
         <>
-          {searching && (
-            <div className="team__tools">
-              <label className="team__search">
-                <Search size={16} aria-hidden="true" />
-                <span className="oh__sr-only">Search team</span>
-                <input
-                  type="search"
-                  value={query}
-                  placeholder="Search name, email or phone"
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-                />
-              </label>
-            </div>
-          )}
-
-          {shown.length === 0 ? (
-            <div className="team__empty">
-              <h3 className="team__empty-title">No one matches “{query.trim()}”</h3>
-            </div>
-          ) : (
-            <>
-              <div className="team-row team__cols" aria-hidden="true">
-                <span>Member</span>
-                <span>Contact</span>
-                <span>Added</span>
-                <span />
-              </div>
-              <ul className="team__list">
-                {shown.map((m) => (
-                  <MemberRow
-                    key={m.id}
-                    member={m}
-                    menuOpen={menu === m.id}
-                    onMenu={(open) => setMenu(open ? m.id : null)}
-                    onEdit={() => {
-                      setMenu(null);
-                      setEditing(m);
-                    }}
-                    onResend={() => resend(m)}
-                    onDelete={() => {
-                      setMenu(null);
-                      setDeleting(m);
-                    }}
-                  />
-                ))}
-              </ul>
-            </>
-          )}
+          <div className="team-row team__cols" aria-hidden="true">
+            <span>Member</span>
+            <span>Contact</span>
+            <span>Added</span>
+            <span />
+          </div>
+          <ul className="team__list">
+            {shown.map((m) => (
+              <MemberRow
+                key={m.id}
+                member={m}
+                menuOpen={menu === m.id}
+                onMenu={(open) => setMenu(open ? m.id : null)}
+                onEdit={() => {
+                  setMenu(null);
+                  setEditing(m);
+                }}
+                onResend={() => resend(m)}
+                onDelete={() => {
+                  setMenu(null);
+                  setDeleting(m);
+                }}
+              />
+            ))}
+          </ul>
         </>
       )}
 
@@ -190,6 +185,7 @@ export default function TeamSettings() {
 // ---------- One member ----------
 function MemberRow({ member: m, menuOpen, onMenu, onEdit, onResend, onDelete }) {
   const invited = m.status === 'invited';
+  const role = m.owner ? 'Owner' : invited ? 'Invited' : 'Admin';
   return (
     <li className="team-row">
       <div className="team-row__who">
@@ -198,7 +194,7 @@ function MemberRow({ member: m, menuOpen, onMenu, onEdit, onResend, onDelete }) 
         </span>
         <span className="team-row__name-wrap">
           <span className="team-row__name">{m.name}</span>
-          {invited && <span className="team-row__invited">Invited</span>}
+          <span className={`team-row__role ${invited ? 'team-row__role--invited' : ''}`}>{role}</span>
         </span>
       </div>
 
@@ -209,20 +205,28 @@ function MemberRow({ member: m, menuOpen, onMenu, onEdit, onResend, onDelete }) 
       </div>
 
       <p className="team-row__added">
-        <span className="oh__sr-only">Added </span>
-        {dayOf(m.createdAt)}
+        {!m.owner && (
+          <>
+            <span className="oh__sr-only">Added </span>
+            {dayOf(m.createdAt)}
+          </>
+        )}
       </p>
 
-      <RowMenu
-        title={m.name}
-        open={menuOpen}
-        onOpenChange={onMenu}
-        items={[
-          { label: 'Edit', icon: Pencil, onSelect: onEdit },
-          ...(invited ? [{ label: 'Resend invite', icon: Send, onSelect: onResend }] : []),
-          { label: 'Delete', icon: Trash2, danger: true, onSelect: onDelete },
-        ]}
-      />
+      {m.owner ? (
+        <span />
+      ) : (
+        <RowMenu
+          title={m.name}
+          open={menuOpen}
+          onOpenChange={onMenu}
+          items={[
+            { label: 'Edit', icon: Pencil, onSelect: onEdit },
+            ...(invited ? [{ label: 'Resend invite', icon: Send, onSelect: onResend }] : []),
+            { label: 'Delete', icon: Trash2, danger: true, onSelect: onDelete },
+          ]}
+        />
+      )}
     </li>
   );
 }
@@ -269,19 +273,18 @@ function MemberDrawer({ member, onClose, onSaved }) {
     setErrors((e) => ({ ...e, [k]: null, form: null }));
   };
 
-  // Warn only for a phone or email new to the team: someone already on it isn't a student any more
   const email = f.email.trim();
   const phoneOk = validPhone(f.phone);
   const emailOk = EMAIL.test(email);
-  const changed = isNew || email.toLowerCase() !== member.email || nationalOf(f.phone) !== nationalOf(member.phone);
-  const student = changed && (phoneOk || emailOk) && isStudent(emailOk ? email : '', phoneOk ? f.phone : '');
 
   const save = () => {
     const found = {};
     if (!f.name.trim()) found.name = 'Enter their name.';
     if (!phoneOk) found.phone = 'Enter a 10-digit Indian mobile number.';
+    else if (nationalOf(f.phone) === nationalOf(OWNER.phone)) found.phone = 'That’s your own number.';
     else if (phoneOnTeam(f.phone, member?.id)) found.phone = 'Already on your team.';
     if (!emailOk) found.email = 'Enter a valid email.';
+    else if (email.toLowerCase() === OWNER.email) found.email = 'That’s your own email.';
     else if (emailOnTeam(email, member?.id)) found.email = 'Already on your team.';
     setErrors(found);
     const first = Object.keys(found)[0];
@@ -362,11 +365,11 @@ function MemberDrawer({ member, onClose, onSaved }) {
           />
         </Field>
 
-        {student && (
-          <p className="team-drawer__warn" role="status">
-            This person is a student. Adding them ends their subscriptions.
-          </p>
-        )}
+        {/* Always shown, rather than looking the person up */}
+        <p className="team-drawer__note">
+          Already your student? Their student account becomes an admin account, with access to everything in your
+          dashboard.
+        </p>
       </div>
     </Drawer>
   );

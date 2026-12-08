@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { LifeBuoy, LogOut, Settings } from 'lucide-react';
 import { usePanel } from './DatePicker';
 import { SUPPORT_EMAIL } from '../data/metaSignup';
-import { currentMember, onTeamChange, signOutMember } from '../data/team';
+import { signOutMember, useMember } from '../data/team';
 import { initials } from '../utils/initials';
 import './AccountMenu.css';
 
@@ -21,7 +21,8 @@ import './AccountMenu.css';
 // Settings is also its own item just above (one click, always in view);
 // it's here too because the account is where some people look for it.
 // A team member signed in (data/team.js) sees their own name and initials,
-// and Sign out. (In the prototype, Sign out goes back to the owner.)
+// Sign out, and no Settings: it's the owner's alone. (In the prototype,
+// Sign out goes back to the owner.)
 //
 // The menu is fixed to the screen, beside the avatar, so the sidebar's
 // scrolling can't clip it. Closes on a click outside, Escape (back to the
@@ -30,8 +31,7 @@ import './AccountMenu.css';
 // ------------------------------------------------------------
 
 export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: ownerInitial = 'H', onNavigate }) {
-  const [member, setMember] = useState(currentMember);
-  useEffect(() => onTeamChange(() => setMember(currentMember())), []);
+  const member = useMember();
   const name = member?.name ?? ownerName;
   const initial = member ? initials(member.name).charAt(0) || '?' : ownerInitial;
   const { open, setOpen, close, wrapRef, triggerRef, onPanelKeyDown } = usePanel();
@@ -68,20 +68,28 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
           style={{ left: place.left, bottom: place.bottom }}
         >
           <p className="acct__name">{name}</p>
-          <button
-            type="button"
+          {!member && (
+            <button
+              type="button"
+              role="menuitem"
+              className="acct__item"
+              autoFocus
+              onClick={() => {
+                close(false);
+                onNavigate('settings');
+              }}
+            >
+              <Settings size={16} aria-hidden="true" />
+              Settings
+            </button>
+          )}
+          <a
             role="menuitem"
             className="acct__item"
-            autoFocus
-            onClick={() => {
-              close(false);
-              onNavigate('settings');
-            }}
+            href={`mailto:${SUPPORT_EMAIL}`}
+            autoFocus={Boolean(member)}
+            onClick={() => close(false)}
           >
-            <Settings size={16} aria-hidden="true" />
-            Settings
-          </button>
-          <a role="menuitem" className="acct__item" href={`mailto:${SUPPORT_EMAIL}`} onClick={() => close(false)}>
             <LifeBuoy size={16} aria-hidden="true" />
             Get help
           </a>

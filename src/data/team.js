@@ -1,5 +1,6 @@
-import { allContractSignups } from './contractSignupsStore';
-import { INDIAN_MOBILE, fullPhone, studentIdFor } from './students';
+import { useEffect, useState } from 'react';
+import { INDIAN_MOBILE, fullPhone } from './students';
+import { mockAccount } from './myPage';
 
 // ------------------------------------------------------------
 // Team: the people a coach lets into their dashboard (Settings → Team,
@@ -12,16 +13,19 @@ import { INDIAN_MOBILE, fullPhone, studentIdFor } from './students';
 //     status: 'invited' | 'active',
 //     invitedAt, createdAt (ms) }
 //
-// One role for now: every member is an Admin. They can open every
-// module, but not what's the owner's alone: Payment details, WhatsApp,
-// White label, Team, withdrawals and refunds. (Restricted, one switch
-// per module, can come later without changing these records.)
+// Two roles. Owner: the coach, one per academy, always first on the Team
+// page and never edited or deleted there. Admin: everyone else, who can
+// do everything the coach can, except
+// Settings (Payment details, WhatsApp, White label, Team), which stays the
+// owner's alone: it holds the bank account payouts go to, and who's on
+// the team. (Other roles can come later without changing these records.)
 //
 // Only the owner adds, edits or deletes members. Both phone and email are
 // needed: they sign in with either, as students do (an OTP to the phone,
 // or one to the email), and the invite goes to the email. Each can be on
-// the team once. Adding someone who's already a student ends their student
-// role and subscriptions when they accept (round 2); the drawer warns.
+// the team once. Someone who's already a student: their student account
+// becomes an admin account when they accept (done on the server; the
+// drawer says so in a fixed note, without looking them up).
 // Delete removes them fully; what they made, and their messages in
 // rooms, stay.
 //
@@ -38,9 +42,13 @@ import { INDIAN_MOBILE, fullPhone, studentIdFor } from './students';
 // signed in, they're signed out.
 // getMember(id), inviteLink(member)
 // currentMember() → the member signed in on this browser, or null (the owner)
+// useMember() → the same, kept up to date: what hides Settings and the
+//   KYC banner from members
 // signInMember(id) → the member, or null; signOutMember()
-// emailOnTeam(email, exceptId), phoneOnTeam(phone, exceptId),
-// isStudent(email, phone), validPhone(text)
+// OWNER → the coach: { name, email, phone }
+// emailOnTeam(email, exceptId), phoneOnTeam(phone, exceptId): the owner's
+//   count too, so they can't invite themselves
+// validPhone(text)
 // ------------------------------------------------------------
 
 const KEY = 'pagebuilder:team';
@@ -82,22 +90,18 @@ export function onTeamChange(fn) {
   };
 }
 
+// UI only: the real one is the account's own sign-in phone and email
+const nameParts = mockAccount.name.toLowerCase().split(/\s+/).filter(Boolean);
+export const OWNER = { name: mockAccount.name, email: `${nameParts.join('.')}@gmail.com`, phone: '+91 9876543210' };
+
 export const emailOnTeam = (email, exceptId = null) =>
-  loadTeam().some((m) => m.id !== exceptId && lower(m.email) === lower(email));
+  lower(email) === OWNER.email || loadTeam().some((m) => m.id !== exceptId && lower(m.email) === lower(email));
 
 const national = (phone) => String(phone ?? '').replace(/\D/g, '').slice(-10);
 // What they typed is a 10-digit Indian mobile number (spaces and +91 allowed)
 export const validPhone = (text) => INDIAN_MOBILE.test(String(text ?? '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, ''));
 export const phoneOnTeam = (phone, exceptId = null) =>
-  loadTeam().some((m) => m.id !== exceptId && national(m.phone) === national(phone));
-
-// Signed in as a student, or bought or joined anything with this email or number
-export function isStudent(email, phone) {
-  if (studentIdFor({ email, phone })) return true;
-  const e = lower(email);
-  const p = national(phone);
-  return allContractSignups().some((r) => (e && lower(r.email) === e) || (p.length === 10 && national(r.phone) === p));
-}
+  national(phone) === national(OWNER.phone) || loadTeam().some((m) => m.id !== exceptId && national(m.phone) === national(phone));
 
 export function saveMember({ id = null, name, email, phone }) {
   const list = loadTeam();
@@ -136,6 +140,12 @@ export function currentMember() {
   } catch {
     return null;
   }
+}
+
+export function useMember() {
+  const [member, setMember] = useState(currentMember);
+  useEffect(() => onTeamChange(() => setMember(currentMember())), []);
+  return member;
 }
 
 export function signInMember(id) {

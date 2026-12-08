@@ -42,6 +42,7 @@ import { seedDemoFiles } from './data/cloudStorage';
 import SalesPage from './screens/SalesPage';
 import SettingsPage from './screens/SettingsPage';
 import { OPEN_SETTINGS_EVENT } from './data/whatsappConnection';
+import { useMember } from './data/team';
 import { seedDemoEarnings } from './data/earnings';
 import './App.css';
 import { funnelName } from './utils/funnelName';
@@ -155,6 +156,12 @@ function App() {
   const [initial] = useState(() => restore(loadSaved()));
 
   const [activeNav, setActiveNav] = useState(initial.activeNav);
+  // A team member signed in (data/team.js): Settings is the owner's alone,
+  // so nothing opens it for them, and they're moved off it if it's open
+  const member = useMember();
+  useEffect(() => {
+    if (member && activeNav === 'settings') setActiveNav('calls');
+  }, [member, activeNav]);
   const [previewMode, setPreviewMode] = useState(initial.previewMode); // live preview: 'desktop' | 'mobile' (same for every funnel)
   const [funnels, setFunnels] = useState(initial.funnels); // every funnel they've started, newest first
   const [openId, setOpenId] = useState(initial.openId);    // the funnel being worked on; null = on the picker
@@ -539,6 +546,7 @@ function App() {
   const [customerToOpen, setCustomerToOpen] = useState(null);
 
   const handleNavigate = (id) => {
+    if (member && id === 'settings') return;
     setActiveNav(id);
     setChatToOpen(null);
     setCustomerToOpen(null);
@@ -1225,7 +1233,7 @@ function App() {
           webinars={funnels.filter((f) => f.type === 'webinar')}
           onOpenPayouts={() => handleNavigate('settings')}
         />
-      ) : activeNav === 'settings' ? (
+      ) : activeNav === 'settings' && !member ? (
         // From the sidebar's Settings or account menu, or Sales' "Add bank account"; Withdraw money goes back to Sales
         <SettingsPage
           key={settingsRequest?.n ?? 'settings'}

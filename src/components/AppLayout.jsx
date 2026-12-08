@@ -18,6 +18,7 @@ import AccountMenu from './AccountMenu';
 import BrandMark from './BrandMark';
 import { useBranding, useFavicon } from '../data/branding';
 import KycBanner from './KycBanner';
+import { useMember } from '../data/team';
 import UpdatesBell from './UpdatesBell';
 import { useMessagesNews } from './AcademyTop';
 import InlineTitle from './InlineTitle';
@@ -149,21 +150,25 @@ function useHasStorefront() {
 
 // Settings and who's signed in, at the foot of the sidebar: everything
 // about the account in one corner. Settings is one click, always in view,
-// and plain: no dots or tags on it.
+// and plain: no dots or tags on it. A team member has no Settings: it's
+// the owner's alone (data/team.js).
 function SidebarFoot({ activeNav, onNavigate }) {
+  const member = useMember();
   return (
     <div className="sidebar__foot">
-      <button
-        type="button"
-        onClick={() => onNavigate('settings')}
-        className={`sidebar__item ${activeNav === 'settings' ? 'sidebar__item--active' : ''}`}
-        title="Settings"
-      >
-        <span className="sidebar__icon-wrap">
-          <Settings size={20} className="sidebar__icon" />
-        </span>
-        <span className="sidebar__label">Settings</span>
-      </button>
+      {!member && (
+        <button
+          type="button"
+          onClick={() => onNavigate('settings')}
+          className={`sidebar__item ${activeNav === 'settings' ? 'sidebar__item--active' : ''}`}
+          title="Settings"
+        >
+          <span className="sidebar__icon-wrap">
+            <Settings size={20} className="sidebar__icon" />
+          </span>
+          <span className="sidebar__label">Settings</span>
+        </button>
+      )}
       <AccountMenu onNavigate={onNavigate} />
     </div>
   );
@@ -335,6 +340,7 @@ function useBrandTab(brand) {
 export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpenWebinar, onOpenBatch, onOpenPayments, hideKycBanner = false, webinars = [], focus = null, children }) {
   const hasStorefront = useHasStorefront();
   const brand = useBranding();
+  const member = useMember();
   const news = useMessagesNews(null);
   useBrandTab(brand);
 
@@ -391,7 +397,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
       )}
 
       {/* Until KYC is verified: across the app, under the top bar. Not in focus mode. */}
-      {!focus && <KycBanner onOpen={onOpenPayments} hidden={hideKycBanner} />}
+      {!focus && !member && <KycBanner onOpen={onOpenPayments} hidden={hideKycBanner} />}
 
       <div className="app__body">
         {!focus && (
