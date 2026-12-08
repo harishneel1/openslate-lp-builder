@@ -15,26 +15,33 @@ import { dmUnreadOf, dmsFor, otherOf } from '../data/directChats';
 import RoomPhoto from '../components/RoomPhoto';
 import CommunityMessages from './CommunityMessages';
 import { Photo, listTime } from './ChatParts';
+import FeedPosts from './FeedPosts';
 import './AcademyCoursesPage.css';
 import './CommunityPage.css';
 
 // ------------------------------------------------------------
 // The academy's Feed (/web/community), what students see: a greeting,
-// their next live class, the few after it, and beside them their latest
-// chats. Its Messages (/web/community/messages) are CommunityMessages.jsx.
+// their next live class, then the posts (FeedPosts.jsx); beside them their
+// unread chats and their classes. Its Messages (/web/community/messages)
+// are CommunityMessages.jsx.
 //
 //   Good evening, Priya
 //   ┌────────────────────────────────────────────┐  ┌──────────────────┐
 //   │ [ picture ]  YOUR NEXT CLASS               │  │ Messages  See all│
 //   │              Bharatanatyam for Beginners   │  │ [GD] General… 2  │
-//   │              Tue, 8 Dec · 6:00–7:15 pm IST │  │ (HN) Harish Neel │
-//   │              ( Starts in 25h 16m ) [Join]  │  └──────────────────┘
-//   └────────────────────────────────────────────┘
+//   │              Tue, 8 Dec · 6:00–7:15 pm IST │  └──────────────────┘
+//   │              ( Starts in 25h 16m ) [Join]  │  ┌──────────────────┐
+//   └────────────────────────────────────────────┘  │ Your classes  See│
+//   ┌────────────────────────────────────────────┐  │ [pic] Yoga at Su…│
+//   │ (PS) Write something                       │  │   Mon, 14 Dec · …│
+//   └────────────────────────────────────────────┘  └──────────────────┘
 //   ┌────────────────────────────────────────────┐
-//   │ Your classes                       See all │
-//   │ [pic] Yoga at Sunrise                      │
-//   │       Next: Mon, 14 Dec · 6:30–7:30 am IST │
-//   └────────────────────────────────────────────┘
+//   │ (HN) Harish Neel  Creator                  │
+//   │ …                                          │
+//
+// The side column stays in view while the posts scroll. On narrow screens
+// it moves between the next class and the posts. Without it, the posts
+// take one column.
 //
 // Which class: the soonest one coming up in any class they're in
 // (studentClasses.js); a class on now stays until it ends. Cancelled
@@ -44,14 +51,14 @@ import './CommunityPage.css';
 // opens. The countdown under the time: "Starts in 3 days", "Starts in
 // 15h 43m", "Starts in 12 min", then "Live now" (green from 15 minutes
 // before).
-// Your classes: each class they're in once, however many dates it has,
-// with its next date after the big card's (up to 3); See all has every
-// date. Left out when there's nothing after the big card.
 // Messages (the side column): their 4 newest rooms and private chats with
 // unread messages, with the counts; each opens it. "You're all caught up"
-// when nothing is unread. On narrow screens it moves under the rest.
+// when nothing is unread.
+// Your classes (under it): each class they're in once, however many dates
+// it has, with its next date after the big card's (up to 3); See all has
+// every date. Left out when there's nothing after the big card.
 //
-// Nothing coming up: a quiet line saying their classes will show here.
+// Nothing coming up: the posts start at the top.
 //
 // See all (/web/community/classes): every class coming up, grouped by
 // date, as TagMango's Workshops page (Upcoming only). ← Feed goes back.
@@ -144,39 +151,26 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
   }
 
   return shell(
-      <main className="acd__main cm cm--feed">
-        <h1 className="acd__title cm-hello">{greeting(now, student)}</h1>
+    <main className="acd__main cm cm--feed">
+      <h1 className="acd__title cm-hello">{greeting(now, student)}</h1>
 
-        <div className="cm-grid">
-        <div className="cm-col">
-        {next ? (
-          <>
+      <div className={`cm-grid ${next ? '' : 'cm-grid--free'}`}>
+        {next && (
+          <div className="cm-top">
             <NextClass c={next.c} batch={next.batch} now={now} />
-            {later.length > 0 && (
-              <UpcomingList
-                items={later.slice(0, CLASSES_MAX)}
-                seeAll={preview ? `${allPath}?preview=1` : allPath}
-                newTab={inApp}
-              />
-            )}
-          </>
-        ) : (
-          <section className="acd__empty">
-            <span className="acd__empty-icon" aria-hidden="true">
-              <Users size={28} />
-            </span>
-            <h2 className="acd__empty-title">No classes coming up</h2>
-            <p className="acd__empty-text">
-              {preview
-                ? 'Classes you schedule will show up here.'
-                : `Live classes you join from ${mockAccount.name} will show up here.`}
-            </p>
-          </section>
+          </div>
         )}
+        <div className="cm-aside">
+          <RecentChats student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null} />
+          {later.length > 0 && (
+            <UpcomingList items={later.slice(0, CLASSES_MAX)} seeAll={preview ? `${allPath}?preview=1` : allPath} newTab={inApp} />
+          )}
         </div>
-        <RecentChats student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null} />
+        <div className="cm-posts">
+          <FeedPosts student={student} />
         </div>
-      </main>,
+      </div>
+    </main>,
   );
 }
 
@@ -305,7 +299,7 @@ function UpcomingList({ items, seeAll, newTab = false }) {
             <span className="cm-up__text">
               <span className="cm-up__name">{batch.title}</span>
               <span className="cm-up__when">
-                Next: {datePill(c, true)} · {classTimeRange(c, batch)} {zoneShort(batch.timeZone)}
+                {datePill(c, true)} · {classTimeRange(c, batch)} {zoneShort(batch.timeZone)}
               </span>
             </span>
           </li>

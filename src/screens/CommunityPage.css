@@ -179,18 +179,77 @@
 .cm-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas:
+    'top aside'
+    'posts aside';
+  grid-template-rows: auto 1fr;
   align-items: start;
   gap: 20px;
   margin-top: 24px;
 }
 
-.cm-col > :first-child {
+.cm-grid--free {
+  grid-template-areas: 'posts aside';
+  grid-template-rows: auto;
+}
+
+.cm-top {
+  grid-area: top;
+}
+
+.cm-posts {
+  grid-area: posts;
+}
+
+/* Messages, then Your classes; stays in view while the posts scroll */
+.cm-aside {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  grid-area: aside;
+}
+
+.cm-aside > .cm-up {
   margin-top: 0;
 }
 
+/* Nothing beside the posts: one column, as wide as it would be */
+.cm-grid:has(> .cm-aside:empty) {
+  grid-template-columns: minmax(0, 780px);
+  grid-template-areas:
+    'top'
+    'posts';
+}
+
+.cm-grid--free:has(> .cm-aside:empty) {
+  grid-template-areas: 'posts';
+}
+
+.cm-aside:empty {
+  display: none;
+}
+
 @media (max-width: 960px) {
-  .cm-grid {
+  .cm-grid,
+  .cm-grid--free {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'top'
+      'aside'
+      'posts';
+    grid-template-rows: auto;
+  }
+
+  .cm-grid--free {
+    grid-template-areas:
+      'aside'
+      'posts';
+  }
+
+  .cm-aside {
+    position: static;
   }
 }
 
@@ -531,4 +590,19 @@
 
 .acd--app .cmm {
   height: 100%;
+}
+
+/* Your classes, in the narrow side column */
+.cm-aside .cm-up__pic {
+  width: 56px;
+}
+
+.cm-aside .cm-up__row {
+  gap: 12px;
+}
+
+.cm-aside .cm-up__when {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

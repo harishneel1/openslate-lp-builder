@@ -1,0 +1,488 @@
+/* The Feed's posts (FeedPosts.jsx): the box to write in, then the posts,
+   each a white card like the next class's. Reactions and the quick row
+   are the rooms' own (CommunityMessages.css). */
+.fd {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- Writing ---------- */
+.fd-write {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+}
+
+.fd-write--shut {
+  flex-direction: row;
+  align-items: center;
+  padding: 0 10px 0 0;
+  transition: border-color 0.12s;
+}
+
+.fd-write--shut:hover {
+  border-color: #d6d6db;
+}
+
+.fd-write__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  cursor: text;
+}
+
+.fd-write__open:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.fd-write__hint {
+  font-size: 15px;
+  color: #8a8a91;
+}
+
+.fd-write__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.fd-write textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 360px;
+  padding: 8px 0 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #141414;
+  background: none;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+
+.fd-write textarea::placeholder {
+  color: #8a8a91;
+}
+
+.fd-write__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f2;
+}
+
+.fd-btn {
+  height: 38px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.fd-btn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.fd-btn:disabled {
+  color: #9a9aa1;
+  background: #f2f2f4;
+  cursor: default;
+}
+
+.fd-btn--quiet,
+.fd-btn--quiet:hover:not(:disabled) {
+  color: #55555b;
+  background: none;
+}
+
+.fd-btn--quiet:hover:not(:disabled) {
+  color: #141414;
+}
+
+.fd-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- The posts ---------- */
+.fd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-none {
+  padding: 32px 0;
+  font-size: 14px;
+  color: #8a8a91;
+  text-align: center;
+}
+
+.fd-post {
+  padding: 18px 20px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+}
+
+.fd-post__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fd-post__head .cmm-msg__logo {
+  display: flex;
+}
+
+.fd-post__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fd-post__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #141414;
+}
+
+.fd-post__meta {
+  font-size: 13px;
+  color: #8a8a91;
+}
+
+.fd-post__text {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #26262b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fd-post__text--clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+}
+
+.fd-post__more {
+  margin-top: 4px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #b4520c;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-post__more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Reactions, then ☺+ */
+.fd-post__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.fd-react {
+  position: relative;
+  display: inline-flex;
+}
+
+.fd-react__add {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  color: #6b6b72;
+  background: var(--color-surface);
+  border: 1px solid #e6e6e9;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s;
+}
+
+.fd-react__add:hover,
+.fd-react__add[aria-expanded='true'] {
+  color: #141414;
+  border-color: #cfcfd4;
+}
+
+.fd-react__add:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* The quick row opens above, from its left edge */
+.fd-react__pick {
+  right: auto;
+  left: 0;
+  z-index: 5;
+}
+
+/* ---------- Pop-ups: who sees it, and ⋯ ---------- */
+.fd-pop {
+  position: absolute;
+  z-index: 10;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.fd-pop__line {
+  margin: 6px 4px;
+  border: 0;
+  border-top: 1px solid #f0f0f2;
+}
+
+/* Everyone ▾, on the left of the box's bar */
+.fd-aud {
+  position: relative;
+  min-width: 0;
+  margin-right: auto;
+}
+
+/* Cancel and Post stay on the right, whole */
+.fd-write__bar .fd-btn:first-of-type {
+  margin-left: auto;
+}
+
+.fd-write__bar .fd-btn {
+  flex: none;
+}
+
+.fd-aud__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(260px, 100%);
+  height: 34px;
+  padding: 0 10px 0 12px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #3d3d42;
+  background: #f2f2f4;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.fd-aud__btn:hover,
+.fd-aud__btn[aria-expanded='true'] {
+  background: #e9e9ec;
+}
+
+/* Some contracts, not everyone: our orange's tint */
+.fd-aud__btn--some,
+.fd-aud__btn--some:hover,
+.fd-aud__btn--some[aria-expanded='true'] {
+  color: #b4520c;
+  background: var(--color-primary-tint);
+}
+
+.fd-aud__btn svg {
+  flex: none;
+}
+
+.fd-aud__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-aud__pop {
+  top: calc(100% + 6px);
+  left: 0;
+  width: 300px;
+}
+
+.fd-aud__list {
+  max-height: 264px;
+  overflow-y: auto;
+}
+
+.fd-aud__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  height: 38px;
+  color: #8a8a91;
+  background: #f5f5f7;
+  border-radius: 8px;
+}
+
+.fd-aud__search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  color: #141414;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.fd-aud__search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.fd-aud__none {
+  padding: 10px;
+  font-size: 14px;
+  color: #8a8a91;
+}
+
+.fd-aud__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: #141414;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.fd-aud__row:hover {
+  background: #f5f5f7;
+}
+
+.fd-aud__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A tick box; round for Everyone */
+.fd-aud__tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  border: 1.5px solid #c9c9ce;
+  border-radius: 5px;
+}
+
+.fd-aud__tick--round {
+  border-radius: 50%;
+}
+
+.fd-aud__row[aria-pressed='true'] .fd-aud__tick {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* ⋯, at the right of the shut box */
+.fd-menu {
+  position: relative;
+  flex: none;
+}
+
+.fd-menu__btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #6b6b72;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fd-menu__btn:hover,
+.fd-menu__btn[aria-expanded='true'] {
+  color: #141414;
+  background: #f2f2f4;
+}
+
+.fd-menu__pop {
+  top: calc(100% + 6px);
+  right: 0;
+}
+
+.fd-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #141414;
+  white-space: nowrap;
+}
+
+.fd-aud__btn:focus-visible,
+.fd-aud__row:focus-visible,
+.fd-menu__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .fd-btn {
+    padding: 0 16px;
+  }
+
+  .fd-btn--quiet {
+    padding: 0 10px;
+  }
+
+  .fd-aud__pop {
+    width: 260px;
+  }
+}
