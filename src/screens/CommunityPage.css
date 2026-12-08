@@ -397,6 +397,13 @@
   border-radius: var(--radius-pill);
 }
 
+.cm-chats__none {
+  margin: 0;
+  padding: 14px 8px 12px;
+  font-size: 13px;
+  color: #6b6b72;
+}
+
 /* ---------- See all: every class coming up, by date ---------- */
 .cm-back {
   display: inline-flex;

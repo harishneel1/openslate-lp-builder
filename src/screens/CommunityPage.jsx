@@ -47,8 +47,9 @@ import './CommunityPage.css';
 // Your classes: each class they're in once, however many dates it has,
 // with its next date after the big card's (up to 3); See all has every
 // date. Left out when there's nothing after the big card.
-// Messages (the side column): their 4 newest rooms and private chats, with
-// unread counts; each opens it. On narrow screens it moves under the rest.
+// Messages (the side column): their 4 newest rooms and private chats with
+// unread messages, with the counts; each opens it. "You're all caught up"
+// when nothing is unread. On narrow screens it moves under the rest.
 //
 // Nothing coming up: a quiet line saying their classes will show here.
 //
@@ -83,7 +84,7 @@ import './CommunityPage.css';
 
 const TICK_MS = 30_000;
 const CLASSES_MAX = 3; // classes under the next one; See all has every date
-const CHATS_MAX = 4; // chats in the side column
+const CHATS_MAX = 4; // unread chats in the side column
 const allPath = `${communityPath}/classes`; // See all
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -314,10 +315,10 @@ function UpcomingList({ items, seeAll, newTab = false }) {
   );
 }
 
-// ---------- The side column: your latest chats ----------
-// The newest few rooms and private chats (CommunityMessages.jsx), each
-// with its unread count; one opens it in Messages. Left out when they're
-// in none.
+// ---------- The side column: your unread chats ----------
+// The newest few rooms and private chats (CommunityMessages.jsx) with
+// unread messages, each with its count; one opens it in Messages. "You're
+// all caught up" when nothing is unread; left out when they're in none.
 // onOpenChat(id): inside the coach's app, where it switches to Messages
 // in place of a link
 function RecentChats({ student, preview, onOpenChat }) {
@@ -331,13 +332,14 @@ function RecentChats({ student, preview, onOpenChat }) {
         return { kind: 'dm', chat, other, name: other.name, unread: dmUnreadOf(chat, me, student) };
       });
     const at = (x) => x.chat.messages.at(-1)?.at ?? x.chat.createdAt ?? 0;
-    return [...rooms, ...dms].sort((a, b) => at(b) - at(a)).slice(0, CHATS_MAX);
+    const all = [...rooms, ...dms];
+    return { any: all.length > 0, unread: all.filter((x) => x.unread > 0).sort((a, b) => at(b) - at(a)).slice(0, CHATS_MAX) };
   };
   const brand = useStudentBrand();
   const [chats, setChats] = useState(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onRoomsChange(() => setChats(load())), [student?.id]);
-  if (chats.length === 0) return null;
+  if (!chats.any) return null;
   const keep = (path) => (preview ? `${path}?preview=1` : path);
   const now = Date.now();
 
@@ -357,8 +359,9 @@ function RecentChats({ student, preview, onOpenChat }) {
           </a>
         )}
       </div>
+      {chats.unread.length === 0 && <p className="cm-chats__none">You're all caught up</p>}
       <ul className="cm-chats">
-        {chats.map(({ kind, chat, other, name, unread }) => {
+        {chats.unread.map(({ kind, chat, other, name, unread }) => {
           const last = chat.messages.at(-1);
           const inner = (
             <>
