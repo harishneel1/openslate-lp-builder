@@ -76,6 +76,8 @@ import './CommunityPage.css';
 //   AppLayout.jsx): no academy top bar, the page filling the app's main
 //   area (the address stays the app's)
 // chatId: inside the app, the chat Messages opens on
+// onOpenCustomer(id): inside the app, the coach's View customer on a
+// person's card in Messages (CustomersPage.jsx opens on them)
 // onOpenChat(id or null): inside the app, a chat on the Feed was clicked
 // ------------------------------------------------------------
 
@@ -87,7 +89,7 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-export default function CommunityPage({ student, preview, page = null, inApp = false, chatId = null, onOpenChat = null }) {
+export default function CommunityPage({ student, preview, page = null, inApp = false, chatId = null, onOpenChat = null, onOpenCustomer = null }) {
   const showing = page;
   const [now, setNow] = useState(appNow);
   const [version, setVersion] = useState(0);
@@ -137,7 +139,7 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
   }
 
   if (showing === 'messages') {
-    return shell(<CommunityMessages student={student} preview={preview} roomId={inApp ? chatId : roomIdOf()} inApp={inApp} />);
+    return shell(<CommunityMessages student={student} preview={preview} roomId={inApp ? chatId : roomIdOf()} inApp={inApp} onOpenCustomer={inApp ? onOpenCustomer : null} />);
   }
 
   return shell(

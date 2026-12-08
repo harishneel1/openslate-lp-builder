@@ -535,10 +535,13 @@ function App() {
 
   // A chat clicked on the Feed: Messages opens on it
   const [chatToOpen, setChatToOpen] = useState(null);
+  // A customer picked in Messages (View customer): Customers opens on them
+  const [customerToOpen, setCustomerToOpen] = useState(null);
 
   const handleNavigate = (id) => {
     setActiveNav(id);
     setChatToOpen(null);
+    setCustomerToOpen(null);
     setSettingsRequest(null);
     closeFunnel();
   };
@@ -1210,7 +1213,7 @@ function App() {
       ) : activeNav === 'coupons' ? (
         <CouponsPage />
       ) : activeNav === 'customers' ? (
-        <CustomersPage />
+        <CustomersPage key={customerToOpen ?? 'list'} startId={customerToOpen} />
       ) : activeNav === 'courses' ? (
         <CoursesPage onFocus={setCourseFocus} openRequest={courseRequest} />
       ) : activeNav === 'bookings' ? (
@@ -1243,6 +1246,10 @@ function App() {
           onOpenChat={(id) => {
             handleNavigate('messages');
             setChatToOpen(id);
+          }}
+          onOpenCustomer={(id) => {
+            handleNavigate('customers');
+            setCustomerToOpen(id);
           }}
         />
       ) : activeNav === 'cloud-storage' ? (

@@ -20,6 +20,7 @@ import { dmUnreadOf, dmsFor, otherOf, startDm } from '../data/directChats';
 import { Composer, Message, Photo, byDay, isFollowUp, listTime } from './ChatParts';
 import DirectChat from './DirectChat';
 import PersonCard from './PersonCard';
+import { customerOf } from '../data/customers';
 import { PersonContext } from './personContext';
 import ChatRoomForm from './ChatRoomForm';
 import ChatRoomInfo from './ChatRoomInfo';
@@ -97,7 +98,7 @@ const roomIdFromPath = () => {
   return parts[2] === 'messages' && parts[3] ? decodeURIComponent(parts[3]) : null;
 };
 
-export default function CommunityMessages({ student, preview, roomId: startId = null, inApp = false }) {
+export default function CommunityMessages({ student, preview, roomId: startId = null, inApp = false, onOpenCustomer = null }) {
   // Inside the coach's app the address stays as it is; rooms change in place
   const address = (path, how = 'pushState') => !inApp && window.history[how](null, '', keepPreview(path, preview));
   const brand = useStudentBrand();
@@ -190,6 +191,14 @@ export default function CommunityMessages({ student, preview, roomId: startId = 
     setCard(null);
     if (id) open(id);
   };
+  // The coach, inside the app: a customer's card opens their Customers page
+  const customer = card && coach && onOpenCustomer ? customerOf(card.person) : null;
+  const viewCustomer = customer
+    ? () => {
+        setCard(null);
+        onOpenCustomer(customer.id);
+      }
+    : null;
 
   useEffect(() => {
     const title = room ? room.name : dm ? otherOf(dm, me, student).name : 'Messages';
@@ -297,6 +306,7 @@ export default function CommunityMessages({ student, preview, roomId: startId = 
           student={student}
           brand={brand}
           onMessage={messagePerson}
+          onViewCustomer={viewCustomer}
           onClose={closeCard}
         />
       )}

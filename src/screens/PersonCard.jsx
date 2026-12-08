@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Contact, MessageCircle } from 'lucide-react';
 import { canMessage } from '../data/directChats';
 import { Photo } from './ChatParts';
 import './PersonCard.css';
@@ -11,21 +11,26 @@ import './PersonCard.css';
 //   ┌──────────────────────────┐
 //   │  (PS)  Priya Sharma      │
 //   │  [ 💬 Message ]          │
+//   │  [ 👤 View customer ]    │  ← the coach's, for a customer
 //   └──────────────────────────┘
 //
 // Message opens your private chat with them (data/directChats.js),
 // starting it the first time. When you can't message them (two students,
 // with private messages off in every room they share), a quiet line says
 // so instead. Your own photo and name open nothing.
+// View customer: only the coach's card has it, and only for someone who
+// joined a contract; it opens their page in Customers. Students never see
+// it, or anything about anyone but their name and photo.
 // Closes on Escape or a click outside.
 //
 // What opens it: usePerson (personContext.js) on a photo or a name.
 // person: who; anchor: the element clicked; me, student, brand
-// onMessage(): open the chat with them; onClose()
+// onMessage(): open the chat with them; onViewCustomer(): open their
+// Customers page, or null for no button; onClose()
 // ------------------------------------------------------------
 const WIDTH = 260;
 
-export default function PersonCard({ person, anchor, me, student, brand, onMessage, onClose }) {
+export default function PersonCard({ person, anchor, me, student, brand, onMessage, onViewCustomer = null, onClose }) {
   const ref = useRef(null);
   const [at, setAt] = useState(null);
   const can = canMessage(me, student, person);
@@ -78,6 +83,12 @@ export default function PersonCard({ person, anchor, me, student, brand, onMessa
         </button>
       ) : (
         <p className="pcard__off">Private messages are turned off</p>
+      )}
+      {onViewCustomer && (
+        <button type="button" className="pcard__customer" onClick={onViewCustomer}>
+          <Contact size={17} aria-hidden="true" />
+          View customer
+        </button>
       )}
     </div>
   );

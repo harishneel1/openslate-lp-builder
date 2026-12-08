@@ -59,6 +59,7 @@ import './CustomersPage.css';
 // coach can't see; so does Esc.
 // A row opens that customer's page (CustomerPage.jsx); ← All customers
 // comes back to the list as it was.
+// startId: open on that customer's page (View customer in Messages).
 // ------------------------------------------------------------
 
 function useCustomers() {
@@ -104,14 +105,14 @@ function countriesOf(list) {
   ];
 }
 
-export default function CustomersPage() {
+export default function CustomersPage({ startId = null }) {
   const customers = useCustomers();
   const [query, setQuery] = useState('');
   const [contract, setContract] = useState('');
   const [filter, setFilter] = useState('all');
   // The customer whose page is open (CustomerPage.jsx). The list keeps its
   // search and filters underneath, for when they come back.
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(startId);
   // Ticked people, by id
   const [picked, setPicked] = useState(() => new Set());
 

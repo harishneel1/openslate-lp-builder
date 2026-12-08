@@ -49,6 +49,7 @@ import { getAllServices } from './mockServices';
 // usedByOther(id, { phone } | { email }) → true when someone else has it
 // studentIdFor({ email, phone }) → the id of the student with that email
 //   or number, or null (they haven't signed in yet): whose progress to read
+// studentById(id) → that student's record, or null
 // studentFor({ email, phone }) → that student's record, or null: their
 //   photo and bio for a customer's page (CustomerPage.jsx)
 // BIO_MAX → how long a bio can be
@@ -237,6 +238,8 @@ export function studentFor({ email, phone }) {
 }
 
 export const studentIdFor = (who) => studentFor(who)?.id ?? null;
+
+export const studentById = (id) => (id ? load().find((s) => s.id === id) ?? null : null);
 
 export function canSee(student, course) {
   if (!student || !isPublished(course)) return false;

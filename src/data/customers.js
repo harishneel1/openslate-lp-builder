@@ -13,6 +13,7 @@ import { isPublished, linkedContracts, loadCourses } from './courses';
 import { holds } from './courseAccess';
 import { isRevoked, onRevokesChange, revokedAt } from './revokedAccess';
 import { addSamplePosts, clearSamplePosts } from './feedPosts';
+import { studentById } from './students';
 
 // ------------------------------------------------------------
 // Customers: everyone who has bought or joined any of the coach's
@@ -46,6 +47,10 @@ import { addSamplePosts, clearSamplePosts } from './feedPosts';
 //     phone's country code (null with no phone or one we don't know),
 //   firstAt, lastAt (ms), sample }], newest sign-up first
 // customerById(id) → one of customersOf(), or null
+// customerOf(chatPerson) → the customer someone in Messages is, or null:
+//   a room's people carry a customer's id ('e:…', 'p:…'); a student who
+//   wrote is found by their account's emails and phones; the sample rooms'
+//   people are the sample customers of the same first name
 // coursesOf(person) → the published courses they can open now
 // spentOf(person) → what they paid, less refunds, per currency (never
 //   converted): [{ currency, amount }], rupees first; [] for nothing
@@ -338,6 +343,25 @@ export function customersOf() {
 }
 
 export const customerById = (id) => customersOf().find((p) => p.id === id) ?? null;
+
+export function customerOf(person) {
+  if (!person || person.kind !== 'student') return null;
+  const id = String(person.id ?? '');
+  if (/^[ep]:/.test(id)) return customerById(id);
+  // Prototype only: the sample rooms' made-up people ('sample-priya') are
+  // the sample customers of the same first name (priya@example.com)
+  if (id.startsWith('sample-')) {
+    const sample = customerById(`e:${id.slice(7)}@example.com`);
+    return sample?.sample ? sample : null;
+  }
+  const s = studentById(id);
+  if (!s) return null;
+  const keys = new Set([
+    ...(s.emails ?? [s.email]).map(lower).filter(Boolean).map((e) => `e:${e}`),
+    ...(s.phones ?? [s.phone]).map(last10).filter((p) => p.length === 10).map((p) => `p:${p}`),
+  ]);
+  return customersOf().find((p) => keys.has(p.id)) ?? null;
+}
 
 // The published courses they can open now, through any contract they hold
 export function coursesOf(person) {
