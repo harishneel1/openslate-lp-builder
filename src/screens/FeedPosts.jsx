@@ -68,6 +68,7 @@ import { mockAccount } from '../data/myPage';
 import { posterOf } from '../data/team';
 import { roomPath } from '../data/chatRooms';
 import { startDm } from '../data/directChats';
+import { customerOf } from '../data/customers';
 import { Photo, ago } from './ChatParts';
 import { MentionText, useMentions } from './Mentions';
 import PersonCard from './PersonCard';
@@ -138,8 +139,11 @@ import './FeedPosts.css';
 // at that post or comment, tinted for a moment.
 // The first 10 posts show; Load more brings the next 10.
 // A person's photo or name opens their card (PersonCard.jsx): Message, and
-// on the coach's, for a student, Stop posting (or Allow posting). Stopped,
-// they can't post or comment; they still read and react.
+// on the coach's, for a student, their name opens their Customers page
+// (inside the app) on View profile, and the card's foot holds Block from
+// Feed, which asks first in a pop-up; blocked, the foot says so beside
+// Unblock. Blocked, they can't post or comment, and still read, react and
+// message the coach.
 // All students, after I approve (Who can post?): a student's new post says
 // "Waiting for approval" to them, with nothing under it; the coach
 // approves or declines it on Pending (PendingPosts.jsx). The student then
@@ -147,9 +151,10 @@ import './FeedPosts.css';
 // your post this time" (Outcome below), until they close it.
 //
 // student: the signed-in student, or null for the coach
+// onOpenCustomer(id): inside the app, open a customer's page, or null
 // ------------------------------------------------------------
 
-export default function FeedPosts({ student, preview = false, onOpenChat = null, children = null }) {
+export default function FeedPosts({ student, preview = false, onOpenChat = null, onOpenCustomer = null, children = null }) {
   const me = useMemo(
     () =>
       student
@@ -177,11 +182,19 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null,
   }, [student?.id]);
 
   // A person's card (PersonCard.jsx), from their photo or name: Message,
-  // and for the coach, Stop posting
+  // and for the coach, their Customers page and Block from Feed
   const [card, setCard] = useState(null);
   const [shown, setShown] = useState(PAGE); // posts drawn so far
   const people = useMemo(() => ({ me, student, open: (person, anchor) => setCard({ person, anchor }) }), [me, student]);
   const closeCard = useCallback(() => setCard(null), []);
+  const managing = card && coach && card.person.kind === 'student';
+  const customer = managing && onOpenCustomer ? customerOf(card.person) : null;
+  const viewCustomer = customer
+    ? () => {
+        setCard(null);
+        onOpenCustomer(customer.id);
+      }
+    : null;
   const messagePerson = () => {
     const id = startDm(me, student, card.person);
     setCard(null);
@@ -247,10 +260,10 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null,
           student={student}
           brand={brand}
           onMessage={messagePerson}
+          onViewCustomer={viewCustomer}
           onClose={closeCard}
-        >
-          {coach && card.person.kind === 'student' && <StopButton person={card.person} me={me} />}
-        </PersonCard>
+          footer={managing ? <BlockRow person={card.person} me={me} /> : null}
+        />
       )}
     </PersonContext.Provider>
   );
@@ -271,21 +284,47 @@ function highlight(el) {
   el.addEventListener('animationend', () => el.classList.remove('fd-hit'), { once: true });
 }
 
-// Stop posting, or Allow posting, on a student's card (the coach's)
-function StopButton({ person, me }) {
-  const stopped = isStopped(person.id);
-  return (
-    <button
-      type="button"
-      className={`pcard__customer fd-stop ${stopped ? '' : 'fd-stop--off'}`}
-      onClick={() => {
-        const first = person.name.split(/\s+/)[0];
-        sayIf(setStopped(person.id, !stopped, me), stopped ? `${first} can post again` : `${first} can’t post now`);
-      }}
-    >
-      {stopped ? <Check size={17} aria-hidden="true" /> : <Ban size={17} aria-hidden="true" />}
-      {stopped ? 'Allow posting' : 'Stop posting'}
-    </button>
+// The foot of a student's card (the coach's). Not blocked: a quiet
+// "Block from Feed", which asks first in a pop-up. Blocked: one grey strip
+// with the state and Unblock beside it, which happens at once (nothing is
+// lost, and Block is right there again).
+function BlockRow({ person, me }) {
+  const [asking, setAsking] = useState(false);
+  const blocked = isStopped(person.id);
+  const first = person.name.split(/\s+/)[0];
+  const block = () => {
+    setAsking(false);
+    sayIf(setStopped(person.id, true, me), `${first} is blocked from Feed`);
+  };
+  const unblock = () => sayIf(setStopped(person.id, false, me), `${first} is unblocked`);
+  return blocked ? (
+    <div className="fd-block fd-block--on">
+      <span className="fd-block__state">
+        <Ban size={16} aria-hidden="true" />
+        Blocked from Feed
+      </span>
+      <button type="button" className="fd-block__undo" onClick={unblock}>
+        Unblock
+      </button>
+    </div>
+  ) : (
+    <>
+      <button type="button" className="fd-block fd-block__btn" onClick={() => setAsking(true)}>
+        <Ban size={16} aria-hidden="true" />
+        Block from Feed
+      </button>
+      {asking && (
+        <ConfirmDialog
+          title={`Block ${first} from Feed?`}
+          confirmLabel="Block"
+          danger
+          onCancel={() => setAsking(false)}
+          onConfirm={block}
+        >
+          {first} will not be able to post or comment. {first} can still see posts and message you.
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
 
@@ -744,7 +783,7 @@ function Post({ post, me, coach, brand, focus }) {
         ) : (
           <Photo by={post.by} brand={brand} size={40} />
         )}
-        <span className="fd-post__who">
+        <span className="fd-post__who" data-card-below>
           <span className="fd-post__name">
             <span className={person ? 'cmm-person fd-post__by' : undefined} {...(person ?? {})} aria-label={undefined}>
               {post.by.name}

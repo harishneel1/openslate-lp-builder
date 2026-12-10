@@ -18,7 +18,8 @@ import { posterOf } from './team';
 //     messages: [{ id, at, text, by: person, reactions: { '👍': [ids] } }] }
 //
 // Who can message whom:
-//   - a student and the coach: always, while the student is in any room
+//   - a student and the coach: always. There is one coach, whose platform
+//     it is, and no room or contract is needed either way
 //   - two students: while they share a room where "Students can message
 //     each other privately" is on (a room's peers). Turned off later, the
 //     chat stays, to read, but nothing new can be sent.
@@ -158,9 +159,8 @@ export function sharedRoomOf(me, student, other) {
 
 export function canMessage(me, student, other) {
   if (!other) return false;
-  // The coach and a student: always, while the student is in a room
-  if (me.kind === 'creator') return roomsOf(other, me, student).length > 0;
-  if (other.kind === 'creator') return roomsOf(me, me, student).length > 0;
+  // The coach and a student: always, either way (one coach, their platform)
+  if (me.kind === 'creator' || other.kind === 'creator') return me.kind !== other.kind;
   // Two students: a room they share, with private messages on
   const theirs = new Set(roomsOf(other, me, student).map((r) => r.id));
   return roomsOf(me, me, student).some((r) => r.peers === true && theirs.has(r.id));

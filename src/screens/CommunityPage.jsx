@@ -94,8 +94,8 @@ import './CommunityPage.css';
 //   AppLayout.jsx): no academy top bar, the page filling the app's main
 //   area (the address stays the app's)
 // chatId: inside the app, the chat Messages opens on
-// onOpenCustomer(id): inside the app, the coach's View customer on a
-// person's card in Messages (CustomersPage.jsx opens on them)
+// onOpenCustomer(id): inside the app, View profile on a person's card,
+// in Messages and the Feed (CustomersPage.jsx opens on them)
 // onOpenChat(id or null): inside the app, a chat on the Feed was clicked
 // ------------------------------------------------------------
 
@@ -196,7 +196,7 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
           {reviewing ? (
             <PendingPosts onBack={stopReviewing} />
           ) : (
-            <FeedPosts student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null}>
+            <FeedPosts student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null} onOpenCustomer={inApp ? onOpenCustomer : null}>
               {!student && waiting > 0 && <PendingNote count={waiting} onReview={() => setReviewing(true)} />}
             </FeedPosts>
           )}

@@ -1204,9 +1204,60 @@
   text-underline-offset: 3px;
 }
 
-/* Stop posting: red words; Allow posting: plain */
-.fd-stop--off {
+/* The foot of a student's card (the coach's): Block from Feed, or, blocked,
+   a grey strip with Unblock beside it */
+.fd-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  border-radius: var(--radius-md);
+}
+
+.fd-block__btn {
+  font-weight: 500;
+  color: #6b6b72;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-block__btn:hover {
   color: var(--color-danger, #d92d20);
+  background: #fdf3f2;
+}
+
+.fd-block--on {
+  justify-content: space-between;
+  background: #f3f3f5;
+}
+
+.fd-block__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: #3d3d42;
+}
+
+.fd-block__undo {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #b4520c;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.fd-block__undo:hover {
+  background: var(--color-primary-tint);
 }
 
 .fd-post__wait {
