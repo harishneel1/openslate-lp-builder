@@ -89,7 +89,7 @@ import './FeedPosts.css';
 //   │      2h ago · Yoga for complete… +1        │  ← who sees it: the coach's only
 //   │ This week's practice…                      │
 //   │ [🙏 2] [👍 1] [☺+]              💬 2 comments │
-//   ├────────────────────────────────────────────┤  ← a click opens them
+//   ├────────────────────────────────────────────┤  ← closed: a preview (below)
 //   │░(PS) ╭ Priya Sharma ───────────────╮░░░░░░░│
 //   │░     │ Starting tomorrow…          │░░░░░░░│
 //   │░     ╰─────────────────────────────╯░░░░░░░│
@@ -975,7 +975,12 @@ function Post({ post, me, coach, brand, focus }) {
         </div>
       )}
 
-      {talk && !post.pending && <Comments post={post} me={me} brand={brand} />}
+      {!post.pending &&
+        (talk ? (
+          <Comments post={post} me={me} brand={brand} />
+        ) : (
+          count > 0 && <Comments post={post} me={me} brand={brand} preview onAll={() => setTalk(true)} />
+        ))}
 
       {declining && <Decline post={post} me={me} onCancel={() => setDeclining(false)} />}
 
@@ -1123,21 +1128,45 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 
 // ---------- Its comments ----------
 // On a light grey band under the post: oldest first, each a grey bubble
-// (their name in bold, then the text), and under it "2m · Reply", its
-// reactions, and ☺ and 🗑 on hover (always there on touch screens). Then
+// (their name in bold, then the text; its reactions a pill on the
+// bubble's corner, ⋯ beside it on hover for Delete), and under it
+// "2m · React · Reply". Then
 // the box to write one (Enter sends, Shift Enter makes a new line). With
 // comments off, a quiet line in its place; a stopped student's box is
 // greyed and locked.
-function Comments({ post, me, brand }) {
+//
+// Closed, a post with comments shows a preview on the same band: the
+// coach's latest reply pinned first (when the coach has replied), then the
+// latest other comment, so at most two. With more, "View all 8 comments"
+// above them opens the whole list. Under them, the quick box to write one
+// (not focused on its own). With comments off, or for a student blocked
+// from Feed, the preview has no box; opening all shows why.
+const PREVIEW = 2;
+
+function previewOf(comments) {
+  const coachIdx = comments.findLastIndex((c) => c.by.kind === 'creator');
+  if (coachIdx < 0) return comments.slice(-PREVIEW);
+  const rest = comments.filter((_, i) => i !== coachIdx).slice(-(PREVIEW - 1));
+  return [comments[coachIdx], ...rest];
+}
+
+function Comments({ post, me, brand, preview = false, onAll = null }) {
   const [deleting, setDeleting] = useState(null); // the comment's id
   const [reply, setReply] = useState(null); // { person, n }: Reply, into the box
   const open = canComment(post);
   const locked = me.kind === 'student' && isStopped(me.id);
+  const list = preview ? previewOf(post.comments) : post.comments;
+  const hidden = post.comments.length - list.length;
   return (
-    <section className="fd-cmts" aria-label="Comments">
-      {post.comments.length > 0 && (
+    <section className={`fd-cmts ${preview ? 'fd-cmts--preview' : ''}`} aria-label="Comments">
+      {preview && hidden > 0 && (
+        <button type="button" className="fd-cmts__all" onClick={onAll}>
+          View all {post.comments.length} comments
+        </button>
+      )}
+      {list.length > 0 && (
         <ul className="fd-cmts__list">
-          {post.comments.map((c) => (
+          {list.map((c) => (
             <Comment
               key={c.id}
               c={c}
@@ -1150,7 +1179,9 @@ function Comments({ post, me, brand }) {
           ))}
         </ul>
       )}
-      {!open ? (
+      {preview ? (
+        open && !locked && <CommentBox post={post} me={me} brand={brand} reply={reply} autoFocus={false} />
+      ) : !open ? (
         <p className="fd-cmts__off">Comments are off</p>
       ) : locked ? (
         <p className="fd-cmts__locked" aria-disabled="true">
@@ -1178,25 +1209,39 @@ function Comments({ post, me, brand }) {
   );
 }
 
+// A comment: the bubble, its reactions as a small pill on the bubble's
+// bottom-right corner, and ⋯ beside the bubble on hover (Delete, for its
+// writer, the coach or the post's writer). Under it: "2m · React · Reply".
 function Comment({ c, post, me, brand, onReply, onDelete }) {
   const react = (emoji) => togglePostReaction(post.id, emoji, me, c.id);
+  const reacted = Object.values(c.reactions ?? {}).some((people) => people.length > 0);
   return (
     <li id={`cmt-${c.id}`} className="fd-cmt">
       <Photo by={c.by} brand={brand} size={32} />
       <div className="fd-cmt__main">
-        <div className="fd-cmt__bubble">
-          <p className="fd-cmt__head">
-            <CommentName by={c.by} />
-            {c.by.kind === 'creator' && <span className="cmm-msg__tag">Creator</span>}
-          </p>
-          <p className="fd-cmt__text">
-            <MentionText text={c.text} mentions={c.mentions} bare />
-          </p>
+        <div className="fd-cmt__row">
+          <div className={`fd-cmt__bubble ${reacted ? 'fd-cmt__bubble--reacted' : ''}`}>
+            <p className="fd-cmt__head">
+              <CommentName by={c.by} />
+              {c.by.kind === 'creator' && <span className="cmm-msg__tag">Creator</span>}
+            </p>
+            <p className="fd-cmt__text">
+              <MentionText text={c.text} mentions={c.mentions} bare />
+            </p>
+            {reacted && (
+              <span className="fd-cmt__pill">
+                <Reactions item={c} me={me} small add={false} onReact={react} />
+              </span>
+            )}
+          </div>
+          {canDeleteComment(post, c, me) && <CommentMenu onDelete={onDelete} />}
         </div>
         <div className="fd-cmt__under">
           <time className="fd-cmt__time" dateTime={new Date(c.at).toISOString()} title={new Date(c.at).toLocaleString('en-IN')}>
             {short(c.at)}
           </time>
+          <span aria-hidden="true">·</span>
+          <ReactButton onPick={react} text />
           {onReply && (
             <>
               <span aria-hidden="true">·</span>
@@ -1205,18 +1250,44 @@ function Comment({ c, post, me, brand, onReply, onDelete }) {
               </button>
             </>
           )}
-          <Reactions item={c} me={me} small add={false} onReact={react} />
-          <span className="fd-cmt__acts">
-            <ReactButton onPick={react} />
-            {canDeleteComment(post, c, me) && (
-              <button type="button" className="fd-react__add fd-cmt__delete" aria-label="Delete comment" title="Delete" onClick={onDelete}>
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
-            )}
-          </span>
         </div>
       </div>
     </li>
+  );
+}
+
+// ⋯ beside a comment's bubble, on hover (always there on touch screens)
+function CommentMenu({ onDelete }) {
+  const { open, setOpen, wrap } = usePopup();
+  return (
+    <span className={`fd-menu fd-cmt__menu ${open ? 'fd-cmt__menu--open' : ''}`} ref={wrap}>
+      <button
+        type="button"
+        className="fd-menu__btn"
+        aria-label="Comment options"
+        aria-haspopup="true"
+        aria-expanded={open}
+        title="Comment options"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="fd-pop fd-menu__pop" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="fd-aud__row fd-aud__row--danger"
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+          >
+            <Trash2 size={14} aria-hidden="true" /> Delete
+          </button>
+        </div>
+      )}
+    </span>
   );
 }
 
@@ -1235,7 +1306,7 @@ function CommentName({ by }) {
 // after what's there
 const PHONE = '(max-width: 720px)';
 
-function CommentBox({ post, me, brand, reply }) {
+function CommentBox({ post, me, brand, reply, autoFocus = true }) {
   const [text, setText] = useState('');
   const box = useRef(null);
   const ready = text.trim().length > 0;
@@ -1243,8 +1314,8 @@ function CommentBox({ post, me, brand, reply }) {
   useGrow(box, text);
 
   useEffect(() => {
-    if (!window.matchMedia(PHONE).matches) box.current?.focus({ preventScroll: true });
-  }, []);
+    if (autoFocus && !window.matchMedia(PHONE).matches) box.current?.focus({ preventScroll: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!reply) return;
@@ -1531,20 +1602,27 @@ function PostMenu({ post, me, onEdit, onDelete }) {
 }
 
 // ☺+ and its quick row of six, which closes on a click outside or Escape
-function ReactButton({ onPick }) {
+// text: the word "React", for the line under a comment
+function ReactButton({ onPick, text = false }) {
   const { open, setOpen, wrap } = usePopup();
   return (
     <span className="fd-react" ref={wrap}>
-      <button
-        type="button"
-        className="fd-react__add"
-        aria-label="React"
-        aria-expanded={open}
-        title="React"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <SmilePlus size={16} aria-hidden="true" />
-      </button>
+      {text ? (
+        <button type="button" className="fd-cmt__reply" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          React
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="fd-react__add"
+          aria-label="React"
+          aria-expanded={open}
+          title="React"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <SmilePlus size={16} aria-hidden="true" />
+        </button>
+      )}
       {open && (
         <span className="cmm-pick fd-react__pick" role="group" aria-label="Pick a reaction">
           {REACTIONS.map((emoji) => (

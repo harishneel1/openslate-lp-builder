@@ -319,6 +319,35 @@
   border-radius: 0 0 calc(var(--radius-lg, 16px) - 1px) calc(var(--radius-lg, 16px) - 1px);
 }
 
+/* Closed: the preview, on the same band. "View all 8 comments" above */
+.fd-cmts__all {
+  display: block;
+  margin: -4px 0 12px;
+  padding: 0;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #55555b;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-cmts__all:hover {
+  color: #141414;
+  text-decoration: underline;
+}
+
+.fd-cmts__all:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.fd-cmts--preview .fd-cmts__list:last-child {
+  margin-bottom: 0;
+}
+
 .fd-cmts__list {
   display: flex;
   flex-direction: column;
@@ -381,14 +410,85 @@
   overflow-wrap: anywhere;
 }
 
-/* Under it: 2m · Reply, its reactions; ☺ and 🗑 on hover */
+/* The bubble, then ⋯ beside it on hover */
+.fd-cmt__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.fd-cmt__row .fd-cmt__bubble {
+  position: relative;
+  min-width: 0;
+}
+
+/* Its reactions: a small pill on the bubble's bottom-right corner */
+.fd-cmt__bubble--reacted {
+  margin-bottom: 10px;
+  min-width: 96px;
+}
+
+.fd-cmt__pill {
+  position: absolute;
+  right: -6px;
+  bottom: -14px;
+}
+
+.fd-cmt__pill .fd-reacts {
+  gap: 3px;
+  margin: 0;
+}
+
+.fd-cmt__pill .cmm-react {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 12px;
+  background: var(--color-surface, #fff);
+  border: 1px solid #e6e6e9;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.08);
+}
+
+.fd-cmt__menu {
+  visibility: hidden;
+}
+
+.fd-cmt__menu .fd-menu__btn {
+  width: 28px;
+  height: 28px;
+}
+
+.fd-cmt__menu .fd-menu__pop {
+  left: 0;
+  right: auto;
+}
+
+.fd-cmt__menu .fd-aud__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-cmt:hover .fd-cmt__menu,
+.fd-cmt:focus-within .fd-cmt__menu,
+.fd-cmt__menu--open {
+  visibility: visible;
+}
+
+@media (hover: none) {
+  .fd-cmt__menu {
+    visibility: visible;
+  }
+}
+
+/* Under it: 2m · React · Reply */
 .fd-cmt__under {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 28px;
+  min-height: 24px;
   padding: 2px 0 0 14px;
   font-size: 12.5px;
   color: #8a8a91;
@@ -404,7 +504,8 @@
   cursor: pointer;
 }
 
-.fd-cmt__reply:hover {
+.fd-cmt__reply:hover,
+.fd-cmt__reply[aria-expanded='true'] {
   color: #141414;
 }
 
@@ -414,47 +515,9 @@
   border-radius: 4px;
 }
 
-.fd-reacts--small {
-  margin-left: 4px;
-}
-
 .fd-reacts--small .cmm-react {
   height: 24px;
   padding: 0 8px;
-}
-
-.fd-cmt__acts {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: auto;
-  visibility: hidden;
-}
-
-.fd-cmt:hover .fd-cmt__acts,
-.fd-cmt:focus-within .fd-cmt__acts {
-  visibility: visible;
-}
-
-@media (hover: none) {
-  .fd-cmt__acts {
-    visibility: visible;
-  }
-}
-
-.fd-cmt__acts .fd-react__add {
-  width: 28px;
-  height: 24px;
-  background: none;
-  border-color: transparent;
-}
-
-.fd-cmt__acts .fd-react__pick {
-  right: 0;
-  left: auto;
-}
-
-.fd-cmt__delete:hover {
-  color: var(--color-danger, #d92d20);
 }
 
 /* The rooms' box (ChatParts.jsx), full width */
@@ -520,11 +583,26 @@
   outline-offset: 1px;
 }
 
-/* The quick row opens above, from its left edge */
+/* The quick row opens above, from its left edge. Its own width, so a
+   narrow anchor (the word "React" under a comment) doesn't squeeze it */
 .fd-react__pick {
   right: auto;
   left: 0;
   z-index: 5;
+  width: max-content;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.fd-react__pick .cmm-pick__one {
+  flex: none;
+  line-height: 1;
+}
+
+/* Under a comment: a little further from the line, so it clears the text */
+.fd-cmt__under .fd-react__pick {
+  left: -10px;
+  bottom: calc(100% + 8px);
 }
 
 /* ---------- Pop-ups: who sees it, and ⋯ ---------- */
