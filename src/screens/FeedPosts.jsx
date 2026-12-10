@@ -570,59 +570,163 @@ function PostBox({ me, student = null, coach, brand, post = null, onDone }) {
   );
 }
 
-// The photos in the box, small and numbered in order. Drag one to move it
-// (the others make room as it passes); a click opens it large; ✕ takes it off
+// The photos in the box, small and numbered in order. Drag one to move it:
+// it lifts and follows the finger, a line shows where it will land, and on
+// letting go it glides there while the others slide over to make room.
+// A click opens it large; ✕ takes it off
+const SLIDE = 'transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1)';
+
+// A key that stays with each photo as it moves (the same photo twice gets #2)
+function photoKeys(photos) {
+  const seen = {};
+  return photos.map((src) => {
+    seen[src] = (seen[src] || 0) + 1;
+    return `${src}#${seen[src]}`;
+  });
+}
+
 function Thumbs({ photos, onChange, onOpen }) {
   const list = useRef(null);
-  const drag = useRef(null); // { at, x, y, moved, order } while a pointer is down
+  const drag = useRef(null); // { key, x, y, grabX, grabY, moved, gap } while a pointer is down
   const dragged = useRef(false); // the click that ends a drag doesn't open it
-  const [lifted, setLifted] = useState(null); // where the dragged one is now
+  const before = useRef(null); // where each photo was on screen, just before the order changed
+  const [lifted, setLifted] = useState(null); // key of the one being moved
+  const [settling, setSettling] = useState(null); // key of the one gliding into place after a drop
+  const [line, setLine] = useState(null); // { x, y, h } where it will land, inside the list
+  const keys = photoKeys(photos);
+
+  const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const items = () => [...(list.current?.querySelectorAll(':scope > [data-key]') || [])];
+  const itemOf = (key) => items().find((el) => el.dataset.key === key);
+
+  // Where a photo's place is on screen, ignoring any move it's doing
+  // (the list is position: relative, so offsets are from the list)
+  const slot = (el) => {
+    const r = list.current.getBoundingClientRect();
+    return { left: r.left + el.offsetLeft, top: r.top + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+  };
+
+  // Note where everything is now, so the change can slide instead of jump
+  const remember = () => {
+    before.current = new Map(items().map((el) => [el.dataset.key, el.getBoundingClientRect()]));
+  };
+
+  // After a drop or a ✕: each photo slides from where it was to its new place
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = null;
+    if (!was) return;
+    const r = list.current.getBoundingClientRect();
+    items().forEach((el) => {
+      const old = was.get(el.dataset.key);
+      if (!old) return;
+      const dx = old.left - (r.left + el.offsetLeft);
+      const dy = old.top - (r.top + el.offsetTop);
+      el.style.transition = 'none';
+      if (calm() || (!dx && !dy)) {
+        el.style.transform = '';
+        return;
+      }
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+      el.getBoundingClientRect(); // start from there
+      el.style.transition = SLIDE;
+      el.style.transform = '';
+    });
+  });
 
   const down = (e, i) => {
     if (e.button !== 0) return;
-    drag.current = { at: i, x: e.clientX, y: e.clientY, moved: false, order: photos };
+    const el = e.currentTarget.closest('.fd-thumb');
+    const s = slot(el);
+    drag.current = {
+      key: keys[i],
+      x: e.clientX,
+      y: e.clientY,
+      grabX: e.clientX - s.left,
+      grabY: e.clientY - s.top,
+      moved: false,
+      gap: null,
+    };
     const move = (ev) => {
       const d = drag.current;
       if (!d) return;
       if (!d.moved) {
         if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
         d.moved = true;
-        setLifted(d.at);
+        setLifted(d.key);
+        setSettling(null);
       }
       ev.preventDefault();
-      const over = [...list.current.children].findIndex((el) => {
-        const r = el.getBoundingClientRect();
-        return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+
+      // Keep the lifted one under the finger
+      const all = items();
+      const at = all.findIndex((x) => x.dataset.key === d.key);
+      const me = all[at];
+      const mine = slot(me);
+      me.style.transition = 'none';
+      me.style.transform = `translate(${ev.clientX - d.grabX - mine.left}px, ${ev.clientY - d.grabY - mine.top}px)`;
+
+      // The gap nearest the finger: before photo 1, between any two, or after the last
+      const lr = list.current.getBoundingClientRect();
+      let best = null;
+      all.forEach((x, j) => {
+        const p = slot(x);
+        const spots = [{ gap: j, x: p.left - 4 }];
+        if (j === all.length - 1 || all[j + 1].offsetTop !== x.offsetTop) spots.push({ gap: j + 1, x: p.left + p.w + 4 });
+        spots.forEach((g) => {
+          const dist = Math.hypot(ev.clientX - g.x, ev.clientY - (p.top + p.h / 2));
+          if (!best || dist < best.dist) best = { ...g, dist, top: p.top, h: p.h };
+        });
       });
-      if (over === -1 || over === d.at) return;
-      const next = [...d.order];
-      const [one] = next.splice(d.at, 1);
-      next.splice(over, 0, one);
-      d.order = next;
-      d.at = over;
-      onChange(next);
-      setLifted(over);
+      // Right where it already is: no line, nothing changes
+      const stays = !best || best.gap === at || best.gap === at + 1;
+      d.gap = stays ? null : best.gap;
+      setLine(stays ? null : { x: best.x - lr.left, y: best.top - lr.top, h: best.h });
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
-      if (drag.current?.moved) {
-        dragged.current = true;
-        setTimeout(() => (dragged.current = false), 0);
-      }
+      const d = drag.current;
       drag.current = null;
+      if (!d?.moved) return;
+      dragged.current = true;
+      setTimeout(() => (dragged.current = false), 0);
+
+      // Glide into the gap (or back to its own place); the others slide over
+      remember();
+      setLine(null);
       setLifted(null);
+      setSettling(d.key);
+      setTimeout(() => setSettling((k) => (k === d.key ? null : k)), 300);
+      const at = keys.indexOf(d.key);
+      if (d.gap !== null && at !== -1) {
+        const next = [...photos];
+        const [one] = next.splice(at, 1);
+        next.splice(d.gap > at ? d.gap - 1 : d.gap, 0, one);
+        onChange(next);
+      }
     };
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
   };
 
+  const remove = (i) => {
+    remember();
+    onChange(photos.filter((_, j) => j !== i));
+  };
+
   return (
     <ul ref={list} className={`fd-thumbs ${lifted !== null ? 'fd-thumbs--sorting' : ''}`} aria-label="Photos">
       {photos.map((src, i) => (
-        <li key={i} className={`fd-thumb ${lifted === i ? 'fd-thumb--lifted' : ''}`}>
+        <li
+          key={keys[i]}
+          data-key={keys[i]}
+          className={`fd-thumb ${lifted === keys[i] ? 'fd-thumb--lifted' : ''} ${
+            settling === keys[i] ? 'fd-thumb--settling' : ''
+          }`}
+        >
           <button
             type="button"
             className="fd-thumb__open"
@@ -637,16 +741,18 @@ function Thumbs({ photos, onChange, onOpen }) {
               </span>
             )}
           </button>
-          <button
-            type="button"
-            className="fd-thumb__x"
-            aria-label="Remove photo"
-            onClick={() => onChange(photos.filter((_, j) => j !== i))}
-          >
+          <button type="button" className="fd-thumb__x" aria-label="Remove photo" onClick={() => remove(i)}>
             <X size={14} strokeWidth={2.6} aria-hidden="true" />
           </button>
         </li>
       ))}
+      {line && (
+        <li
+          className="fd-thumbs__line"
+          aria-hidden="true"
+          style={{ transform: `translate(${line.x}px, ${line.y}px)`, height: line.h }}
+        />
+      )}
     </ul>
   );
 }

@@ -830,6 +830,7 @@
 /* ---------- Photos ---------- */
 /* In the box: small, each with ✕ */
 .fd-thumbs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -901,13 +902,62 @@
   visibility: hidden;
 }
 
-.fd-thumb--lifted {
-  z-index: 1;
+.fd-thumb--lifted,
+.fd-thumb--settling {
+  z-index: 2;
 }
 
+/* Picked up: a little bigger, tilted, floating on a soft shadow */
 .fd-thumb--lifted .fd-thumb__open {
-  transform: scale(1.06);
-  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.2);
+  transform: scale(1.08) rotate(-2deg);
+  opacity: 0.92;
+  box-shadow: 0 14px 28px rgba(17, 17, 17, 0.22), 0 4px 8px rgba(17, 17, 17, 0.12);
+}
+
+.fd-thumb__open {
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
+}
+
+/* Where it will land: a line in the gap */
+.fd-thumbs__line {
+  position: absolute;
+  top: 0;
+  left: -1.5px;
+  z-index: 3; /* above the lifted photo, so it's never hidden */
+  width: 3px;
+  background: var(--color-primary);
+  border-radius: 2px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+  transition: transform 0.12s ease-out, height 0.12s ease-out;
+}
+
+/* A dot at each end, so it reads as a marker */
+.fd-thumbs__line::before,
+.fd-thumbs__line::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--color-primary);
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.fd-thumbs__line::before {
+  top: -4px;
+}
+
+.fd-thumbs__line::after {
+  bottom: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-thumb__open,
+  .fd-thumbs__line {
+    transition: none;
+  }
 }
 
 .fd-thumb__x {
