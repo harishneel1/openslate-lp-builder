@@ -97,8 +97,8 @@ import './FeedPosts.css';
 //   │░( Write a comment                     (↑) )░│
 //   └────────────────────────────────────────────┘
 //
-// Writing: one click opens the box, with Cancel and Post; Ctrl or ⌘ Enter
-// posts too. Escape, or Cancel, closes it while it's empty.
+// Writing: one click opens the box, with Cancel and Post (only Post
+// posts; Enter is a new line). Escape, or Cancel, closes it while it's empty.
 // The coach's box has All contracts ▾ beside Cancel: who sees the post.
 // All contracts, or tick one or more of them, by name (ticking one takes
 // All contracts off; taking the last off puts it back). Search contracts
@@ -116,8 +116,9 @@ import './FeedPosts.css';
 // adds or takes off yours), and ☺+ opens the quick row of six. Then
 // Comment (or "3 comments"), which opens its comments under it, on a
 // light grey band: oldest first, each a grey bubble with the name in bold,
-// then "2m · Reply" and its reactions under it; Reply puts their @name in
-// the box. Then the box to write one. Whoever sees a post can comment,
+// then "2m · Reply" and its reactions under it; Reply opens a small box
+// under that comment, and replies sit under it, one level deep (Its
+// comments, below). Then the box to write a new one. Whoever sees a post can comment,
 // even when students can't post; a stopped student sees the box locked.
 // ⋯ on a post: Pin to top (the coach), Edit (its writer: the same box as
 // a new post, with its photos and files), Turn off comments and Delete
@@ -505,10 +506,7 @@ function PostBox({ me, student = null, coach, brand, post = null, onDone }) {
           }}
           onKeyDown={(e) => {
             if (mention.keyDown(e)) return;
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              send();
-            } else if (e.key === 'Escape' && (editing || !filled)) {
+            if (e.key === 'Escape' && (editing || !filled)) {
               onDone();
             }
           }}
@@ -977,7 +975,7 @@ function Post({ post, me, coach, brand, focus }) {
 
       {!post.pending &&
         (talk ? (
-          <Comments post={post} me={me} brand={brand} />
+          <Comments post={post} me={me} brand={brand} focusId={focus?.commentId ?? null} />
         ) : (
           count > 0 && <Comments post={post} me={me} brand={brand} preview onAll={() => setTalk(true)} />
         ))}
@@ -1135,28 +1133,87 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 // comments off, a quiet line in its place; a stopped student's box is
 // greyed and locked.
 //
-// Closed, a post with comments shows a preview on the same band: the
-// coach's latest reply pinned first (when the coach has replied), then the
-// latest other comment, so at most two. With more, "View all 8 comments"
-// above them opens the whole list. Under them, the quick box to write one
-// (not focused on its own). With comments off, or for a student blocked
-// from Feed, the preview has no box; opening all shows why.
+// Replies go one level deep, under the comment they answer, a little in
+// and with a smaller photo:
+//
+//   (PS) ╭ Priya Sharma ─────────╮
+//        │ What time tomorrow?   │
+//        ╰───────────────────────╯
+//        2h · React · Reply
+//          View 2 more replies
+//          (HN) ╭ Harish Neel  Creator ╮
+//               │ @Priya 6 am          │
+//               ╰──────────────────────╯
+//               1h · React · Reply
+//          Replying to Priya Sharma  ✕
+//          ( @Priya Sharma |            (↑) )
+//
+// With two or more, only the latest shows, and "View 2 more replies"
+// above it shows the rest. Reply (on a comment or on one of its replies)
+// opens a small box under that comment, "Replying to <name>" over it, with
+// their @name in it (not your own); ✕, or Escape while it's empty, closes
+// it, and so does sending. The box at the bottom is for a new comment.
+//
+// Closed, a post with comments shows a preview on the same band: top
+// comments only, each with its latest reply. The one the coach last
+// answered (or wrote) comes first, showing the coach's reply under it,
+// then the latest other one, so at most two. With more, "View all 8
+// comments" above them opens the whole list (the count takes in replies).
+// Under them, the quick box to write one (not focused on its own). With
+// comments off, or for a student blocked from Feed, the preview has no
+// box; opening all shows why.
 const PREVIEW = 2;
 
-function previewOf(comments) {
-  const coachIdx = comments.findLastIndex((c) => c.by.kind === 'creator');
-  if (coachIdx < 0) return comments.slice(-PREVIEW);
-  const rest = comments.filter((_, i) => i !== coachIdx).slice(-(PREVIEW - 1));
-  return [comments[coachIdx], ...rest];
+// Top comments with their replies, oldest first
+function threadsOf(comments) {
+  const tops = comments.filter((c) => !c.replyTo || !comments.some((p) => p.id === c.replyTo));
+  return tops.map((top) => ({ top, replies: comments.filter((c) => c.replyTo === top.id) }));
 }
 
-function Comments({ post, me, brand, preview = false, onAll = null }) {
+const lastAt = (t) => Math.max(t.top.at, ...t.replies.map((r) => r.at));
+
+// At most two threads: the one the coach last wrote in first, then the
+// latest other one. In the coach's, the reply shown is the coach's
+function previewOf(comments) {
+  const threads = threadsOf(comments);
+  const coachLast = comments.findLast((c) => c.by.kind === 'creator');
+  const coachThread = coachLast && threads.find((t) => t.top.id === (coachLast.replyTo ?? coachLast.id));
+  const byLatest = (list) => [...list].sort((a, b) => lastAt(a) - lastAt(b));
+  if (!coachThread) return byLatest(threads).slice(-PREVIEW).map((t) => ({ ...t, show: t.replies.at(-1) ?? null }));
+  const coachReply = coachLast.replyTo ? coachLast : coachThread.replies.at(-1) ?? null;
+  const rest = byLatest(threads.filter((t) => t !== coachThread))
+    .slice(-(PREVIEW - 1))
+    .map((t) => ({ ...t, show: t.replies.at(-1) ?? null }));
+  return [{ ...coachThread, show: coachReply }, ...rest];
+}
+
+function Comments({ post, me, brand, preview = false, onAll = null, focusId = null }) {
   const [deleting, setDeleting] = useState(null); // the comment's id
-  const [reply, setReply] = useState(null); // { person, n }: Reply, into the box
+  const [replying, setReplying] = useState(null); // { topId, person, n }: the small box under a comment
+  // Top comments showing all their replies (from the bell, a reply's)
+  const [shown, setShown] = useState(() => {
+    const c = focusId && post.comments.find((x) => x.id === focusId);
+    return new Set(c?.replyTo ? [c.replyTo] : []);
+  });
   const open = canComment(post);
   const locked = me.kind === 'student' && isStopped(me.id);
-  const list = preview ? previewOf(post.comments) : post.comments;
-  const hidden = post.comments.length - list.length;
+  const can = open && !locked;
+  const threads = preview ? previewOf(post.comments) : threadsOf(post.comments).map((t) => ({ ...t, show: null }));
+  // The replies showing under a top comment: all, once asked; else the
+  // latest (in the preview, the one picked for it)
+  const repliesShowing = (t) => (shown.has(t.top.id) ? t.replies : preview ? (t.show ? [t.show] : []) : t.replies.slice(-1));
+  const hidden = post.comments.length - threads.reduce((n, t) => n + 1 + repliesShowing(t).length, 0);
+  const showAll = (id) => setShown((s) => new Set(s).add(id));
+
+  // From the bell, to a reply: show its comment's replies
+  useEffect(() => {
+    const c = focusId && post.comments.find((x) => x.id === focusId);
+    if (c?.replyTo) showAll(c.replyTo);
+  }, [focusId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const replyTo = (topId, person) => setReplying({ topId, person, n: Date.now() });
+  const deletingHas = deleting && post.comments.some((c) => c.replyTo === deleting);
+
   return (
     <section className={`fd-cmts ${preview ? 'fd-cmts--preview' : ''}`} aria-label="Comments">
       {preview && hidden > 0 && (
@@ -1164,23 +1221,71 @@ function Comments({ post, me, brand, preview = false, onAll = null }) {
           View all {post.comments.length} comments
         </button>
       )}
-      {list.length > 0 && (
+      {threads.length > 0 && (
         <ul className="fd-cmts__list">
-          {list.map((c) => (
-            <Comment
-              key={c.id}
-              c={c}
-              post={post}
-              me={me}
-              brand={brand}
-              onReply={open && !locked ? () => setReply({ person: c.by, n: Date.now() }) : null}
-              onDelete={() => setDeleting(c.id)}
-            />
-          ))}
+          {threads.map((t) => {
+            const { top, replies } = t;
+            const list = repliesShowing(t);
+            const more = replies.length - list.length;
+            const boxHere = can && replying?.topId === top.id;
+            return (
+              <li key={top.id} className="fd-thread">
+                <Comment
+                  c={top}
+                  post={post}
+                  me={me}
+                  brand={brand}
+                  onReply={can ? () => replyTo(top.id, top.by) : null}
+                  onDelete={() => setDeleting(top.id)}
+                />
+                {(list.length > 0 || more > 0 || boxHere) && (
+                  <div className="fd-replies">
+                    {more > 0 && (
+                      <button type="button" className="fd-replies__more" onClick={() => showAll(top.id)}>
+                        View {more} more {more === 1 ? 'reply' : 'replies'}
+                      </button>
+                    )}
+                    {list.length > 0 && (
+                      <ul className="fd-replies__list">
+                        {list.map((r) => (
+                          <li key={r.id}>
+                            <Comment
+                              c={r}
+                              post={post}
+                              me={me}
+                              brand={brand}
+                              small
+                              onReply={can ? () => replyTo(top.id, r.by) : null}
+                              onDelete={() => setDeleting(r.id)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {boxHere && (
+                      <CommentBox
+                        key={top.id}
+                        post={post}
+                        me={me}
+                        brand={brand}
+                        reply={replying}
+                        replyTo={top.id}
+                        onSent={() => {
+                          setReplying(null);
+                          showAll(top.id);
+                        }}
+                        onClose={() => setReplying(null)}
+                      />
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {preview ? (
-        open && !locked && <CommentBox post={post} me={me} brand={brand} reply={reply} autoFocus={false} />
+        can && <CommentBox post={post} me={me} brand={brand} autoFocus={false} />
       ) : !open ? (
         <p className="fd-cmts__off">Comments are off</p>
       ) : locked ? (
@@ -1189,7 +1294,7 @@ function Comments({ post, me, brand, preview = false, onAll = null }) {
           Commenting is turned off for you
         </p>
       ) : (
-        <CommentBox post={post} me={me} brand={brand} reply={reply} />
+        <CommentBox post={post} me={me} brand={brand} />
       )}
       {deleting && (
         <ConfirmDialog
@@ -1199,10 +1304,11 @@ function Comments({ post, me, brand, preview = false, onAll = null }) {
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
             sayIf(deleteComment(post.id, deleting, me), 'Comment deleted');
+            if (replying?.topId === deleting) setReplying(null);
             setDeleting(null);
           }}
         >
-          This can’t be undone.
+          {deletingHas ? 'Its replies go with it. ' : ''}This can’t be undone.
         </ConfirmDialog>
       )}
     </section>
@@ -1212,12 +1318,13 @@ function Comments({ post, me, brand, preview = false, onAll = null }) {
 // A comment: the bubble, its reactions as a small pill on the bubble's
 // bottom-right corner, and ⋯ beside the bubble on hover (Delete, for its
 // writer, the coach or the post's writer). Under it: "2m · React · Reply".
-function Comment({ c, post, me, brand, onReply, onDelete }) {
+// small: a reply, with a smaller photo
+function Comment({ c, post, me, brand, onReply, onDelete, small = false }) {
   const react = (emoji) => togglePostReaction(post.id, emoji, me, c.id);
   const reacted = Object.values(c.reactions ?? {}).some((people) => people.length > 0);
   return (
-    <li id={`cmt-${c.id}`} className="fd-cmt">
-      <Photo by={c.by} brand={brand} size={32} />
+    <div id={`cmt-${c.id}`} className={`fd-cmt ${small ? 'fd-cmt--reply' : ''}`}>
+      <Photo by={c.by} brand={brand} size={small ? 24 : 32} />
       <div className="fd-cmt__main">
         <div className="fd-cmt__row">
           <div className={`fd-cmt__bubble ${reacted ? 'fd-cmt__bubble--reacted' : ''}`}>
@@ -1252,7 +1359,7 @@ function Comment({ c, post, me, brand, onReply, onDelete }) {
           )}
         </div>
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -1303,10 +1410,11 @@ function CommentName({ by }) {
 
 // The box to write a comment: the rooms' box (cmm-write), with @mentions.
 // Reply puts the comment's writer's @name at the start, and the caret
-// after what's there
+// after what's there. replyTo: the small box under a comment, with
+// "Replying to <name> ✕" over it; onSent and onClose close it
 const PHONE = '(max-width: 720px)';
 
-function CommentBox({ post, me, brand, reply, autoFocus = true }) {
+function CommentBox({ post, me, brand, reply = null, autoFocus = true, replyTo = null, onSent = null, onClose = null }) {
   const [text, setText] = useState('');
   const box = useRef(null);
   const ready = text.trim().length > 0;
@@ -1335,21 +1443,40 @@ function CommentBox({ post, me, brand, reply, autoFocus = true }) {
 
   const send = () => {
     if (!ready) return;
-    if (createComment(post.id, me, text, mention.picked)) {
+    if (createComment(post.id, me, text, mention.picked, replyTo)) {
       setText('');
       mention.reset();
+      if (onSent) return onSent();
     }
     box.current?.focus();
   };
+  const toYou = reply && isWriter({ by: reply.person }, me);
+  const prefill = reply && !toYou ? `@${reply.person.name}` : ''; // Escape closes it while only this is in it
 
   return (
     <form
-      className="cmm-write"
+      className={`cmm-write ${replyTo ? 'fd-replybox' : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
+      {replyTo && reply && (
+        <p className="fd-replybox__to">
+          <span>
+            {toYou ? (
+              'Replying to your comment'
+            ) : (
+              <>
+                Replying to <b>{reply.person.name}</b>
+              </>
+            )}
+          </span>
+          <button type="button" className="fd-replybox__x" aria-label="Cancel reply" title="Cancel" onClick={onClose}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        </p>
+      )}
       <div className="cmm-write__box">
         {mention.tags}
         <textarea
@@ -1358,14 +1485,16 @@ function CommentBox({ post, me, brand, reply, autoFocus = true }) {
           rows={1}
           value={text}
           maxLength={POST_MAX}
-          placeholder="Write a comment"
-          aria-label="Write a comment"
+          placeholder={replyTo ? 'Write a reply' : 'Write a comment'}
+          aria-label={replyTo ? 'Write a reply' : 'Write a comment'}
           onChange={mention.change}
           onKeyDown={(e) => {
             if (mention.keyDown(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               send();
+            } else if (e.key === 'Escape' && onClose && ['', prefill].includes(text.trim())) {
+              onClose();
             }
           }}
         />

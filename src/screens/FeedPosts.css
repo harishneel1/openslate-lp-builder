@@ -520,6 +520,97 @@
   padding: 0 8px;
 }
 
+/* Replies: under the comment they answer, in line with its bubble */
+.fd-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 0 40px;
+}
+
+.fd-replies__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-replies__more {
+  align-self: flex-start;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #55555b;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-replies__more:hover {
+  color: #141414;
+  text-decoration: underline;
+}
+
+.fd-replies__more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.fd-cmt--reply .fd-cmt__text {
+  font-size: 14px;
+}
+
+/* The small box to reply, with "Replying to Priya ✕" over it */
+.fd-replybox__to {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px 4px;
+  font-size: 12.5px;
+  color: #6b6b72;
+}
+
+.fd-replybox__to b {
+  font-weight: 600;
+  color: #26262b;
+}
+
+.fd-replybox__x {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: #8a8a91;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fd-replybox__x:hover {
+  color: #141414;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.fd-replybox__x:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+.fd-cmts .fd-replybox textarea {
+  font-size: 14px;
+}
+
+@media (max-width: 720px) {
+  .fd-replies {
+    margin-left: 32px;
+  }
+}
+
 /* The rooms' box (ChatParts.jsx), full width */
 .fd-cmts .cmm-write {
   padding: 0;

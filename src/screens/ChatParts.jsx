@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, SmilePlus, Trash2 } from 'lucide-react';
+import { ArrowUp, Reply, SmilePlus, Trash2 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { StudentPhoto } from '../components/AcademyTop';
@@ -38,7 +38,10 @@ import { posterOf } from '../data/team';
 // Under the bubble, each reaction with its count; yours in our orange tint,
 // and clicking it takes yours off (or adds it). Then, when it has replies:
 // the faces of up to three who replied, "2 replies" and when the last came.
-// It opens the replies on the right.
+// It opens the replies on the right. Under the group's last bubble, its
+// time, and "· Reply" beside it while it has none yet (a click opens the
+// replies, as the bubble does); every bubble also has ↩ Reply in its
+// hover bar, beside React.
 // The coach (onRemove given) also has 🗑 on hover: Delete asks first, then
 // "Message removed" takes its place (data/chatRooms.js removeMessage).
 //
@@ -163,6 +166,11 @@ export function Message({ m, followUp = false, last = true, brand, me, onReact, 
               >
                 <SmilePlus size={17} aria-hidden="true" />
               </button>
+              {opens && (
+                <button type="button" className="cmm-msg__act" aria-label="Reply" title="Reply" onClick={onOpen}>
+                  <Reply size={17} aria-hidden="true" />
+                </button>
+              )}
               {picking && (
                 <div className="cmm-pick" role="group" aria-label="Pick a reaction">
                   {REACTIONS.map((emoji) => (
@@ -228,9 +236,19 @@ export function Message({ m, followUp = false, last = true, brand, me, onReact, 
         )}
 
         {last && (
-          <time className="cmm-msg__time" dateTime={new Date(m.at).toISOString()}>
-            {time}
-          </time>
+          <div className="cmm-msg__under">
+            <time className="cmm-msg__time" dateTime={new Date(m.at).toISOString()}>
+              {time}
+            </time>
+            {opens && replies.length === 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button type="button" className="cmm-msg__reply" onClick={onOpen}>
+                  Reply
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
 

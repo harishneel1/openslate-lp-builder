@@ -33,7 +33,9 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 //               contractIds: [...]   who sees it: [] for all contracts
 //               by: { kind: 'creator' | 'team' | 'student', id, name, photo },
 //               reactions: { '👍': [person ids] },
-//               comments: [{ id, at, text, by, reactions }]   oldest first
+//               comments: [{ id, at, text, by, reactions, replyTo }]   oldest first;
+//                 replyTo: the id of the comment it answers (always a
+//                 top-level one: replies go one level deep), or missing
 //               commentsOff: true   no new comments (the ones there stay)
 //               pinnedAt            when the coach pinned it, or missing
 //               editedAt            when its writer last changed it, or missing }],
@@ -61,7 +63,7 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 // the rest, newest first. A pinned post still only shows to its contracts.
 // Its writer can change a post's text and attachments; its writer or the
 // coach can delete it (its comments go with it). A comment: its writer,
-// the coach, or the post's writer can delete it.
+// the coach, or the post's writer can delete it (its replies go with it).
 // Photos: up to 10 on a post, in the order picked (a post can be photos
 // alone). Shrunk in the browser here; the real app uploads them.
 // Stopped students (the coach, from their card): no box, and no
@@ -101,8 +103,10 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 // canComment(post) → true when comments are on
 // canTurnOffComments(post, who) → true for the coach, and for its writer
 // setCommentsOff(postId, off, who) → true when it saved
-// createComment(postId, by, text) → the comment, or null when it's empty,
-//   comments are off, or it didn't save
+// createComment(postId, by, text, mentions, replyTo) → the comment, or null
+//   when it's empty, comments are off, or it didn't save. replyTo: the
+//   comment it answers; a reply to a reply goes under the same top comment
+// repliesOf(post, commentId) → the replies under a comment, oldest first
 // isWriter(item, who) → true when they wrote the post or comment
 // canPin(who), setPinned(postId, on, who) → true when it saved
 // editPost(postId, text, who, contractIds, mentions, { photos, files }) →
@@ -188,7 +192,7 @@ const isSample = (p) => String(p.id).startsWith('sample-');
 // The sample posts change as the screens grow (contracts, comments); older
 // copies are swapped for the new ones, keeping the switch and any posts
 // written since
-const SAMPLE_VERSION = 3;
+const SAMPLE_VERSION = 4;
 
 function readOrSample() {
   const data = read();
@@ -313,12 +317,21 @@ export function setCommentsOff(postId, off, who) {
   return save(data);
 }
 
-export function createComment(postId, by, text, mentions = []) {
+export const repliesOf = (post, commentId) => post.comments.filter((c) => c.replyTo === commentId);
+
+export function createComment(postId, by, text, mentions = [], replyTo = null) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
   if (!clean.trim()) return null;
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
   if (!post || !canComment(post) || post.pending || (by.kind === 'student' && isStopped(by.id))) return null;
+  // One level deep: a reply to a reply goes under its top comment
+  let parent = null;
+  if (replyTo) {
+    parent = post.comments.find((c) => c.id === replyTo);
+    if (parent?.replyTo) parent = post.comments.find((c) => c.id === parent.replyTo);
+    if (!parent) return null;
+  }
   const poster = posterOf(by);
   const comment = {
     id: newId('cmt'),
@@ -327,6 +340,7 @@ export function createComment(postId, by, text, mentions = []) {
     mentions: mentionsIn(clean, mentions),
     by: { kind: poster.kind, id: poster.id, name: poster.name, photo: poster.photo ?? null },
     reactions: {},
+    ...(parent ? { replyTo: parent.id } : {}),
   };
   post.comments = [...post.comments, comment];
   return save(data) ? comment : null;
@@ -395,7 +409,7 @@ export function deleteComment(postId, commentId, who) {
   const post = data.posts.find((p) => p.id === postId);
   const comment = post?.comments.find((c) => c.id === commentId);
   if (!comment || !canDeleteComment(post, comment, who)) return false;
-  post.comments = post.comments.filter((c) => c.id !== commentId);
+  post.comments = post.comments.filter((c) => c.id !== commentId && c.replyTo !== commentId);
   return save(data);
 }
 
@@ -613,12 +627,14 @@ function sampleFeed() {
     contractIds,
     by,
     reactions,
-    comments: comments.map(([who, ago, words, likes = {}], i) => ({
+    // [who, hours ago, text, reactions, the number of the comment it replies to]
+    comments: comments.map(([who, ago, words, likes = {}, replyTo = 0], i) => ({
       id: `sample-cmt-${n}-${i + 1}`,
       at: now - ago * hour,
       text: words,
       by: who,
       reactions: likes,
+      ...(replyTo ? { replyTo: `sample-cmt-${n}-${replyTo}` } : {}),
     })),
   });
 
@@ -634,7 +650,7 @@ function sampleFeed() {
         [],
         [
           [priya, 1.5, 'Starting tomorrow. Putting my phone in the other room tonight 😄', { '😂': ids(rahul) }],
-          [creator, 1, 'That’s the trick, Priya.'],
+          [creator, 1, 'That’s the trick, Priya.', {}, 1],
         ],
       ),
       post(
