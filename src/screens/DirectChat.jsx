@@ -90,6 +90,7 @@ export default function DirectChat({ dm, me, student, brand, onBack }) {
                   key={m.id}
                   m={m}
                   followUp={isFollowUp(day.messages[i - 1], m)}
+                  last={!isFollowUp(m, day.messages[i + 1])}
                   brand={brand}
                   me={me}
                   onReact={(emoji) => toggleDmReaction(dm.id, m.id, emoji, me)}

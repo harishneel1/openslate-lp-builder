@@ -6,22 +6,36 @@ import { StudentPhoto } from '../components/AcademyTop';
 import { REACTIONS } from '../data/chatRooms';
 import { MentionText, useMentions } from './Mentions';
 import { usePerson } from './personContext';
+import { posterOf } from '../data/team';
 
 // ------------------------------------------------------------
 // The parts a room and its replies share (CommunityMessages.jsx,
 // ChatReplies.jsx): a message, the box to write in, and how times read.
 //
-// A message:
-//   (PS) Priya Sharma  11:40 am                            [😊+]  ← on hover
-//        Thanks Harish! Excited to be here.
-//        [👍 3] [🎉 1]                                 ← reactions
-//        (HN)(PS) 2 replies  Last reply 3h ago         ← its replies
+// A message, as a bubble. Other people's on the left, in white, with their
+// picture and name (each person's name in its own colour); yours on the
+// right, in our soft orange, with no picture or name:
+//
+//   (PS) Priya Sharma                                    ← name, once
+//        ╭───────────────────────────╮ [😊+]             ← on hover
+//        │ Thanks Harish! Excited.   │
+//        ╰───────────────────────────╯
+//        [👍 3]  (HN) 2 replies  Last reply 3h ago     ← reactions, replies
+//        11:40 am                                     ← once, under the group
+//                                   ╭──────────────────╮
+//                                   │ Welcome, Priya!  │   ← yours
+//                                   ╰──────────────────╯
+//                                              11:42 am
+//
+// Someone's messages within 5 minutes of each other join into one group:
+// the name and picture on the first, the time under the last, and the
+// corners between them tucked in. Hover a bubble for its own time.
 //
 // One click anywhere on the message opens its replies on the right (when
 // it has some, or they may reply: data/chatRooms.js canReply); Enter does
-// the same from the keyboard. On hover, a small React button on its top
-// right opens the quick row of six; picking one adds yours, or takes it off.
-// Under the text, each reaction with its count; yours in our orange tint,
+// the same from the keyboard. On hover, a small React button beside the
+// bubble opens the quick row of six; picking one adds yours, or takes it off.
+// Under the bubble, each reaction with its count; yours in our orange tint,
 // and clicking it takes yours off (or adds it). Then, when it has replies:
 // the faces of up to three who replied, "2 replies" and when the last came.
 // It opens the replies on the right.
@@ -29,7 +43,7 @@ import { usePerson } from './personContext';
 // "Message removed" takes its place (data/chatRooms.js removeMessage).
 //
 // m: the message; followUp: under the same person's last one (no picture
-// or name); me ({ kind, id }); brand (the coach's logo)
+// or name); last: the last of its group (its time shows under it); me ({ kind, id }); brand (the coach's logo)
 // onReact(emoji); onOpen(): opens its replies (null in the replies panel,
 // which shows them already); canReply: they may reply, so a click opens
 // the replies even before there are any; onRemove(): the coach's 🗑, or
@@ -49,8 +63,10 @@ export function Photo({ by, brand, size = 36 }) {
   );
 }
 
-export function Message({ m, followUp = false, brand, me, onReact, onOpen = null, canReply = false, onRemove = null }) {
+export function Message({ m, followUp = false, last = true, brand, me, onReact, onOpen = null, canReply = false, onRemove = null }) {
   const creator = m.by.kind === 'creator';
+  // Yours sit on the right, in our soft orange, with no picture or name
+  const mine = m.by.kind === posterOf(me).kind && m.by.id === posterOf(me).id;
   const time = messageTime(m.at);
   const [picking, setPicking] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -81,46 +97,97 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
     };
   }, [picking]);
 
+  const classes = [
+    'cmm-msg',
+    mine ? 'cmm-msg--mine' : 'cmm-msg--theirs',
+    followUp && 'cmm-msg--more',
+    !last && 'cmm-msg--joined',
+    picking && 'cmm-msg--picking',
+    opens && 'cmm-msg--opens',
+  ].filter(Boolean);
+
   return (
     <article
       ref={wrap}
-      className={`cmm-msg ${followUp ? 'cmm-msg--more' : ''} ${picking ? 'cmm-msg--picking' : ''} ${opens ? 'cmm-msg--opens' : ''}`}
+      className={classes.join(' ')}
       onClick={click}
       tabIndex={opens ? 0 : undefined}
       onKeyDown={(e) => opens && e.key === 'Enter' && e.target === e.currentTarget && onOpen()}
     >
-      <div className="cmm-msg__side">
-        {followUp ? (
-          <time className="cmm-msg__hover-time" dateTime={new Date(m.at).toISOString()}>
-            {time.replace(/\s?[ap]m$/, '')}
-          </time>
-        ) : person ? (
-          <span className="cmm-person" {...person} tabIndex={-1}>
-            <Photo by={m.by} brand={brand} />
-          </span>
-        ) : (
-          <Photo by={m.by} brand={brand} />
-        )}
-      </div>
+      {!mine && (
+        <div className="cmm-msg__side">
+          {followUp ? null : person ? (
+            <span className="cmm-person" {...person} tabIndex={-1}>
+              <Photo by={m.by} brand={brand} size={32} />
+            </span>
+          ) : (
+            <Photo by={m.by} brand={brand} size={32} />
+          )}
+        </div>
+      )}
       <div className="cmm-msg__body">
-        {!followUp && (
+        {!followUp && !mine && (
           <p className="cmm-msg__head">
-            <span className={`cmm-msg__who ${person ? 'cmm-person' : ''}`} {...(person ?? {})} aria-label={undefined}>
+            <span
+              className={`cmm-msg__who ${person ? 'cmm-person' : ''}`}
+              style={{ color: nameColour(m.by) }}
+              {...(person ?? {})}
+              aria-label={undefined}
+            >
               {m.by.name}
             </span>
             {creator && <span className="cmm-msg__tag">Creator</span>}
-            <time className="cmm-msg__time" dateTime={new Date(m.at).toISOString()}>
-              {time}
-            </time>
           </p>
         )}
-        {m.removed ? (
-          <p className="cmm-msg__text cmm-msg__text--removed">Message removed</p>
-        ) : (
-          <p className="cmm-msg__text">
-            <MentionText text={m.text} mentions={m.mentions} />
-          </p>
-        )}
+
+        <div className="cmm-msg__row">
+          {m.removed ? (
+            <p className="cmm-msg__text cmm-msg__text--removed" title={time}>
+              Message removed
+            </p>
+          ) : (
+            <p className="cmm-msg__text" title={time}>
+              <MentionText text={m.text} mentions={m.mentions} me={posterOf(me)} />
+            </p>
+          )}
+
+          {!m.removed && (
+            <div className="cmm-msg__bar" role="toolbar" aria-label="Message actions">
+              <button
+                type="button"
+                className="cmm-msg__act"
+                aria-label="React"
+                aria-expanded={picking}
+                title="React"
+                onClick={() => setPicking((o) => !o)}
+              >
+                <SmilePlus size={17} aria-hidden="true" />
+              </button>
+              {picking && (
+                <div className="cmm-pick" role="group" aria-label="Pick a reaction">
+                  {REACTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      className="cmm-pick__one"
+                      onClick={() => {
+                        onReact(emoji);
+                        setPicking(false);
+                      }}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {onRemove && (
+                <button type="button" className="cmm-msg__act" aria-label="Delete message" title="Delete" onClick={() => setRemoving(true)}>
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {reactions.length > 0 && (
           <ul className="cmm-reacts" aria-label="Reactions">
@@ -159,44 +226,13 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
             <span className="cmm-replies__when">Last reply {ago(replies.at(-1).at)}</span>
           </button>
         )}
-      </div>
 
-      {!m.removed && (
-        <div className="cmm-msg__bar" role="toolbar" aria-label="Message actions">
-          <button
-            type="button"
-            className="cmm-msg__act"
-            aria-label="React"
-            aria-expanded={picking}
-            title="React"
-            onClick={() => setPicking((o) => !o)}
-          >
-            <SmilePlus size={17} aria-hidden="true" />
-          </button>
-          {picking && (
-            <div className="cmm-pick" role="group" aria-label="Pick a reaction">
-              {REACTIONS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  className="cmm-pick__one"
-                  onClick={() => {
-                    onReact(emoji);
-                    setPicking(false);
-                  }}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-          )}
-          {onRemove && (
-            <button type="button" className="cmm-msg__act" aria-label="Delete message" title="Delete" onClick={() => setRemoving(true)}>
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
+        {last && (
+          <time className="cmm-msg__time" dateTime={new Date(m.at).toISOString()}>
+            {time}
+          </time>
+        )}
+      </div>
 
       {removing && (
         <ConfirmDialog
@@ -214,6 +250,17 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
       )}
     </article>
   );
+}
+
+// Each person's name in a room keeps one colour, so people are easy to tell
+// apart; the coach's in our orange. All dark enough to read on white.
+const NAME_COLOURS = ['#a51d52', '#1a5a92', '#1f6b35', '#6d3fb0', '#0f6a6a', '#8a5a00', '#b0306f', '#3f51b5'];
+function nameColour(by) {
+  if (by.kind === 'creator' || by.kind === 'team') return '#b4520c';
+  const key = `${by.kind}-${by.id}`;
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return NAME_COLOURS[h % NAME_COLOURS.length];
 }
 
 // Up to three of the people who replied, newest first, one each
@@ -347,6 +394,7 @@ export function byDay(messages) {
 
 export const isFollowUp = (prev, m) =>
   Boolean(prev) &&
+  Boolean(m) &&
   !(prev.replies?.length > 0) &&
   prev.by.kind === m.by.kind &&
   prev.by.id === m.by.id &&

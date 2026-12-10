@@ -74,6 +74,7 @@ export default function ChatReplies({ room, messageId, me, brand, onClose }) {
             key={x.id}
             m={x}
             followUp={isFollowUp(message.replies[i - 1], x)}
+            last={!isFollowUp(x, message.replies[i + 1])}
             brand={brand}
             me={me}
             onReact={react(x.id)}

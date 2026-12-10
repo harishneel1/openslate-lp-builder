@@ -1,6 +1,7 @@
 /* Community → Messages (CommunityMessages.jsx): the rooms on the left, the
-   open one on the right, filling the page under the top bar. White, split
-   by hairlines, our orange kept for the send button and the Creator tag. */
+   open one on the right, filling the page under the top bar. The list and
+   headers white; the chat itself on a soft warm grey, in bubbles: others'
+   white on the left, yours our soft orange on the right. */
 .cmm {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
@@ -88,7 +89,7 @@
 }
 
 .cmm-find__search input:hover {
-  border-color: #d2d2d6;
+  border-color: #d6cdc3;
 }
 
 .cmm-find__search input:focus-visible {
@@ -271,11 +272,14 @@
 }
 
 /* ---------- The room ---------- */
+/* The open chat: a soft warm grey behind the bubbles, so white ones stand
+   out and the page isn't all white; the header stays white */
 .cmm-room {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: #f5f3f0;
 }
 
 .cmm-room__head {
@@ -285,6 +289,7 @@
   gap: 8px;
   height: 66px;
   padding: 0 24px;
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -432,51 +437,44 @@
   }
 }
 
-/* A day: its pill stays at the top while you scroll through it */
+/* A day: a thin line with its name in the middle */
 .cmm-day {
   position: relative;
 }
 
 .cmm-day__pill {
-  position: sticky;
-  top: 10px;
-  z-index: var(--z-raised);
   display: flex;
-  justify-content: center;
-  margin: 14px 0 6px;
-  pointer-events: none;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 24px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #7a7067;
 }
 
-.cmm-day__pill span {
-  padding: 3px 11px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #6b6b72;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid #ececef;
-  border-radius: var(--radius-pill);
-  backdrop-filter: blur(6px);
+.cmm-day__pill::before,
+.cmm-day__pill::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e4ddd5;
 }
 
-/* A message: picture on the left, name and time over what they said */
+/* A message, as a bubble: others' on the left with their picture, yours
+   on the right. A group's bubbles sit close; a new person starts a gap. */
 .cmm-msg {
   position: relative;
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  column-gap: 12px;
-  margin: 6px 12px 0;
-  padding: 6px 12px 4px;
-  border-radius: var(--radius-md);
-  transition: background 0.1s;
+  display: flex;
+  gap: 10px;
+  margin: 12px 24px 0;
 }
 
 .cmm-msg--more {
-  margin-top: 0;
-  padding-top: 2px;
+  margin-top: 3px;
 }
 
-.cmm-msg:hover {
-  background: #f8f8f9;
+.cmm-msg--mine {
+  justify-content: flex-end;
 }
 
 /* One click on the message opens its replies */
@@ -486,82 +484,117 @@
 
 .cmm-msg--opens:focus-visible {
   outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
+  outline-offset: 2px;
+  border-radius: 12px;
 }
 
 .cmm-msg__side {
-  display: flex;
-  justify-content: center;
+  flex: none;
+  width: 32px;
+  padding-top: 20px; /* level with the first bubble, under the name */
 }
 
 .cmm-msg__logo .brd-mark {
   border-radius: 50%;
 }
 
-/* A follow-up's time, only on hover, in the gap where the picture would be */
-.cmm-msg__hover-time {
-  padding-top: 3px;
-  font-size: 11px;
-  color: #9a9aa1;
-  visibility: hidden;
+.cmm-msg__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: min(600px, 78%);
 }
 
-.cmm-msg:hover .cmm-msg__hover-time {
-  visibility: visible;
+.cmm-msg--mine .cmm-msg__body {
+  align-items: flex-end;
 }
 
 .cmm-msg__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
+  padding: 0 4px 3px;
 }
 
 .cmm-msg__who {
   overflow: hidden;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: #141414;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .cmm-msg__tag {
-  align-self: center;
-  padding: 1px 8px;
-  font-size: 11px;
+  flex: none;
+  padding: 0 7px;
+  font-size: 10.5px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 17px;
   color: #b4520c;
   background: var(--color-primary-tint);
   border-radius: var(--radius-pill);
 }
 
-.cmm-msg__time {
-  flex: none;
-  font-size: 11.5px;
-  color: #9a9aa1;
+/* The bubble and, on hover, its actions beside it */
+.cmm-msg__row {
+  position: relative;
+  display: flex;
+  max-width: 100%;
 }
 
 .cmm-msg__text {
-  margin-top: 1px;
-  font-size: 15px;
-  line-height: 1.6;
-  color: #26262b;
+  min-width: 0;
+  padding: 8px 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #1f1f1f;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  background: var(--color-surface);
+  border: 1px solid #ebe6e0;
+  border-radius: 18px;
+}
+
+.cmm-msg--mine .cmm-msg__text {
+  color: #2a1c12;
+  background: #fde4cf;
+  border-color: #f9d6b9;
+}
+
+/* A group's corners tuck in where its bubbles meet */
+.cmm-msg--theirs.cmm-msg--more .cmm-msg__text {
+  border-top-left-radius: 6px;
+}
+
+.cmm-msg--theirs.cmm-msg--joined .cmm-msg__text {
+  border-bottom-left-radius: 6px;
+}
+
+.cmm-msg--mine.cmm-msg--more .cmm-msg__text {
+  border-top-right-radius: 6px;
+}
+
+.cmm-msg--mine.cmm-msg--joined .cmm-msg__text {
+  border-bottom-right-radius: 6px;
 }
 
 /* Removed by the coach: quiet, in place of the text */
-.cmm-msg__text--removed {
+.cmm-msg__text--removed,
+.cmm-msg--mine .cmm-msg__text--removed {
   font-style: italic;
-  color: #9a9aa1;
+  color: #8a8178;
+  background: transparent;
+  border-style: dashed;
+  border-color: #ddd5cc;
 }
 
 /* Links: underlined in the text's own colour, our orange on hover */
 .cmm-msg__text .linked-text__link {
   color: inherit;
-  text-decoration-color: #c9c9ce;
+  text-decoration-color: #c9bfb4;
 }
 
 .cmm-msg__text a.linked-text__link:hover {
@@ -569,16 +602,39 @@
   text-decoration-color: currentColor;
 }
 
-/* ---------- On hover: react, reply ----------
-   A small white bar on the message's top right, as TagMango's */
+/* @names: bold in our orange; you, when named, on a light highlight */
+.cmm-msg__text .mn-name {
+  color: #b4520c;
+}
+
+.cmm-msg--mine .cmm-msg__text .mn-name {
+  color: #8f3d08;
+}
+
+.cmm-msg__text .mn-name--me {
+  padding: 0 4px;
+  background: #fdebdc;
+  border-radius: 5px;
+}
+
+/* Once, under the group */
+.cmm-msg__time {
+  padding: 4px 6px 0;
+  font-size: 11.5px;
+  color: #7a7067;
+}
+
+/* ---------- On hover: react, delete ----------
+   A small white bar beside the bubble */
 .cmm-msg__bar {
   position: absolute;
-  top: -14px;
-  right: 12px;
+  top: 50%;
+  left: calc(100% + 6px);
   z-index: var(--z-raised);
   display: flex;
+  transform: translateY(-50%);
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 10px;
@@ -595,9 +651,13 @@
   pointer-events: auto;
 }
 
+.cmm-msg--mine .cmm-msg__bar {
+  right: calc(100% + 6px);
+  left: auto;
+}
+
 .cmm-msg--picking {
   z-index: var(--z-dropdown);
-  background: #fafafa;
 }
 
 .cmm-msg__act {
@@ -619,10 +679,10 @@
   background: #f2f2f4;
 }
 
-/* The quick row of six, above the bar */
+/* The quick row of six, above the bar, opening towards the middle */
 .cmm-pick {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: calc(100% + 6px);
   display: flex;
   gap: 2px;
@@ -631,6 +691,11 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.cmm-msg--mine .cmm-pick {
+  right: 0;
+  left: auto;
 }
 
 .cmm-pick__one {
@@ -709,8 +774,8 @@
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  margin: 4px 0 2px -6px;
-  padding: 4px 8px 4px 6px;
+  margin: 2px 0 0 -6px;
+  padding: 3px 8px 3px 6px;
   font: inherit;
   font-size: 13px;
   color: inherit;
@@ -761,7 +826,10 @@
 }
 
 /* ---------- The replies panel (ChatReplies.jsx) ----------
-   Room info's place and frame (ChatRoomInfo.css) */
+   A side panel, white like Room info (ChatRoomInfo.css), so it reads as a
+   panel and not a second chat. One background all the way down: the
+   message on top, a "2 replies" line, then the replies. Others' bubbles
+   take the chat's soft grey here, so they still show on white. */
 .crp {
   display: flex;
   flex-direction: column;
@@ -773,45 +841,61 @@
 .crp__talk {
   flex: 1;
   min-height: 0;
-  padding-bottom: 12px;
+  padding: 4px 0 12px;
   overflow-y: auto;
 }
 
-.crp__first {
-  padding: 8px 0 10px;
-  background: #fafafa;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.crp__first .cmm-msg:hover {
-  background: none;
-}
-
 .crp .cmm-msg {
-  margin-right: 8px;
-  margin-left: 8px;
+  margin-right: 16px;
+  margin-left: 16px;
 }
 
+/* No room beside a bubble in this narrow panel: the react bar sits on the
+   bubble's top corner, and the row of six opens inwards */
 .crp .cmm-msg__bar {
-  right: 16px;
+  top: -18px;
+  right: 4px;
+  left: auto;
+  transform: none;
 }
 
-/* "2 replies" and a hairline */
+.crp .cmm-msg--mine .cmm-msg__bar {
+  right: auto;
+  left: 4px;
+}
+
+.crp .cmm-msg--theirs .cmm-pick {
+  right: 0;
+  left: auto;
+}
+
+.crp .cmm-msg--mine .cmm-pick {
+  right: auto;
+  left: 0;
+}
+
+.crp .cmm-msg--theirs .cmm-msg__text {
+  background: #f5f3f0;
+  border-color: #f5f3f0;
+}
+
+/* "2 replies", centred on a hairline, like the day lines in the chat */
 .crp__count {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 14px 20px 6px;
+  gap: 12px;
+  margin: 18px 16px 4px;
   font-size: 12px;
-  font-weight: 600;
-  color: #8a8a91;
+  font-weight: 500;
+  color: #7a7067;
 }
 
+.crp__count::before,
 .crp__count::after {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--color-border);
+  background: #e4ddd5;
 }
 
 .crp .cmm-write {
@@ -873,7 +957,8 @@
 .cmm-only--student {
   margin: 8px 24px 20px;
   padding: 14px 16px;
-  background: #f7f7f8;
+  background: var(--color-surface);
+  border: 1px solid #e6e0d9;
   border-radius: var(--radius-md);
 }
 
@@ -887,21 +972,21 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 6px 6px 6px 18px;
+  padding: 7px 7px 7px 18px;
   background: var(--color-surface);
-  border: 1px solid #e2e2e5;
-  border-radius: 24px;
-  box-shadow: 0 2px 10px rgba(17, 17, 17, 0.05);
+  border: 1px solid #e6e0d9;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(60, 40, 20, 0.06);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .cmm-write__box:hover {
-  border-color: #d2d2d6;
+  border-color: #d6cdc3;
 }
 
 .cmm-write__box:focus-within {
   border-color: #f1b483;
-  box-shadow: 0 0 0 3px var(--color-primary-tint), 0 2px 10px rgba(17, 17, 17, 0.05);
+  box-shadow: 0 0 0 3px var(--color-primary-tint), 0 4px 14px rgba(60, 40, 20, 0.06);
 }
 
 .cmm-write textarea {
@@ -934,7 +1019,7 @@
   color: #fff;
   background: var(--color-primary);
   border: 0;
-  border-radius: 50%;
+  border-radius: 12px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
@@ -1070,8 +1155,36 @@
   }
 
   .cmm-msg {
-    margin-right: 4px;
-    margin-left: 4px;
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+
+  .cmm-msg__body {
+    max-width: 85%;
+  }
+
+  /* No room beside the bubble on a phone: the bar sits on its top corner */
+  .cmm-msg__bar,
+  .cmm-msg--mine .cmm-msg__bar {
+    top: -18px;
+    right: 4px;
+    left: auto;
+    transform: none;
+  }
+
+  .cmm-msg--mine .cmm-msg__bar {
+    right: auto;
+    left: 4px;
+  }
+
+  .cmm-msg--theirs .cmm-pick {
+    right: 0;
+    left: auto;
+  }
+
+  .cmm-msg--mine .cmm-pick {
+    right: auto;
+    left: 0;
   }
 
   .cmm-write {

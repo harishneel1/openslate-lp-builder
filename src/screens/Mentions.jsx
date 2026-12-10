@@ -167,13 +167,15 @@ export function useMentions({ box, text, setText, people, brand, tags = false, p
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function MentionText({ text, mentions, bare = false }) {
+export function MentionText({ text, mentions, bare = false, me = null }) {
   const named = [...new Set((mentions ?? []).map((m) => m.name))].sort((a, b) => b.length - a.length);
+  // me (the chat's reader, optional): an @ of them is marked, to stand out
+  const mineNames = new Set((mentions ?? []).filter((m) => me && m.kind === me.kind && m.id === me.id).map((m) => m.name));
   if (named.length === 0) return <LinkedText text={text} bare={bare} />;
   const parts = String(text).split(new RegExp(`(@(?:${named.map(escape).join('|')}))`, 'g'));
   return parts.map((part, i) =>
     i % 2 === 1 ? (
-      <span key={i} className="mn-name">
+      <span key={i} className={`mn-name ${mineNames.has(part.slice(1)) ? 'mn-name--me' : ''}`}>
         {part}
       </span>
     ) : (

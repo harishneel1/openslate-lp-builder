@@ -455,9 +455,18 @@ function dmPreview(message, me, other) {
 const samePoster = (a, b) => a.kind === b.kind && a.id === b.id;
 
 // "1 member", "128 members": everyone in it, the coach included
-function members(room) {
-  const n = participantsOf(room).length;
-  return `${n} ${n === 1 ? 'member' : 'members'}`;
+// Who's in it, by first name: "Ananya, Karthik, Priya and 12 others",
+// with "You" last when it's short
+function members(room, me) {
+  const mine = posterOf(me);
+  const people = participantsOf(room);
+  const others = people.filter((p) => !(p.kind === me.kind && p.id === me.id) && !(p.kind === mine.kind && p.id === mine.id));
+  const n = people.length;
+  if (others.length === 0) return `${n} ${n === 1 ? 'member' : 'members'}`;
+  const names = others.slice(0, 3).map((p) => firstName(p.name));
+  const rest = others.length - names.length;
+  if (rest > 0) return `${names.join(', ')} and ${rest} ${rest === 1 ? 'other' : 'others'}`;
+  return `${names.join(', ')} and You`;
 }
 
 // "You: Thanks!", "Priya: Thanks!" (first names, to fit)
@@ -510,7 +519,7 @@ function Room({ room, me, brand, onBack, infoOpen, onInfo, onThread }) {
           <RoomPhoto room={room} size={40} />
           <span className="cmm-room__title">
             <h2 className="cmm-room__name">{room.name}</h2>
-            <span className="cmm-room__people">{members(room)}</span>
+            <span className="cmm-room__people">{members(room, me)}</span>
           </span>
         </button>
         <button
@@ -543,6 +552,7 @@ function Room({ room, me, brand, onBack, infoOpen, onInfo, onThread }) {
                   key={m.id}
                   m={m}
                   followUp={isFollowUp(day.messages[i - 1], m)}
+                  last={!isFollowUp(m, day.messages[i + 1])}
                   brand={brand}
                   me={me}
                   onReact={react(m.id)}
