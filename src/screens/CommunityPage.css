@@ -637,50 +637,68 @@
   min-width: 0;
 }
 
+/* Plain text, no background: grey "Who can post:", then the choice now in
+   bold orange with a dotted underline (the underline says "click me") */
 .cm-who__chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   max-width: 100%;
-  height: 34px;
-  padding: 0 10px 0 14px;
+  padding: 2px 0;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 15px;
   color: #141414;
-  background: #f2f2f4;
+  background: none;
   border: 0;
-  border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: background 0.15s;
-}
-
-.cm-who__chip:hover,
-.cm-who__chip[aria-expanded='true'] {
-  background: #e9e9ec;
 }
 
 .cm-who__chip:focus-visible {
   outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 
 .cm-who__chip svg {
   flex: none;
-  color: #6b6b72;
+  color: var(--color-primary);
+  transition: transform 0.15s;
 }
 
-/* "Who can post:" in grey, the choice now in bold */
+.cm-who__chip[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* "Who can post:" in grey, the choice now in bold orange */
 .cm-who__ask {
   flex: none;
   font-weight: 500;
   color: #6b6b72;
 }
 
+/* The choice: dark, medium weight, with a thin orange underline */
 .cm-who__now {
   overflow: hidden;
   font-weight: 600;
+  line-height: 1.6;
+  color: #141414;
+  text-decoration: underline;
+  text-decoration-color: var(--color-primary);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color 0.15s;
+}
+
+/* Orange text only when students' posts wait for your approval */
+.cm-who__now--attn {
+  color: #b4520c;
+}
+
+.cm-who__chip:hover .cm-who__now,
+.cm-who__chip[aria-expanded='true'] .cm-who__now {
+  text-decoration-thickness: 2px;
 }
 
 .cm-who__pop {

@@ -65,7 +65,7 @@ export default function WhoCanPost() {
         onClick={() => setOpen((o) => !o)}
       >
         <span className="cm-who__ask">Who can post:</span>
-        <span className="cm-who__now">{now.label}</span>
+        <span className={`cm-who__now ${picked === 'approve' ? 'cm-who__now--attn' : ''}`}>{now.label}</span>
         <ChevronDown size={15} aria-hidden="true" />
       </button>
       {open && (
