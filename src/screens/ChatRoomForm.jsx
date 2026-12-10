@@ -3,6 +3,7 @@ import { ImagePlus, X } from 'lucide-react';
 import ContractPicker from '../components/ContractPicker';
 import { ROOM_NAME_MAX, createRoom, newRoomId, updateRoom } from '../data/chatRooms';
 import { readPhoto } from '../utils/readPhoto';
+import { say } from './communityToast';
 import './ChatRoomForm.css';
 
 // ------------------------------------------------------------
@@ -66,8 +67,10 @@ export default function ChatRoomForm({ room = null, onDone, onCancel }) {
     if (!ready) return;
     const fields = { name, photo, contractIds };
     const ok = room ? updateRoom(id, fields) : createRoom({ id, ...fields }) !== null;
-    if (ok) onDone(id);
-    else setFailed(true);
+    if (ok) {
+      say(room ? 'Changes saved' : `${name.trim()} created`);
+      onDone(id);
+    } else setFailed(true);
   };
 
   return (

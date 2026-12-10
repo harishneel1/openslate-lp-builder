@@ -83,7 +83,7 @@ export default function PersonCard({ person, anchor, me, student, brand, onMessa
           Message
         </button>
       ) : (
-        <p className="pcard__off">Private messages are turned off</p>
+        <p className="pcard__off">Direct messages between students are off</p>
       )}
       {onViewCustomer && (
         <button type="button" className="pcard__customer" onClick={onViewCustomer}>

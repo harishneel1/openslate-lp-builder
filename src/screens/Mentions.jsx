@@ -23,7 +23,8 @@ import './Mentions.css';
 //   after the box (inside something position: relative); picked: who to
 //   save with the text; reset() after sending. people: a function, asked
 //   when @ is typed (none: no @mentions)
-// MentionText({ text, mentions }): the text, with each @name in orange
+// MentionText({ text, mentions, bare }): the text, with each @name in
+//   orange and semi-bold, and its links clickable (bare: google.com too)
 // ------------------------------------------------------------
 
 const SHOWN = 6;
@@ -137,9 +138,9 @@ export function useMentions({ box, text, setText, people, brand }) {
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function MentionText({ text, mentions }) {
+export function MentionText({ text, mentions, bare = false }) {
   const named = [...new Set((mentions ?? []).map((m) => m.name))].sort((a, b) => b.length - a.length);
-  if (named.length === 0) return <LinkedText text={text} />;
+  if (named.length === 0) return <LinkedText text={text} bare={bare} />;
   const parts = String(text).split(new RegExp(`(@(?:${named.map(escape).join('|')}))`, 'g'));
   return parts.map((part, i) =>
     i % 2 === 1 ? (
@@ -147,7 +148,7 @@ export function MentionText({ text, mentions }) {
         {part}
       </span>
     ) : (
-      <LinkedText key={i} text={part} />
+      <LinkedText key={i} text={part} bare={bare} />
     ),
   );
 }

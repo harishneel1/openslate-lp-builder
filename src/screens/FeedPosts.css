@@ -57,6 +57,28 @@
   color: #8a8a91;
 }
 
+/* A stopped student: the box greyed, locked */
+.fd-write--locked,
+.fd-write--locked:hover {
+  background: #f7f7f8;
+  border-color: #ececef;
+}
+
+.fd-write--locked .fd-write__open {
+  cursor: not-allowed;
+}
+
+.fd-write--locked .fd-write__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #9a9aa1;
+}
+
+.fd-write--locked .fd-write__open > :first-child {
+  opacity: 0.55;
+}
+
 .fd-write__top {
   position: relative;
   display: flex;
@@ -147,6 +169,7 @@
 }
 
 .fd-post {
+  scroll-margin-top: 16px;
   padding: 18px 20px 16px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -181,6 +204,21 @@
 .fd-post__meta {
   font-size: 13px;
   color: #8a8a91;
+}
+
+/* Who sees it, cut short: every contract whole, one a line, on hover */
+.fd-post__aud {
+  cursor: default;
+  border-radius: 4px;
+}
+
+.fd-post__aud[data-tip]::after {
+  white-space: pre-line;
+}
+
+.fd-post__aud:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .fd-post__text {
@@ -272,16 +310,19 @@
 }
 
 /* ---------- Its comments ---------- */
+/* A light grey band under the divider, to the card's edges */
 .fd-cmts {
-  margin-top: 14px;
-  padding-top: 16px;
+  margin: 14px -20px -16px;
+  padding: 16px 20px;
+  background: #fafafa;
   border-top: 1px solid #f0f0f2;
+  border-radius: 0 0 calc(var(--radius-lg, 16px) - 1px) calc(var(--radius-lg, 16px) - 1px);
 }
 
 .fd-cmts__list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
@@ -290,46 +331,91 @@
 .fd-cmt {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .fd-cmt .cmm-msg__logo {
   display: flex;
 }
 
-.fd-cmt__body {
+.fd-cmt__main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
+}
+
+/* The name in bold, then the text, in a soft grey bubble */
+.fd-cmt__bubble {
+  max-width: 100%;
+  padding: 7px 14px 8px;
+  background: #efeff1;
+  border-radius: 16px;
 }
 
 .fd-cmt__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.fd-cmt__head .cmm-msg__tag {
+  padding: 0 7px;
+  font-size: 10.5px;
+  line-height: 16px;
 }
 
 .fd-cmt__name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #141414;
 }
 
-.fd-cmt__time {
-  font-size: 12px;
-  color: #9a9aa1;
-}
-
 .fd-cmt__text {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 14.5px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: #26262b;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+/* Under it: 2m · Reply, its reactions; ☺ and 🗑 on hover */
+.fd-cmt__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 0 0 14px;
+  font-size: 12.5px;
+  color: #8a8a91;
+}
+
+.fd-cmt__reply {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #6b6b72;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fd-cmt__reply:hover {
+  color: #141414;
+}
+
+.fd-cmt__reply:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .fd-reacts--small {
-  margin-top: 6px;
+  margin-left: 4px;
 }
 
 .fd-reacts--small .cmm-react {
@@ -337,31 +423,38 @@
   padding: 0 8px;
 }
 
-.fd-cmt__react {
+.fd-cmt__acts {
+  display: inline-flex;
+  gap: 2px;
   margin-left: auto;
   visibility: hidden;
 }
 
-.fd-cmt:hover .fd-cmt__react,
-.fd-cmt:focus-within .fd-cmt__react {
+.fd-cmt:hover .fd-cmt__acts,
+.fd-cmt:focus-within .fd-cmt__acts {
   visibility: visible;
 }
 
 @media (hover: none) {
-  .fd-cmt__react {
+  .fd-cmt__acts {
     visibility: visible;
   }
 }
 
-.fd-cmt__react .fd-react__add {
+.fd-cmt__acts .fd-react__add {
   width: 28px;
   height: 24px;
+  background: none;
   border-color: transparent;
 }
 
-.fd-cmt__react .fd-react__pick {
+.fd-cmt__acts .fd-react__pick {
   right: 0;
   left: auto;
+}
+
+.fd-cmt__delete:hover {
+  color: var(--color-danger, #d92d20);
 }
 
 /* The rooms' box (ChatParts.jsx), full width */
@@ -380,6 +473,21 @@
 .fd-cmts__off {
   font-size: 13.5px;
   color: #8a8a91;
+}
+
+/* A stopped student: the box greyed, locked */
+.fd-cmts__locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  font-size: 14.5px;
+  color: #9a9aa1;
+  background: #f2f2f4;
+  border: 1px solid #ececef;
+  border-radius: 24px;
+  cursor: not-allowed;
 }
 
 .fd-react {
@@ -646,14 +754,12 @@
 
 /* A narrow box (a phone, beside the coach's sidebar): who sees it gets its
    own line, whole */
-.fd-write,
-.fd-edit {
+.fd-write {
   container-type: inline-size;
 }
 
 @container (max-width: 380px) {
-  .fd-write__bar,
-  .fd-edit__bar {
+  .fd-write__bar {
     flex-wrap: wrap;
     row-gap: 10px;
   }
@@ -677,64 +783,48 @@
   color: var(--color-danger, #d92d20);
 }
 
-/* Changing a post's text, in its place */
-.fd-edit {
+/* Edit: the same box as a new post, in the post's place */
+.fd-write--edit {
+  gap: 10px;
   margin-top: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
 }
 
-.fd-edit__box {
-  position: relative;
+.fd-write--edit textarea {
+  min-height: 80px;
+  max-height: 420px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid #f1b483;
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px var(--color-primary-tint);
 }
 
-/* @mentions: below the post box and Edit (a comment's opens above) */
-.fd-write__top .mn-pop,
-.fd-edit__box .mn-pop {
+.fd-write--edit .fd-thumbs,
+.fd-write--edit .fd-files--write,
+.fd-write--edit .fd-write__error {
+  margin-left: 0;
+}
+
+.fd-write--edit .fd-write__bar {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* @mentions: below the post box (a comment's opens above) */
+.fd-write__top .mn-pop {
   top: calc(100% + 6px);
   bottom: auto;
-}
-
-.fd-write__top .mn-pop {
   left: 48px;
   width: min(280px, calc(100% - 48px));
 }
 
-.fd-edit textarea {
-  width: 100%;
-  min-height: 80px;
-  max-height: 420px;
-  padding: 10px 12px;
-  font: inherit;
-  font-size: 15px;
-  line-height: 1.55;
-  color: #141414;
-  background: var(--color-surface);
-  border: 1px solid #f1b483;
-  border-radius: 10px;
-  outline: none;
-  box-shadow: 0 0 0 3px var(--color-primary-tint);
-  resize: none;
-}
-
-.fd-edit__bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 10px;
-}
-
-.fd-edit__bar .fd-btn {
-  flex: none;
-}
-
-/* A comment's ☺ and 🗑, side by side */
-.fd-cmt__react {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.fd-cmt__delete:hover {
-  color: var(--color-danger, #d92d20);
+.fd-write--edit .fd-write__top .mn-pop {
+  left: 0;
+  width: min(280px, 100%);
 }
 
 /* ---------- Photos ---------- */
@@ -754,11 +844,70 @@
   height: 84px;
 }
 
+.fd-thumb__open {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: #f2f2f4;
+  border: 0;
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.fd-thumb__open:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .fd-thumb img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 10px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Its place in the order */
+.fd-thumb__n {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.72);
+  border-radius: var(--radius-pill);
+}
+
+/* Moving one: it's lifted; the others make room */
+.fd-thumbs--sorting,
+.fd-thumbs--sorting .fd-thumb__open {
+  cursor: grabbing;
+}
+
+.fd-thumbs--sorting .fd-thumb__x {
+  visibility: hidden;
+}
+
+.fd-thumb--lifted {
+  z-index: 1;
+}
+
+.fd-thumb--lifted .fd-thumb__open {
+  transform: scale(1.06);
+  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.2);
 }
 
 .fd-thumb__x {
@@ -821,6 +970,7 @@
 }
 
 .fd-photos__one {
+  position: relative;
   display: block;
   min-height: 0;
   padding: 0;
@@ -843,27 +993,44 @@
   max-height: 520px;
 }
 
+/* Five or more: the fourth says how many more */
+.fd-photos__rest {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(15, 15, 18, 0.5);
+}
+
 .fd-photos__one:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
-/* Large, on a dark screen */
+/* Large, on a dark screen: the photo exactly in the middle, with room
+   around it for the arrows and "2 / 5" */
 .fd-view {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
   place-items: center;
-  padding: 56px 72px;
-  background: rgba(10, 10, 12, 0.88);
+  background: rgba(10, 10, 12, 0.9);
 }
 
-.fd-view img {
-  max-width: 100%;
-  max-height: 100%;
+.fd-view__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(85vw, 1100px);
+  max-height: 80vh;
+  max-height: 80dvh;
   object-fit: contain;
   border-radius: 8px;
+  user-select: none;
 }
 
 .fd-view__btn {
@@ -884,9 +1051,20 @@
   background: rgba(255, 255, 255, 0.22);
 }
 
+.fd-view__btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 .fd-view__x {
   top: 16px;
   right: 16px;
+}
+
+.fd-view__prev,
+.fd-view__next {
+  top: 50%;
+  margin-top: -22px;
 }
 
 .fd-view__prev {
@@ -899,14 +1077,21 @@
 
 .fd-view__n {
   position: absolute;
-  bottom: 20px;
+  bottom: 16px;
+  left: 50%;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.8);
+  transform: translateX(-50%);
 }
 
 @media (max-width: 640px) {
-  .fd-view {
-    padding: 56px 12px;
+  .fd-view__prev {
+    left: 8px;
+  }
+
+  .fd-view__next {
+    right: 8px;
   }
 
   .fd-thumbs,
@@ -1038,12 +1223,6 @@
   gap: 4px;
 }
 
-/* Who can post, in the Feed's ⋯ */
-.fd-who {
-  min-width: 260px;
-  padding: 14px 16px 8px;
-}
-
 /* ---------- What happened to a post that waited (the student's) ---------- */
 .fd-out {
   position: relative;
@@ -1114,13 +1293,26 @@
   background: rgba(0, 0, 0, 0.05);
 }
 
-/* View post: the post glows for a moment */
-.fd-post {
-  transition: box-shadow 0.4s;
+/* Gone to from the bell, or View post: a soft orange tint that fades */
+.fd-post.fd-hit {
+  animation: fd-hit 2s ease-out;
 }
 
-.fd-post--flash {
-  box-shadow: 0 0 0 3px var(--color-primary-tint), 0 0 0 1px #f1b483;
+.fd-cmt.fd-hit .fd-cmt__bubble {
+  animation: fd-hit-bubble 2s ease-out;
+}
+
+@keyframes fd-hit {
+  from {
+    background-color: var(--color-primary-tint);
+    border-color: #f6cfae;
+  }
+}
+
+@keyframes fd-hit-bubble {
+  from {
+    background-color: #fbe2cc;
+  }
 }
 
 /* Decline's note */
@@ -1150,7 +1342,28 @@
   font-size: 13.5px;
 }
 
-/* Where the next posts start loading */
-.fd-more {
-  height: 1px;
+/* The next 10 posts */
+.fd-loadmore {
+  align-self: center;
+  height: 38px;
+  padding: 0 22px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3d3d42;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s;
+}
+
+.fd-loadmore:hover {
+  color: #141414;
+  border-color: #d6d6db;
+}
+
+.fd-loadmore:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }

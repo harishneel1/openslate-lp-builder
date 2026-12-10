@@ -1,17 +1,17 @@
-import { loadBookings, onBookingsChange } from './bookingsStore';
-import { isRemoved, onSignupsChange, peopleOf } from './webinarSignups';
+import { loadBookings } from './bookingsStore';
+import { isRemoved, peopleOf } from './webinarSignups';
 import {
   addSampleSignups,
   allContractSignups,
   clearSampleSignups,
   hasSampleSignups,
   isRefunded,
-  onContractSignupsChange,
 } from './contractSignupsStore';
 import { getAllServices } from './mockServices';
 import { isPublished, linkedContracts, loadCourses } from './courses';
 import { holds } from './courseAccess';
 import { isRevoked, onRevokesChange, revokedAt } from './revokedAccess';
+import { onEarningsChange, refundedOfSale } from './earnings';
 import { addSamplePosts, clearSamplePosts } from './feedPosts';
 import { studentById } from './students';
 
@@ -27,9 +27,11 @@ import { studentById } from './students';
 //                           (contractSignupsStore.js)
 //   (sample customers, from Prototype controls, are checkout sign-ups too)
 //
-// Someone whose every sign-up has ended (refunded, cancelled, removed, or
-// access revoked from their page) still shows: they came into the
-// system. Their status says why.
+// Two states only. Active: at least one sign-up still gives them access.
+// Removed: none does, however it ended (a refund, a cancelled booking,
+// taken out of a webinar, or Remove access on their page). They still
+// show: they came into the system. A refund is a detail, never a status.
+// There's no undo: they join again through the link.
 //
 // One person, matched by email, else the last 10 digits of their phone.
 // In the real product the server works this out.
@@ -37,12 +39,12 @@ import { studentById } from './students';
 // customersOf() → [{ id, name, email, phone ('+91 98765 43210' or ''),
 //   joins: [{ contractId, title, kind ('call' | 'webinar' | null),
 //     source ('booking' | 'webinar' | 'checkout'), ref (that
-//     record's id: a checkout's is its sign-up id, which Sales refunds), at (ms),
-//     paid, currency, refunded, answers: [{ question, answer }],
-//     ended: null | 'refunded' | 'cancelled' | 'revoked', endedAt }],
-//     newest first; paid and refunded in the currency's main unit.
-//     ended 'revoked' only when nothing else ended it first.
-//   status: 'active' | 'refunded' | 'cancelled' | 'revoked',
+//     record's id; Sales' order for it is `sale-${ref}`), webinarId (a
+//     webinar's), at (ms), paid, currency, refunded,
+//     answers: [{ question, answer }], ended (true once it gives no
+//     access), endedAt }], newest first; paid and refunded in the
+//     currency's main unit.
+//   status: 'active' | 'removed',
 //   country: { code: 'IN', name: 'India', short: 'India' } | null, from their
 //     phone's country code (null with no phone or one we don't know),
 //   firstAt, lastAt (ms), sample }], newest sign-up first
@@ -177,8 +179,8 @@ function joinsOf(contracts) {
       ref: b.id,
       paid: num(b.paid),
       currency: currencyOf(b.currency),
-      refunded: 0,
-      ended: b.status === 'cancelled' ? 'cancelled' : null,
+      refunded: refundedOfSale(`sale-${b.id}`) / 100,
+      ended: b.status === 'cancelled',
       endedAt: b.status === 'cancelled' ? toMs(b.cancelledAt) || null : null,
       answers: answersOf(b.answers, b.topic ? [{ question: 'What they’d like to talk about', answer: b.topic }] : []),
     });
@@ -196,11 +198,12 @@ function joinsOf(contracts) {
         kind: 'webinar',
         source: 'webinar',
         ref: p.id,
+        webinarId: c.webinarId,
         paid: num(p.amount),
         currency: currencyOf(p.currency),
         refunded,
-        ended: Number.isFinite(p.refundedAt) && refunded > 0 ? 'refunded' : isRemoved(p) ? 'cancelled' : null,
-        endedAt: Number.isFinite(p.refundedAt) ? p.refundedAt : Number.isFinite(p.removedAt) ? p.removedAt : null,
+        ended: isRemoved(p) || (Number.isFinite(p.refundedAt) && refunded > 0),
+        endedAt: Number.isFinite(p.removedAt) ? p.removedAt : Number.isFinite(p.refundedAt) ? p.refundedAt : null,
         answers: answersOf(p.answers),
       });
     });
@@ -219,7 +222,7 @@ function joinsOf(contracts) {
       paid: r.free ? 0 : num(r.total),
       currency: currencyOf(r.currency),
       refunded: num(r.refunded),
-      ended: isRefunded(r) ? 'refunded' : null,
+      ended: isRefunded(r),
       endedAt: isRefunded(r) ? r.refundedAt : null,
       answers: answersOf(r.answers),
     });
@@ -321,19 +324,17 @@ export function customersOf() {
 
   return [...people.values()]
     .map((p) => {
-      // Access the coach took away, on what hadn't ended already
+      // Access the coach removed from their page, on sign-ups from before it
       const joins = p.joins
         .map((j) => {
-          if (j.ended || !isRevoked(j.contractId, p)) return j;
-          return { ...j, ended: 'revoked', endedAt: revokedAt(j.contractId, p) };
+          if (j.ended || !isRevoked(j.contractId, p, j.at)) return j;
+          return { ...j, ended: true, endedAt: revokedAt(j.contractId, p) };
         })
         .sort((a, b) => b.at - a.at);
-      const live = joins.some((j) => !j.ended);
-      const ends = new Set(joins.map((j) => j.ended));
       return {
         ...p,
         joins,
-        status: live ? 'active' : ends.has('refunded') ? 'refunded' : ends.has('revoked') ? 'revoked' : 'cancelled',
+        status: joins.some((j) => !j.ended) ? 'active' : 'removed',
         country: countryOf(p.phone),
         firstAt: joins[joins.length - 1].at,
         lastAt: joins[0].at,
@@ -402,9 +403,8 @@ export function spentOf(person) {
   return CURRENCY_ORDER.filter((c) => sums[c] > 0).map((currency) => ({ currency, amount: sums[currency] }));
 }
 
-// On the list: Active, Refunded (refunded, cancelled or removed), or
-// Revoked (the coach took their access away)
-export const STATUS_LABELS = { active: 'Active', refunded: 'Refunded', cancelled: 'Refunded', revoked: 'Revoked' };
+// Active: something still gives them access. Removed: nothing does.
+export const STATUS_LABELS = { active: 'Active', removed: 'Removed' };
 
 export const isActive = (person) => person.status === 'active';
 
@@ -439,6 +439,7 @@ export function customersCsv(list) {
 // ---------- Changes ----------
 
 export function onCustomersChange(fn) {
-  const stops = [onBookingsChange(fn), onSignupsChange(fn), onContractSignupsChange(fn), onRevokesChange(fn)];
+  // Earnings covers bookings, webinar sign-ups, checkout sign-ups and refunds
+  const stops = [onEarningsChange(fn), onRevokesChange(fn)];
   return () => stops.forEach((stop) => stop());
 }

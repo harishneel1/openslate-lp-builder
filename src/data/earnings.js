@@ -1129,6 +1129,12 @@ export function refundOrder(orderId, minor, { webinars = [], now = Date.now() } 
   return ok ? id : null;
 }
 
+// What was refunded from Transactions (or a customer's page) on one
+// sale, in its currency's minor units: how a 1:1 call's refund reaches
+// Customers (customers.js), since a booking doesn't keep one itself
+export const refundedOfSale = (saleId) =>
+  load().refunds.reduce((sum, r) => (r.saleId === saleId ? sum + r.minor : sum), 0);
+
 // ---------- Withdrawing ----------
 
 // What's wrong with this amount, or null when it's fine to withdraw

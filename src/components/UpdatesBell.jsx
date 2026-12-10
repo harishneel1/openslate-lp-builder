@@ -13,7 +13,7 @@ import { onBatchesChange } from '../data/batches';
 import { onRecordingsChange } from '../data/recordings';
 import { onSignupsChange } from '../data/webinarSignups';
 import { buildFeedUpdates } from '../data/feedUpdates';
-import { onFeedChange } from '../data/feed';
+import { focusFeed, onFeedChange } from '../data/feed';
 import './UpdatesBell.css';
 
 // ------------------------------------------------------------
@@ -52,8 +52,9 @@ import './UpdatesBell.css';
 // session's people.
 // A Feed post waiting for the coach's Approve (data/feedUpdates.js) is one
 // line while it waits, "Meera Joshi wants to post"; a student naming the
-// coach with @ is "Meera Joshi mentioned you". Both open the Feed
-// (onOpenFeed).
+// coach with @ is "Meera Joshi mentioned you". The first opens Pending
+// (onOpenPending), the second the Feed at that post or comment
+// (focusFeed, onOpenFeed).
 // Follows bookings, sign-ups and recordings as they change, even from
 // another tab. A recording turns ready with time rather than an event, so
 // the minute tick (and opening the bell) picks it up.
@@ -66,7 +67,7 @@ const TICK_MS = 60_000; // keeps "12 min ago" moving
 // Live classes: a class cancelled (batchNotices.js); clicking it opens
 // that class's Classes tab (onOpenBatch). People join a class by buying
 // a contract, so their sign-ups are sales, not lines here.
-export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebinar, onOpenBatch, onOpenStorage, onOpenFeed }) {
+export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebinar, onOpenBatch, onOpenStorage, onOpenFeed, onOpenPending }) {
   const [bookings, setBookings] = useState(loadBookings);
   const [signupsTick, setSignupsTick] = useState(0); // a new sign-up rebuilds the list
   const [recordingsTick, setRecordingsTick] = useState(0); // so does a recording starting or stopping
@@ -214,7 +215,11 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                             else if (u.kind === 'recording') onOpenWebinar?.(u.webinarId, { tab: 'recording' });
                             else if (u.kind === 'storage') onOpenStorage?.();
                             else if (u.kind === 'batch-off') onOpenBatch?.(u.batchId, { tab: 'classes' });
-                            else if (u.kind === 'feed-waiting' || u.kind === 'feed-mention') onOpenFeed?.();
+                            else if (u.kind === 'feed-waiting') onOpenPending?.();
+                            else if (u.kind === 'feed-mention') {
+                              focusFeed(u.postId, u.commentId);
+                              onOpenFeed?.();
+                            }
                             else onOpenBooking?.(u.bookingId);
                           }}
                         >

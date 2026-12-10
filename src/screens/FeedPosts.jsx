@@ -1,5 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Film, MessageCircle, MoreHorizontal, Paperclip, Pin, Search, SmilePlus, Trash2, Users, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowUp,
+  Ban,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  Film,
+  Lock,
+  MessageCircle,
+  MoreHorizontal,
+  Paperclip,
+  Pin,
+  Search,
+  SmilePlus,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useStudentBrand } from '../data/branding';
 import { REACTIONS } from '../data/chatRooms';
@@ -7,15 +27,15 @@ import {
   FILES_MAX,
   PHOTOS_MAX,
   POST_MAX,
-  approveFirst,
   approvePost,
-  closeOutcome,
-  audienceOf,
+  audienceNames,
   canComment,
   canDelete,
+  canDeleteComment,
   canPin,
   canTurnOffComments,
   canWrite,
+  closeOutcome,
   createComment,
   createPost,
   declinePost,
@@ -24,6 +44,7 @@ import {
   editPost,
   filesOf,
   fileTooBig,
+  isLockedOut,
   isStopped,
   isVideo,
   isWriter,
@@ -32,25 +53,25 @@ import {
   markFeedSeen,
   mentionable,
   onFeedChange,
+  onFeedFocus,
   outcomesFor,
   pickableContracts,
   postsFor,
   readPostPhoto,
-  setApproveFirst,
   setCommentsOff,
   setPinned,
   setStopped,
-  setStudentsPost,
-  studentsPost,
+  takeFeedFocus,
   togglePostReaction,
 } from '../data/feed';
 import { mockAccount } from '../data/myPage';
 import { posterOf } from '../data/team';
 import { roomPath } from '../data/chatRooms';
 import { startDm } from '../data/directChats';
-import { Composer, Photo, ago } from './ChatParts';
+import { Photo, ago } from './ChatParts';
 import { MentionText, useMentions } from './Mentions';
 import PersonCard from './PersonCard';
+import { say, sayIf } from './communityToast';
 import { PersonContext, usePerson } from './personContext';
 import './ChatRoomInfo.css';
 import './FeedPosts.css';
@@ -60,17 +81,19 @@ import './FeedPosts.css';
 // (CommunityPage.jsx): a box to write in, then the posts, newest first.
 //
 //   ┌────────────────────────────────────────────┐
-//   │ (HN) Write something                   ⋯   │  ← ⋯: the coach's only
+//   │ (HN) Write something                       │
 //   └────────────────────────────────────────────┘
 //   ┌────────────────────────────────────────────┐
 //   │ (HN) Harish Neel  Creator                  │
-//   │      2h ago · All contracts                │  ← who sees it: the coach's only
+//   │      2h ago · Yoga for complete… +1        │  ← who sees it: the coach's only
 //   │ This week's practice…                      │
 //   │ [🙏 2] [👍 1] [☺+]              💬 2 comments │
 //   ├────────────────────────────────────────────┤  ← a click opens them
-//   │ (PS) Priya Sharma  1h ago                  │
-//   │      Starting tomorrow…                    │
-//   │ ( Write a comment                     (↑) )│
+//   │░(PS) ╭ Priya Sharma ───────────────╮░░░░░░░│
+//   │░     │ Starting tomorrow…          │░░░░░░░│
+//   │░     ╰─────────────────────────────╯░░░░░░░│
+//   │░     2m · Reply                     ░░░░░░░│
+//   │░( Write a comment                     (↑) )░│
 //   └────────────────────────────────────────────┘
 //
 // Writing: one click opens the box, with Cancel and Post; Ctrl or ⌘ Enter
@@ -80,48 +103,53 @@ import './FeedPosts.css';
 // All contracts off; taking the last off puts it back). Search contracts
 // at the top finds one by its name. It's back to All contracts after each
 // post. A student picks nothing: their post goes to their contracts, and
-// with none they have no box.
-// ⋯ (the coach's only): Who can post? All students; All students, after
-// I approve; or Only me (students have no box). Labels as Room info's.
+// with none they have no box. A student the coach stopped sees the box
+// greyed and locked: "Posting is turned off for you".
+// Who can post is set by the Feed's greeting (WhoCanPost.jsx).
 // A post: who wrote it (the coach with the Creator tag), how long ago and,
-// for the coach, who sees it ("All contracts", "Yoga batch +1"), then its text
-// with links clickable and @names in orange. A long one shows its first eight lines, with See
-// more. Its reactions as in rooms (yours in our orange tint; a click adds
-// or takes off yours), and ☺+ opens the quick row of six. Then Comment
-// (or "3 comments"), which opens its comments under it: oldest first, each
-// with its own reactions, then the rooms' box to write one. Whoever sees a
-// post can comment, even when students can't post.
-// ⋯ on a post: Pin to top (the coach), Edit (its writer, in place),
-// Turn off comments and Delete (its writer or the coach; Delete asks
-// first). With comments off, those there stay and the box gives way to
-// "Comments are off"; with none, Comment is left out.
+// for the coach, who sees it: "All contracts", or the first contract's
+// first three words and "+1"; pointing at it lists every contract whole.
+// Then its text, with links (google.com too) clickable and @names in
+// orange. A long one shows its first eight lines, with Show more, then
+// Show less. Its reactions as in rooms (yours in our orange tint; a click
+// adds or takes off yours), and ☺+ opens the quick row of six. Then
+// Comment (or "3 comments"), which opens its comments under it, on a
+// light grey band: oldest first, each a grey bubble with the name in bold,
+// then "2m · Reply" and its reactions under it; Reply puts their @name in
+// the box. Then the box to write one. Whoever sees a post can comment,
+// even when students can't post; a stopped student sees the box locked.
+// ⋯ on a post: Pin to top (the coach), Edit (its writer: the same box as
+// a new post, with its photos and files), Turn off comments and Delete
+// (its writer or the coach; Delete asks first). With comments off, those
+// there stay and the box gives way to "Comments are off"; with none,
+// Comment is left out.
 // Pinned posts come first, marked "Pinned"; a changed one says "Edited".
-// A comment's writer or the coach can delete it (🗑 beside ☺, on hover).
+// A comment can be deleted by its writer, the coach, or whoever wrote the
+// post (🗑 beside ☺, on hover).
 // Opening the Feed marks every post seen: the Feed tab's dot goes.
-// 📎 in the box attaches photos (up to 4), and videos or other files (up to
-// 4, each up to 50 MB); pasting works too. Each shows small with ✕ to take
-// it off. On a post photos show as a grid (Photos below), a click opens one
+// 📎 in the box attaches photos (up to 10), and videos or other files (up
+// to 4, each up to 50 MB); pasting works too. Photos show small, numbered
+// in order: drag one to move it, click one to see it large, ✕ takes it
+// off. On a post photos show as a grid (Photos below), a click opens one
 // large; a video plays in place; a file is a row that downloads it.
 // @ and a name names someone who can see the post (Mentions.jsx), in the
 // box, Edit and comments. A student named gets the Feed tab's dot; the
-// coach named gets a line in the bell.
-// Edit on the coach's own post changes who sees it too (All contracts ▾).
-// The first 10 posts show; the next 10 come as the end of the list nears.
+// coach named gets a line in the bell. A line in the bell opens the Feed
+// at that post or comment, tinted for a moment.
+// The first 10 posts show; Load more brings the next 10.
 // A person's photo or name opens their card (PersonCard.jsx): Message, and
 // on the coach's, for a student, Stop posting (or Allow posting). Stopped,
-// they lose the box and can't comment; they still read and react.
-// All students, after I approve (Who can post?, in the coach's ⋯):
-// a student's new post says "Waiting for approval" to them, with nothing
-// under it, and comes first in the coach's Feed with Decline and Approve.
-// Decline asks first (Add a note, if they want one). The student then sees, on
-// their own Feed, "Your post is live" or "<coach> didn't share your post
-// this time" (Outcome below), until they close it. The coach's bell lists
-// each post waiting (data/feedUpdates.js).
+// they can't post or comment; they still read and react.
+// All students, after I approve (Who can post?): a student's new post says
+// "Waiting for approval" to them, with nothing under it; the coach
+// approves or declines it on Pending (PendingPosts.jsx). The student then
+// sees, on their own Feed, "Your post is live" or "<coach> didn't share
+// your post this time" (Outcome below), until they close it.
 //
 // student: the signed-in student, or null for the coach
 // ------------------------------------------------------------
 
-export default function FeedPosts({ student, preview = false, onOpenChat = null }) {
+export default function FeedPosts({ student, preview = false, onOpenChat = null, children = null }) {
   const me = useMemo(
     () =>
       student
@@ -131,7 +159,12 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null 
   );
   const coach = !student;
   const brand = useStudentBrand();
-  const load = () => ({ posts: postsFor(student), open: canWrite(me, student), outcomes: outcomesFor(student) });
+  const load = () => ({
+    posts: postsFor(student),
+    open: canWrite(me, student),
+    locked: isLockedOut(me, student),
+    outcomes: outcomesFor(student),
+  });
   const [feed, setFeed] = useState(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -157,24 +190,52 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null 
     else window.location.href = preview ? `${roomPath(id)}?preview=1` : roomPath(id);
   };
 
+  // From the bell: the post (or comment) to go to, drawn first when it's
+  // further down than Load more has reached
+  const [focus, setFocus] = useState(null); // { postId, commentId, n }
+  useEffect(() => {
+    const take = () => {
+      const target = takeFeedFocus();
+      if (target?.postId) setFocus({ ...target, n: Date.now() });
+    };
+    take();
+    return onFeedFocus(take);
+  }, []);
+  useEffect(() => {
+    if (!focus) return;
+    const at = feed.posts.findIndex((p) => p.id === focus.postId);
+    if (at >= shown) setShown(Math.ceil((at + 1) / PAGE) * PAGE);
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <PersonContext.Provider value={people}>
       <section className="fd" aria-label="Posts">
         {feed.outcomes.map((o) => (
           <Outcome key={o.id} outcome={o} brand={brand} />
         ))}
-        {feed.open && <Write me={me} student={student} coach={coach} brand={brand} />}
+        {feed.open ? (
+          <Write me={me} student={student} coach={coach} brand={brand} />
+        ) : (
+          feed.locked && <LockedWrite me={me} brand={brand} />
+        )}
+        {children /* under the box: the coach's posts waiting (CommunityPage.jsx) */}
         {feed.posts.length === 0 ? (
           <p className="fd-none">No posts yet</p>
         ) : (
-          <ul className="fd-list">
-            {feed.posts.slice(0, shown).map((post) => (
-              <li key={post.id}>
-                <Post post={post} me={me} coach={coach} brand={brand} />
-              </li>
-            ))}
-            {feed.posts.length > shown && <More onShow={() => setShown((n) => n + PAGE)} />}
-          </ul>
+          <>
+            <ul className="fd-list">
+              {feed.posts.slice(0, shown).map((post) => (
+                <li key={post.id}>
+                  <Post post={post} me={me} coach={coach} brand={brand} focus={focus?.postId === post.id ? focus : null} />
+                </li>
+              ))}
+            </ul>
+            {feed.posts.length > shown && (
+              <button type="button" className="fd-loadmore" onClick={() => setShown((n) => n + PAGE)}>
+                Load more
+              </button>
+            )}
+          </>
         )}
       </section>
       {card && (
@@ -195,19 +256,19 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null 
   );
 }
 
-// The next PAGE posts, as the end of the list comes near. Nothing to click
+// Posts drawn at a time: the first ones, then each Load more
 const PAGE = 10;
 
-function More({ onShow }) {
-  const end = useRef(null);
-  useEffect(() => {
-    const el = end.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-    const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onShow(), { rootMargin: '600px 0px' });
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [onShow]);
-  return <li ref={end} className="fd-more" aria-hidden="true" />;
+// Scrolls a post or comment to the middle of the screen, and tints it
+// our orange for a moment (FeedPosts.css, fd-hit)
+function highlight(el) {
+  if (!el) return;
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+  el.classList.remove('fd-hit');
+  void el.offsetWidth; // starts the tint again when it's already there
+  el.classList.add('fd-hit');
+  el.addEventListener('animationend', () => el.classList.remove('fd-hit'), { once: true });
 }
 
 // Stop posting, or Allow posting, on a student's card (the coach's)
@@ -217,7 +278,10 @@ function StopButton({ person, me }) {
     <button
       type="button"
       className={`pcard__customer fd-stop ${stopped ? '' : 'fd-stop--off'}`}
-      onClick={() => setStopped(person.id, !stopped, me)}
+      onClick={() => {
+        const first = person.name.split(/\s+/)[0];
+        sayIf(setStopped(person.id, !stopped, me), stopped ? `${first} can post again` : `${first} can’t post now`);
+      }}
     >
       {stopped ? <Check size={17} aria-hidden="true" /> : <Ban size={17} aria-hidden="true" />}
       {stopped ? 'Allow posting' : 'Stop posting'}
@@ -243,54 +307,111 @@ function usePopup() {
   return { open, setOpen, wrap };
 }
 
-// ---------- Writing ----------
-function Write({ me, student, coach, brand }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [to, setTo] = useState([]); // the coach's pick: [] for all contracts
-  const [photos, setPhotos] = useState([]);
-  const [files, setFiles] = useState([]); // videos and other files
-  const [error, setError] = useState('');
-  const box = useRef(null);
-  const file = useRef(null);
-  const ready = text.trim().length > 0 || photos.length > 0 || files.length > 0;
-  const full = photos.length >= PHOTOS_MAX && files.length >= FILES_MAX;
-  const mention = useMentions({ box, text, setText, brand, people: () => mentionable(coach ? to : null, me, student) });
-
-  // Grows with what's typed
+// A box grows with what's typed
+function useGrow(box, text) {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
-  }, [text, open]);
+  }, [box, text]);
+}
+
+// ---------- Writing ----------
+// Shut, one line; a click opens the box (PostBox)
+function Write({ me, student, coach, brand }) {
+  const [open, setOpen] = useState(false);
+  if (open) return <PostBox me={me} student={student} coach={coach} brand={brand} onDone={() => setOpen(false)} />;
+  return (
+    <div className="fd-write fd-write--shut">
+      <button type="button" className="fd-write__open" onClick={() => setOpen(true)}>
+        <Photo by={posterOf(me)} brand={brand} size={36} />
+        <span className="fd-write__hint">Write something</span>
+      </button>
+    </div>
+  );
+}
+
+// A stopped student: the box, greyed and locked
+function LockedWrite({ me, brand }) {
+  return (
+    <div className="fd-write fd-write--shut fd-write--locked" aria-disabled="true">
+      <span className="fd-write__open">
+        <Photo by={posterOf(me)} brand={brand} size={36} />
+        <span className="fd-write__hint">
+          <Lock size={15} aria-hidden="true" />
+          Posting is turned off for you
+        </span>
+      </span>
+    </div>
+  );
+}
+
+const sameIds = (a, b) => a.length === b.length && a.every((id) => b.includes(id));
+
+// The box a post is written in, and changed in: a new post (post null),
+// or Edit on one, with its text, who sees it, photos and files
+function PostBox({ me, student = null, coach, brand, post = null, onDone }) {
+  const editing = Boolean(post);
+  const was = editing && post.by.kind !== 'student' ? post.contractIds : null; // Edit: who sees it, the coach's own
+  const picksTo = editing ? Boolean(was) : coach;
+  const [text, setText] = useState(post?.text ?? '');
+  const [to, setTo] = useState(was ?? []); // [] for all contracts
+  const [photos, setPhotos] = useState(post?.photos ?? []);
+  const [files, setFiles] = useState(post ? filesOf(post) : []); // videos and other files: kept ones, or new Files
+  const [error, setError] = useState('');
+  const [viewing, setViewing] = useState(null); // a photo open large
+  const [busy, setBusy] = useState(false);
+  const box = useRef(null);
+  const file = useRef(null);
+  const filled = text.trim().length > 0 || photos.length > 0 || files.length > 0;
+  const changed =
+    !editing ||
+    text !== post.text ||
+    (was && !sameIds(to, was)) ||
+    photos.length !== post.photos.length ||
+    photos.some((src, i) => src !== post.photos[i]) ||
+    files.length !== filesOf(post).length ||
+    files.some((f, i) => f !== filesOf(post)[i]);
+  const ready = filled && changed;
+  const full = photos.length >= PHOTOS_MAX && files.length >= FILES_MAX;
+  const mention = useMentions({
+    box,
+    text,
+    setText,
+    brand,
+    people: () =>
+      editing
+        ? mentionable(post.by.kind === 'student' ? post.contractIds : to, me)
+        : mentionable(coach ? to : null, me, student),
+  });
+  useGrow(box, text);
 
   useEffect(() => {
-    if (open) box.current?.focus();
-  }, [open]);
+    const el = box.current;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
 
-  const close = () => {
-    setText('');
-    setTo([]);
-    setPhotos([]);
-    setFiles([]);
-    setError('');
-    mention.reset();
-    setOpen(false);
-  };
-  const [posting, setPosting] = useState(false);
-  const post = async () => {
-    if (!ready || posting) return;
-    setPosting(true);
-    const kept = await Promise.all(files.map(keepPostFile));
-    setPosting(false);
+  const send = async () => {
+    if (!ready || busy) return;
+    setBusy(true);
+    const kept = await Promise.all(files.map((f) => (f instanceof File ? keepPostFile(f) : f)));
+    setBusy(false);
+    const fail = editing ? 'That didn’t save. Try fewer or smaller files.' : 'That didn’t post. Try fewer or smaller files.';
     if (kept.includes(null)) {
-      setError('That didn’t post. Try fewer or smaller files.');
+      setError(fail);
       return;
     }
-    if (createPost(me, text, { contractIds: to, student, photos, files: kept, mentions: mention.picked })) close();
-    else setError('That didn’t post. Try fewer or smaller files.');
+    const made = editing
+      ? editPost(post.id, text, me, was ? to : undefined, mention.picked, { photos, files: kept })
+      : createPost(me, text, { contractIds: to, student, photos, files: kept, mentions: mention.picked });
+    if (made) {
+      say(editing ? 'Post updated' : made.pending ? 'Sent for approval' : 'Posted');
+      onDone();
+    } else setError(fail);
   };
+
   // Photos go in the grid; videos and anything else go below them
   const attach = async (list) => {
     setError('');
@@ -314,35 +435,23 @@ function Write({ me, student, coach, brand }) {
     setError(big || (failed ? failed.reason.message : tooMany));
   };
 
-  if (!open) {
-    return (
-      <div className="fd-write fd-write--shut">
-        <button type="button" className="fd-write__open" onClick={() => setOpen(true)}>
-          <Photo by={posterOf(me)} brand={brand} size={36} />
-          <span className="fd-write__hint">Write something</span>
-        </button>
-        {coach && <FeedMenu />}
-      </div>
-    );
-  }
-
   return (
     <form
-      className="fd-write"
+      className={`fd-write ${editing ? 'fd-write--edit' : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
-        post();
+        send();
       }}
     >
       <div className="fd-write__top">
-        <Photo by={posterOf(me)} brand={brand} size={36} />
+        {!editing && <Photo by={posterOf(me)} brand={brand} size={36} />}
         <textarea
           ref={box}
           rows={2}
           value={text}
           maxLength={POST_MAX}
-          placeholder="Write something"
-          aria-label="Write something"
+          placeholder={editing ? undefined : 'Write something'}
+          aria-label={editing ? 'Post' : 'Write something'}
           onChange={mention.change}
           onPaste={(e) => {
             const pasted = [...e.clipboardData.files];
@@ -355,35 +464,19 @@ function Write({ me, student, coach, brand }) {
             if (mention.keyDown(e)) return;
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
-              post();
-            } else if (e.key === 'Escape' && !ready) {
-              close();
+              send();
+            } else if (e.key === 'Escape' && (editing || !filled)) {
+              onDone();
             }
           }}
         />
         {mention.pop}
       </div>
-      {photos.length > 0 && (
-        <ul className="fd-thumbs" aria-label="Photos">
-          {photos.map((src, i) => (
-            <li key={i} className="fd-thumb">
-              <img src={src} alt="" />
-              <button
-                type="button"
-                className="fd-thumb__x"
-                aria-label="Remove photo"
-                onClick={() => setPhotos((list) => list.filter((_, j) => j !== i))}
-              >
-                <X size={14} strokeWidth={2.6} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {photos.length > 0 && <Thumbs photos={photos} onChange={setPhotos} onOpen={setViewing} />}
       {files.length > 0 && (
         <ul className="fd-files fd-files--write" aria-label="Files">
           {files.map((f, i) => (
-            <li key={i} className="fd-file">
+            <li key={f.id ?? `${f.name}-${i}`} className="fd-file">
               <FileIcon file={f} />
               <span className="fd-file__name">{f.name}</span>
               <span className="fd-file__size">{sizeOf(f.size)}</span>
@@ -401,7 +494,7 @@ function Write({ me, student, coach, brand }) {
       )}
       {error && <p className="fd-write__error">{error}</p>}
       <div className="fd-write__bar">
-        {coach && <Audience value={to} onChange={setTo} />}
+        {picksTo && <Audience value={to} onChange={setTo} />}
         <button
           type="button"
           className="fd-menu__btn fd-write__photo"
@@ -422,14 +515,96 @@ function Write({ me, student, coach, brand }) {
             e.target.value = '';
           }}
         />
-        <button type="button" className="fd-btn fd-btn--quiet fd-write__cancel" onClick={close}>
+        <button type="button" className="fd-btn fd-btn--quiet fd-write__cancel" onClick={onDone}>
           Cancel
         </button>
-        <button type="submit" className="fd-btn" disabled={!ready || posting}>
-          Post
+        <button type="submit" className="fd-btn" disabled={!ready || busy}>
+          {editing ? 'Save' : 'Post'}
         </button>
       </div>
+      {viewing !== null && <Viewer photos={photos} start={viewing} onClose={() => setViewing(null)} />}
     </form>
+  );
+}
+
+// The photos in the box, small and numbered in order. Drag one to move it
+// (the others make room as it passes); a click opens it large; ✕ takes it off
+function Thumbs({ photos, onChange, onOpen }) {
+  const list = useRef(null);
+  const drag = useRef(null); // { at, x, y, moved, order } while a pointer is down
+  const dragged = useRef(false); // the click that ends a drag doesn't open it
+  const [lifted, setLifted] = useState(null); // where the dragged one is now
+
+  const down = (e, i) => {
+    if (e.button !== 0) return;
+    drag.current = { at: i, x: e.clientX, y: e.clientY, moved: false, order: photos };
+    const move = (ev) => {
+      const d = drag.current;
+      if (!d) return;
+      if (!d.moved) {
+        if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
+        d.moved = true;
+        setLifted(d.at);
+      }
+      ev.preventDefault();
+      const over = [...list.current.children].findIndex((el) => {
+        const r = el.getBoundingClientRect();
+        return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      });
+      if (over === -1 || over === d.at) return;
+      const next = [...d.order];
+      const [one] = next.splice(d.at, 1);
+      next.splice(over, 0, one);
+      d.order = next;
+      d.at = over;
+      onChange(next);
+      setLifted(over);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (drag.current?.moved) {
+        dragged.current = true;
+        setTimeout(() => (dragged.current = false), 0);
+      }
+      drag.current = null;
+      setLifted(null);
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  return (
+    <ul ref={list} className={`fd-thumbs ${lifted !== null ? 'fd-thumbs--sorting' : ''}`} aria-label="Photos">
+      {photos.map((src, i) => (
+        <li key={i} className={`fd-thumb ${lifted === i ? 'fd-thumb--lifted' : ''}`}>
+          <button
+            type="button"
+            className="fd-thumb__open"
+            aria-label={`Photo ${i + 1} of ${photos.length}`}
+            onPointerDown={(e) => down(e, i)}
+            onClick={() => !dragged.current && onOpen(i)}
+          >
+            <img src={src} alt="" draggable={false} />
+            {photos.length > 1 && (
+              <span className="fd-thumb__n" aria-hidden="true">
+                {i + 1}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            className="fd-thumb__x"
+            aria-label="Remove photo"
+            onClick={() => onChange(photos.filter((_, j) => j !== i))}
+          >
+            <X size={14} strokeWidth={2.6} aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -507,57 +682,10 @@ function Audience({ value, onChange }) {
   );
 }
 
-// ⋯: Who can post, one of three (the same radios as Room info's "Who
-// can send messages?")
-const WHO_POSTS = [
-  { id: 'all', label: 'All students', students: true, approve: false },
-  { id: 'approve', label: 'All students, after I approve', students: true, approve: true },
-  { id: 'me', label: 'Only me', students: false, approve: false },
-];
-
-function FeedMenu() {
-  const { open, setOpen, wrap } = usePopup();
-  const on = studentsPost();
-  const picked = !on ? 'me' : approveFirst() ? 'approve' : 'all';
-  const pick = (o) => {
-    setStudentsPost(o.students);
-    setApproveFirst(o.approve);
-  };
-  return (
-    <span className="fd-menu" ref={wrap}>
-      <button
-        type="button"
-        className="fd-menu__btn"
-        aria-label="Feed settings"
-        aria-haspopup="true"
-        aria-expanded={open}
-        title="Feed settings"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <MoreHorizontal size={18} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="fd-pop fd-menu__pop fd-who">
-          <fieldset className="cri__choice">
-            <legend className="cri__ask">Who can post?</legend>
-            {WHO_POSTS.map((o) => (
-              <label key={o.id} className="cri__option">
-                <input type="radio" name="fd-who-posts" checked={picked === o.id} onChange={() => pick(o)} />
-                <span className="cri__radio" aria-hidden="true" />
-                {o.label}
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      )}
-    </span>
-  );
-}
-
 // ---------- A post ----------
-const LINES = 8; // shown before See more
+const LINES = 8; // shown before Show more
 
-function Post({ post, me, coach, brand }) {
+function Post({ post, me, coach, brand, focus }) {
   const creator = post.by.kind === 'creator';
   const [talk, setTalk] = useState(false); // its comments, open under it
   const [editing, setEditing] = useState(false);
@@ -565,18 +693,45 @@ function Post({ post, me, coach, brand }) {
   const [declining, setDeclining] = useState(false);
   const count = post.comments.length;
   const person = usePerson(post.by);
+  const self = useRef(null);
 
-  // See more: only when the text runs past its first lines
+  // Show more: only when the text runs past its first lines. Show less
+  // keeps the post in view
   const textRef = useRef(null);
   const [long, setLong] = useState(false);
   const [more, setMore] = useState(false);
+  const shrunk = useRef(false);
   useLayoutEffect(() => {
     const el = textRef.current;
     if (el && !more) setLong(el.scrollHeight > el.clientHeight + 1);
   }, [post.text, more, editing]);
+  useLayoutEffect(() => {
+    if (!shrunk.current) return;
+    shrunk.current = false;
+    if (self.current?.getBoundingClientRect().top < 0) self.current.scrollIntoView({ block: 'start' });
+  }, [more]);
+
+  // From the bell: to this post, or one of its comments (opened first)
+  const went = useRef(null);
+  useEffect(() => {
+    if (!focus || went.current === focus.n) return undefined;
+    if (focus.commentId && !talk && post.comments.some((c) => c.id === focus.commentId)) {
+      setTalk(true);
+      return undefined;
+    }
+    went.current = focus.n;
+    const frame = requestAnimationFrame(() =>
+      highlight((focus.commentId && document.getElementById(`cmt-${focus.commentId}`)) || self.current),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [focus, talk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <article id={`post-${post.id}`} className={`fd-post ${post.pinnedAt ? 'fd-post--pinned' : ''} ${post.pending ? 'fd-post--waiting' : ''}`}>
+    <article
+      ref={self}
+      id={`post-${post.id}`}
+      className={`fd-post ${post.pinnedAt ? 'fd-post--pinned' : ''} ${post.pending ? 'fd-post--waiting' : ''}`}
+    >
       <header className="fd-post__head">
         {person ? (
           <span className="cmm-person fd-post__face" {...person} tabIndex={-1}>
@@ -603,39 +758,45 @@ function Post({ post, me, coach, brand }) {
               {when(post.at)}
             </time>
             {post.editedAt && <> · Edited</>}
-            {coach && <> · {audienceOf(post)}</>}
+            {coach && (
+              <>
+                {' · '}
+                <AudienceLabel post={post} />
+              </>
+            )}
           </span>
         </span>
-        {!(post.pending && coach) && <PostMenu post={post} me={me} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />}
+        {!(post.pending && coach) && !editing && (
+          <PostMenu post={post} me={me} onEdit={() => setEditing(true)} onDelete={() => setDeleting(true)} />
+        )}
       </header>
 
       {editing ? (
-        <EditText
-          text={post.text}
-          to={post.by.kind === 'student' ? null : post.contractIds}
-          photos={post.photos.length + filesOf(post).length > 0}
-          brand={brand}
-          people={(to) => mentionable(post.by.kind === 'student' ? post.contractIds : to, me)}
-          onCancel={() => setEditing(false)}
-          onSave={(text, to, mentions) => editPost(post.id, text, me, to, mentions) && setEditing(false)}
-        />
+        <PostBox me={me} coach={coach} brand={brand} post={post} onDone={() => setEditing(false)} />
       ) : (
         <>
           {post.text && (
             <p ref={textRef} className={`fd-post__text ${more ? '' : 'fd-post__text--clamp'}`} style={{ '--lines': LINES }}>
-              <MentionText text={post.text} mentions={post.mentions} />
+              <MentionText text={post.text} mentions={post.mentions} bare />
             </p>
           )}
-          {long && !more && (
-            <button type="button" className="fd-post__more" onClick={() => setMore(true)}>
-              See more
+          {long && (
+            <button
+              type="button"
+              className="fd-post__more"
+              aria-expanded={more}
+              onClick={() => {
+                shrunk.current = more;
+                setMore(!more);
+              }}
+            >
+              {more ? 'Show less' : 'Show more'}
             </button>
           )}
+          {post.photos.length > 0 && <Photos photos={post.photos} />}
+          {filesOf(post).length > 0 && <Files files={filesOf(post)} />}
         </>
       )}
-
-      {post.photos.length > 0 && <Photos photos={post.photos} />}
-      {filesOf(post).length > 0 && <Files files={filesOf(post)} />}
 
       {post.pending ? (
         coach && (
@@ -649,20 +810,20 @@ function Post({ post, me, coach, brand }) {
           </div>
         )
       ) : (
-      <div className="fd-post__foot">
-        <Reactions item={post} me={me} onReact={(emoji) => togglePostReaction(post.id, emoji, me)} />
-        {(count > 0 || canComment(post)) && (
-          <button
-            type="button"
-            className={`fd-post__talk ${talk ? 'fd-post__talk--on' : ''}`}
-            aria-expanded={talk}
-            onClick={() => setTalk((o) => !o)}
-          >
-            <MessageCircle size={16} aria-hidden="true" />
-            {count === 0 ? 'Comment' : `${count} ${count === 1 ? 'comment' : 'comments'}`}
-          </button>
-        )}
-      </div>
+        <div className="fd-post__foot">
+          <Reactions item={post} me={me} onReact={(emoji) => togglePostReaction(post.id, emoji, me)} />
+          {(count > 0 || canComment(post)) && (
+            <button
+              type="button"
+              className={`fd-post__talk ${talk ? 'fd-post__talk--on' : ''}`}
+              aria-expanded={talk}
+              onClick={() => setTalk((o) => !o)}
+            >
+              <MessageCircle size={16} aria-hidden="true" />
+              {count === 0 ? 'Comment' : `${count} ${count === 1 ? 'comment' : 'comments'}`}
+            </button>
+          )}
+        </div>
       )}
 
       {talk && !post.pending && <Comments post={post} me={me} brand={brand} />}
@@ -675,12 +836,33 @@ function Post({ post, me, coach, brand }) {
           confirmLabel="Delete"
           danger
           onCancel={() => setDeleting(false)}
-          onConfirm={() => deletePost(post.id, me)}
+          onConfirm={() => sayIf(deletePost(post.id, me), 'Post deleted')}
         >
           {count > 0 ? 'Its comments go with it. ' : ''}This can’t be undone.
         </ConfirmDialog>
       )}
     </article>
+  );
+}
+
+// Who sees a post, for the coach: "All contracts", or the first
+// contract's first three words, then "+2". Cut short, pointing at it (or
+// focusing it) lists every contract whole
+const WORDS = 3;
+
+function AudienceLabel({ post }) {
+  const names = audienceNames(post);
+  if (names === null) return 'All contracts';
+  if (names.length === 0) return 'A deleted contract';
+  const words = names[0].trim().split(/\s+/);
+  const first = words.length > WORDS ? `${words.slice(0, WORDS).join(' ')}…` : names[0];
+  const more = names.length - 1;
+  if (first === names[0] && more === 0) return names[0];
+  return (
+    <span className="fd-post__aud" data-tip={names.join('\n')} data-tip-align="start" tabIndex={0} aria-label={names.join(', ')}>
+      {first}
+      {more > 0 && ` +${more}`}
+    </span>
   );
 }
 
@@ -731,18 +913,12 @@ function Decline({ post, me, onCancel }) {
 function Outcome({ outcome: o, brand }) {
   const [showing, setShowing] = useState(false);
   const live = o.kind === 'approved';
-  const view = () => {
-    const el = document.getElementById(`post-${o.postId}`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el?.classList.add('fd-post--flash');
-    setTimeout(() => el?.classList.remove('fd-post--flash'), 1600);
-  };
   return (
     <div className={`fd-out ${live ? 'fd-out--live' : ''}`} role="status">
       <p className="fd-out__line">
         {live ? 'Your post is live.' : `${mockAccount.name} didn’t share your post this time.`}{' '}
         {live ? (
-          <button type="button" className="fd-post__more" onClick={view}>
+          <button type="button" className="fd-post__more" onClick={() => highlight(document.getElementById(`post-${o.postId}`))}>
             View post
           </button>
         ) : (
@@ -766,67 +942,6 @@ function Outcome({ outcome: o, brand }) {
         <X size={16} aria-hidden="true" />
       </button>
     </div>
-  );
-}
-
-// Changing a post in its place (and, on the coach's own, who sees it):
-// Save (or Ctrl or ⌘ Enter) keeps
-// it, Cancel (or Escape) leaves it as it was
-function EditText({ text, to: was, photos, people, brand, onCancel, onSave }) {
-  const [value, setValue] = useState(text);
-  const [to, setTo] = useState(was ?? []);
-  const box = useRef(null);
-  const mention = useMentions({ box, text: value, setText: setValue, brand, people: () => people(to) });
-  const sameTo = !was || (to.length === was.length && to.every((id) => was.includes(id)));
-  const ready = (value.trim().length > 0 || photos) && (value !== text || !sameTo);
-  const save = () => ready && onSave(value, was ? to : undefined, mention.picked);
-  useLayoutEffect(() => {
-    const el = box.current;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  useEffect(() => {
-    const el = box.current;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
-  return (
-    <form
-      className="fd-edit"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
-      <div className="fd-edit__box">
-        <textarea
-          ref={box}
-          value={value}
-          maxLength={POST_MAX}
-          aria-label="Post"
-          onChange={mention.change}
-          onKeyDown={(e) => {
-            if (mention.keyDown(e)) return;
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              save();
-            } else if (e.key === 'Escape') {
-              onCancel();
-            }
-          }}
-        />
-        {mention.pop}
-      </div>
-      <div className="fd-edit__bar">
-        {was && <Audience value={to} onChange={setTo} />}
-        <button type="button" className="fd-btn fd-btn--quiet fd-write__cancel" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="submit" className="fd-btn" disabled={!ready}>
-          Save
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -858,54 +973,43 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 }
 
 // ---------- Its comments ----------
-// Oldest first, each with its writer, when, its text and reactions (☺+
-// beside its time, on hover; always there on touch screens); then
+// On a light grey band under the post: oldest first, each a grey bubble
+// (their name in bold, then the text), and under it "2m · Reply", its
+// reactions, and ☺ and 🗑 on hover (always there on touch screens). Then
 // the box to write one (Enter sends, Shift Enter makes a new line). With
-// comments off, a quiet line in its place.
+// comments off, a quiet line in its place; a stopped student's box is
+// greyed and locked.
 function Comments({ post, me, brand }) {
   const [deleting, setDeleting] = useState(null); // the comment's id
+  const [reply, setReply] = useState(null); // { person, n }: Reply, into the box
+  const open = canComment(post);
+  const locked = me.kind === 'student' && isStopped(me.id);
   return (
     <section className="fd-cmts" aria-label="Comments">
       {post.comments.length > 0 && (
         <ul className="fd-cmts__list">
           {post.comments.map((c) => (
-            <li key={c.id} className="fd-cmt">
-              <Photo by={c.by} brand={brand} size={30} />
-              <div className="fd-cmt__body">
-                <p className="fd-cmt__head">
-                  <CommentName by={c.by} />
-                  {c.by.kind === 'creator' && <span className="cmm-msg__tag">Creator</span>}
-                  <time className="fd-cmt__time" dateTime={new Date(c.at).toISOString()} title={new Date(c.at).toLocaleString('en-IN')}>
-                    {when(c.at)}
-                  </time>
-                  <span className="fd-cmt__react">
-                    <ReactButton onPick={(emoji) => togglePostReaction(post.id, emoji, me, c.id)} />
-                    {canDelete(c, me) && (
-                      <button type="button" className="fd-react__add fd-cmt__delete" aria-label="Delete comment" title="Delete" onClick={() => setDeleting(c.id)}>
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                  </span>
-                </p>
-                <p className="fd-cmt__text">
-                  <MentionText text={c.text} mentions={c.mentions} />
-                </p>
-                <Reactions item={c} me={me} small add={false} onReact={(emoji) => togglePostReaction(post.id, emoji, me, c.id)} />
-              </div>
-            </li>
+            <Comment
+              key={c.id}
+              c={c}
+              post={post}
+              me={me}
+              brand={brand}
+              onReply={open && !locked ? () => setReply({ person: c.by, n: Date.now() }) : null}
+              onDelete={() => setDeleting(c.id)}
+            />
           ))}
         </ul>
       )}
-      {isStopped(me.id) && me.kind === 'student' ? null : canComment(post) ? (
-        <Composer
-          name={post.by.name}
-          placeholder="Write a comment"
-          brand={brand}
-          people={() => mentionable(post.contractIds, me)}
-          onSend={(text, mentions) => Boolean(createComment(post.id, me, text, mentions))}
-        />
-      ) : (
+      {!open ? (
         <p className="fd-cmts__off">Comments are off</p>
+      ) : locked ? (
+        <p className="fd-cmts__locked" aria-disabled="true">
+          <Lock size={15} aria-hidden="true" />
+          Commenting is turned off for you
+        </p>
+      ) : (
+        <CommentBox post={post} me={me} brand={brand} reply={reply} />
       )}
       {deleting && (
         <ConfirmDialog
@@ -914,7 +1018,7 @@ function Comments({ post, me, brand }) {
           danger
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
-            deleteComment(post.id, deleting, me);
+            sayIf(deleteComment(post.id, deleting, me), 'Comment deleted');
             setDeleting(null);
           }}
         >
@@ -925,6 +1029,48 @@ function Comments({ post, me, brand }) {
   );
 }
 
+function Comment({ c, post, me, brand, onReply, onDelete }) {
+  const react = (emoji) => togglePostReaction(post.id, emoji, me, c.id);
+  return (
+    <li id={`cmt-${c.id}`} className="fd-cmt">
+      <Photo by={c.by} brand={brand} size={32} />
+      <div className="fd-cmt__main">
+        <div className="fd-cmt__bubble">
+          <p className="fd-cmt__head">
+            <CommentName by={c.by} />
+            {c.by.kind === 'creator' && <span className="cmm-msg__tag">Creator</span>}
+          </p>
+          <p className="fd-cmt__text">
+            <MentionText text={c.text} mentions={c.mentions} bare />
+          </p>
+        </div>
+        <div className="fd-cmt__under">
+          <time className="fd-cmt__time" dateTime={new Date(c.at).toISOString()} title={new Date(c.at).toLocaleString('en-IN')}>
+            {short(c.at)}
+          </time>
+          {onReply && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button type="button" className="fd-cmt__reply" onClick={onReply}>
+                Reply
+              </button>
+            </>
+          )}
+          <Reactions item={c} me={me} small add={false} onReact={react} />
+          <span className="fd-cmt__acts">
+            <ReactButton onPick={react} />
+            {canDeleteComment(post, c, me) && (
+              <button type="button" className="fd-react__add fd-cmt__delete" aria-label="Delete comment" title="Delete" onClick={onDelete}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 // A comment's writer's name: opens their card, as on a post
 function CommentName({ by }) {
   const person = usePerson(by);
@@ -932,6 +1078,83 @@ function CommentName({ by }) {
     <span className={`fd-cmt__name ${person ? 'cmm-person fd-post__by' : ''}`} {...(person ?? {})} aria-label={undefined}>
       {by.name}
     </span>
+  );
+}
+
+// The box to write a comment: the rooms' box (cmm-write), with @mentions.
+// Reply puts the comment's writer's @name at the start, and the caret
+// after what's there
+const PHONE = '(max-width: 720px)';
+
+function CommentBox({ post, me, brand, reply }) {
+  const [text, setText] = useState('');
+  const [named, setNamed] = useState([]); // people Reply named
+  const box = useRef(null);
+  const ready = text.trim().length > 0;
+  const mention = useMentions({ box, text, setText, brand, people: () => mentionable(post.contractIds, me) });
+  useGrow(box, text);
+
+  useEffect(() => {
+    if (!window.matchMedia(PHONE).matches) box.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!reply) return;
+    const them = reply.person;
+    if (!isWriter({ by: them }, me)) {
+      const tag = `@${them.name}`;
+      setText((t) => (t.includes(tag) ? t : `${tag} ${t}`));
+      setNamed((list) => [...list.filter((p) => p.kind !== them.kind || p.id !== them.id), them]);
+    }
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }, [reply, me]);
+
+  const send = () => {
+    if (!ready) return;
+    if (createComment(post.id, me, text, [...named, ...mention.picked])) {
+      setText('');
+      setNamed([]);
+      mention.reset();
+    }
+    box.current?.focus();
+  };
+
+  return (
+    <form
+      className="cmm-write"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <div className="cmm-write__box">
+        <textarea
+          ref={box}
+          rows={1}
+          value={text}
+          maxLength={POST_MAX}
+          placeholder="Write a comment"
+          aria-label="Write a comment"
+          onChange={mention.change}
+          onKeyDown={(e) => {
+            if (mention.keyDown(e)) return;
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              send();
+            }
+          }}
+        />
+        <button type="submit" className="cmm-write__send" disabled={!ready} aria-label="Send">
+          <ArrowUp size={18} strokeWidth={2.4} />
+        </button>
+        {mention.pop}
+      </div>
+    </form>
   );
 }
 
@@ -1018,59 +1241,90 @@ function FileIcon({ file }) {
 const sizeOf = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 // ---------- Photos ----------
-// One: the full width. Two: side by side. Three: one tall on the left,
-// two on the right. Four: two by two. A click opens it large.
+// A grid. One: the full width. Two: side by side. Three: one tall on the
+// left, two on the right. Four: two by two. Five or more: the first four,
+// the last of them with "+3" over it. A click opens one large.
+const GRID = 4;
+
 function Photos({ photos }) {
   const [shown, setShown] = useState(null); // which one is open large
+  const tiles = photos.slice(0, GRID);
+  const rest = photos.length - GRID;
   return (
     <>
-      <div className={`fd-photos fd-photos--${photos.length}`}>
-        {photos.map((src, i) => (
-          <button key={i} type="button" className="fd-photos__one" aria-label={`Photo ${i + 1} of ${photos.length}`} onClick={() => setShown(i)}>
-            <img src={src} alt="" />
-          </button>
-        ))}
+      <div className={`fd-photos fd-photos--${tiles.length}`}>
+        {tiles.map((src, i) => {
+          const last = rest > 0 && i === GRID - 1;
+          return (
+            <button
+              key={i}
+              type="button"
+              className="fd-photos__one"
+              aria-label={last ? `${rest} more photos` : `Photo ${i + 1} of ${photos.length}`}
+              onClick={() => setShown(i)}
+            >
+              <img src={src} alt="" />
+              {last && (
+                <span className="fd-photos__rest" aria-hidden="true">
+                  +{rest}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
       {shown !== null && <Viewer photos={photos} start={shown} onClose={() => setShown(null)} />}
     </>
   );
 }
 
-// A photo, large, on a dark screen: ‹ › (and the arrow keys) between
-// them; Escape, ✕ or a click outside closes it
+// A photo, large and centred on a dark screen, over everything. ‹ › (and
+// the arrow keys) go to the one before or after, when there is one;
+// Escape, ✕ or a click outside it closes it
 function Viewer({ photos, start, onClose }) {
   const [i, setI] = useState(start);
-  const many = photos.length > 1;
-  const move = useCallback((d) => setI((x) => (x + d + photos.length) % photos.length), [photos.length]);
+  const last = photos.length - 1;
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const keys = (e) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft' && many) move(-1);
-      else if (e.key === 'ArrowRight' && many) move(1);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close.current();
+      } else if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1));
+      else if (e.key === 'ArrowRight') setI((x) => Math.min(last, x + 1));
     };
+    const was = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', keys);
-    return () => document.removeEventListener('keydown', keys);
-  }, [many, move, onClose]);
-  return (
-    <div className="fd-view" role="dialog" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <img src={photos[i]} alt="" />
+    return () => {
+      document.body.style.overflow = was;
+      document.removeEventListener('keydown', keys);
+    };
+  }, [last]);
+  return createPortal(
+    <div className="fd-view" role="dialog" aria-modal="true" aria-label="Photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <img className="fd-view__img" src={photos[i]} alt="" />
       <button type="button" className="fd-view__btn fd-view__x" aria-label="Close" onClick={onClose}>
         <X size={20} aria-hidden="true" />
       </button>
-      {many && (
-        <>
-          <button type="button" className="fd-view__btn fd-view__prev" aria-label="Previous photo" onClick={() => move(-1)}>
-            <ChevronLeft size={22} aria-hidden="true" />
-          </button>
-          <button type="button" className="fd-view__btn fd-view__next" aria-label="Next photo" onClick={() => move(1)}>
-            <ChevronRight size={22} aria-hidden="true" />
-          </button>
-          <span className="fd-view__n">
-            {i + 1} / {photos.length}
-          </span>
-        </>
+      {i > 0 && (
+        <button type="button" className="fd-view__btn fd-view__prev" aria-label="Previous photo" onClick={() => setI(i - 1)}>
+          <ChevronLeft size={22} aria-hidden="true" />
+        </button>
       )}
-    </div>
+      {i < last && (
+        <button type="button" className="fd-view__btn fd-view__next" aria-label="Next photo" onClick={() => setI(i + 1)}>
+          <ChevronRight size={22} aria-hidden="true" />
+        </button>
+      )}
+      {last > 0 && (
+        <span className="fd-view__n">
+          {i + 1} / {photos.length}
+        </span>
+      )}
+    </div>,
+    document.body,
   );
 }
 
@@ -1080,11 +1334,14 @@ function Viewer({ photos, start, onClose }) {
 function PostMenu({ post, me, onEdit, onDelete }) {
   const { open, setOpen, wrap } = usePopup();
   const items = [
-    canPin(me) && { label: post.pinnedAt ? 'Unpin' : 'Pin to top', run: () => setPinned(post.id, !post.pinnedAt, me) },
+    canPin(me) && {
+      label: post.pinnedAt ? 'Unpin' : 'Pin to top',
+      run: () => sayIf(setPinned(post.id, !post.pinnedAt, me), post.pinnedAt ? 'Unpinned' : 'Pinned to top'),
+    },
     isWriter(post, me) && { label: 'Edit', run: onEdit },
     canTurnOffComments(post, me) && {
       label: post.commentsOff ? 'Turn on comments' : 'Turn off comments',
-      run: () => setCommentsOff(post.id, !post.commentsOff, me),
+      run: () => sayIf(setCommentsOff(post.id, !post.commentsOff, me), post.commentsOff ? 'Comments turned on' : 'Comments turned off'),
     },
     canDelete(post, me) && { label: 'Delete', run: onDelete, danger: true },
   ].filter(Boolean);
@@ -1166,4 +1423,16 @@ function when(at, now = Date.now()) {
   if (now - at < 7 * 86_400_000) return ago(at, now);
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+// Under a comment: "now", "2m", "3h", "2d"; from a week, "29 Nov"
+function short(at, now = Date.now()) {
+  const min = Math.floor((now - at) / 60_000);
+  if (min < 1) return 'now';
+  if (min < 60) return `${min}m`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d`;
+  return when(at, now);
 }

@@ -1,0 +1,298 @@
+/* Posts waiting for approval (PendingPosts.jsx), in the coach's Feed */
+
+/* Under the box to write in: one quiet row, Review on its right */
+.pd-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px 12px 18px;
+  font: inherit;
+  font-size: 14px;
+  color: #3d3d42;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.pd-note svg {
+  flex: none;
+  color: #b4520c;
+}
+
+.pd-note__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pd-note__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+  color: #b4520c;
+}
+
+.pd-note__go svg {
+  transition: transform 0.15s;
+}
+
+.pd-note:hover {
+  background: #fafafa;
+}
+
+.pd-note:hover .pd-note__go svg {
+  transform: translateX(2px);
+}
+
+.pd-note:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ‹ Back to feed */
+.pd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 0 -4px;
+  padding: 4px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #55555b;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pd-back:hover {
+  color: #141414;
+}
+
+.pd-back:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+/* ---------- One card: its head, then the posts, split by hairlines ---------- */
+.pd-card {
+  margin-top: 12px;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 16px);
+}
+
+/* Its head: tick them all; with some ticked, how many and what to do */
+.pd-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 16px 8px 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pd-card--picking .pd-head {
+  background: #f6f6f7;
+}
+
+.pd-head__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--color-text-muted, #6b6b72);
+}
+
+.pd-head__text strong {
+  font-weight: 600;
+  color: var(--color-text, #141414);
+}
+
+.pd-head__acts {
+  display: flex;
+  gap: 4px;
+}
+
+/* The head's and the posts' buttons: a size smaller than the Feed's */
+.pd-btn {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+
+/* A checkbox as Cloud Storage's: a soft square; ticked, filled dark */
+.pd-tick {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.pd-tick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pd-tick__box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  background: var(--color-surface);
+  border: 1.5px solid #c9c9cf;
+  border-radius: 5px;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.pd-tick:hover .pd-tick__box {
+  border-color: #9a9aa2;
+}
+
+.pd-tick__box--on,
+.pd-tick:hover .pd-tick__box--on {
+  background: var(--color-text, #141414);
+  border-color: var(--color-text, #141414);
+}
+
+.pd-tick input:focus-visible + .pd-tick__box {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.pd-tick__dash {
+  width: 8px;
+  height: 2px;
+  background: #fff;
+  border-radius: 1px;
+}
+
+.pd-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A post: tick, photo, what they wrote; Decline and Approve on hover */
+.pd-post {
+  display: grid;
+  grid-template-columns: 20px 40px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 16px;
+  padding: 18px 16px 18px 24px;
+  transition: background 0.12s;
+}
+
+.pd-post + .pd-post {
+  border-top: 1px solid var(--color-border);
+}
+
+.pd-post > .pd-tick {
+  height: 40px;
+}
+
+.pd-post .cmm-msg__logo {
+  display: flex;
+}
+
+.pd-post--on {
+  background: #fafafb;
+}
+
+.pd-post__body {
+  min-width: 0;
+}
+
+.pd-post__text {
+  margin-top: 8px;
+}
+
+.pd-post__acts {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.pd-post:hover .pd-post__acts,
+.pd-post:has(:focus-visible) .pd-post__acts {
+  opacity: 1;
+}
+
+/* Ticking: the head's buttons act, so the posts' own step aside */
+.pd-card--picking .pd-post__acts {
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  .pd-post__acts {
+    opacity: 1;
+  }
+}
+
+.pd-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-photos img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.pd-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-size: 13.5px;
+  color: #3d3d42;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .pd-head {
+    padding: 8px 12px 8px 16px;
+  }
+
+  .pd-post {
+    grid-template-columns: 20px 40px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 16px;
+  }
+
+  .pd-post__acts {
+    grid-column: 3;
+    margin-top: 12px;
+  }
+}

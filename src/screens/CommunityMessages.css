@@ -552,6 +552,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Removed by the coach: quiet, in place of the text */
+.cmm-msg__text--removed {
+  font-style: italic;
+  color: #9a9aa1;
+}
+
 /* Links: underlined in the text's own colour, our orange on hover */
 .cmm-msg__text .linked-text__link {
   color: inherit;

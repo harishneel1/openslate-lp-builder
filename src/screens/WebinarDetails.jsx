@@ -69,6 +69,7 @@ import './CallsPage.css'; // the empty state
 import './WebinarsPage.css'; // the meeting button and badges, as on the list
 import '../components/QuestionInput.css'; // the price boxes, as in the webinar's own price screen
 import './WebinarDetails.css';
+import { useMember } from '../data/team';
 
 // ------------------------------------------------------------
 // One published webinar: where the coach comes back to run it. Drafts
@@ -797,7 +798,7 @@ function SessionDrawer({
   const [moving, setMoving] = useState(false); // the Reschedule pop-up
   const [downloading, setDownloading] = useState(false); // "Download the people who signed up?"
   const [menuFor, setMenuFor] = useState(null); // the person whose ⋯ menu is open
-  const [removing, setRemoving] = useState(null); // "Remove Priya and refund them?"
+  const [removing, setRemoving] = useState(null); // "Remove Priya?"
   const moved = useMovedToast(run, shownTab);
   const cancelled = isCancelled(run);
   const live = !cancelled && isOnNow(answers, now);
@@ -843,6 +844,9 @@ function SessionDrawer({
   // Removing people: until the session is cancelled (then it's over, and
   // everyone who paid was already refunded or not, as chosen)
   const canRemove = !cancelled;
+  // Refunds are the owner's alone: a team member can remove anyone, but
+  // isn't offered the refund (data/team.js)
+  const member = useMember();
 
   // Nobody signed up (or nobody still coming, once everyone was removed)
   const emptyPeople = (
@@ -1025,8 +1029,8 @@ function SessionDrawer({
           </div>
         ) : (
           <>
-            {/* Who's coming. Each has a ⋯ with Remove (and refund, when they
-                paid), until the session is cancelled. */}
+            {/* Who's coming. Each has a ⋯ with Remove until the session is
+                cancelled. */}
             {shownAttending.length > 0 ? (
               <ul className={`wd-people ${canRemove ? 'wd-people--menus' : ''}`}>
                 {shownAttending.map((p) => (
@@ -1043,7 +1047,7 @@ function SessionDrawer({
                           onOpenChange={(open) => setMenuFor(open ? p.id : null)}
                           items={[
                             {
-                              label: p.amount > 0 && !p.refundedAt ? 'Remove and refund' : 'Remove',
+                              label: 'Remove',
                               icon: UserMinus,
                               danger: true,
                               onSelect: () => {
@@ -1143,6 +1147,7 @@ function SessionDrawer({
         <RemoveDialog
           key={removing.id}
           person={removing}
+          canRefund={!member}
           onCancel={() => setRemoving(null)}
           onRemove={(refund) => {
             removeOne(run.id, removing.id, { refund });
@@ -1262,99 +1267,40 @@ function PersonRow({ person: p, runId, now, menu = null }) {
   );
 }
 
-// ---------- Remove one person (and refund them) ----------
+// ---------- Remove one person ----------
 //
-//   Remove Harish Neel and refund them?
-//   They won't get any more emails about this session.
-//   They paid ₹499. The refund usually reaches them in 5 to 7 working days.
-//   ☐ Refund part of it
-//      ₹ [ 200 ]                 (once ticked)
-//                       [Go back] [Remove and refund ₹499 → ₹200]
+//   Remove Harish Neel?
+//   They won't get any more emails about this session. They'll need to
+//   join again to get access.
+//   ☐ Also refund ₹499              (paid, and not refunded yet)
+//                       [Go back] [Remove]  →  [Remove and refund]
 //
-// Someone who didn't pay (or was refunded already) is just removed:
-//   Remove Harish Neel?  They won't get any more emails about this session.
-// A part refund is more than ₹0 and less than what they paid; the button
-// does nothing until it's one that works. Nobody is emailed about it: the
-// coach tells them. A stray click outside doesn't close it; Go back and
-// Escape do.
-function RemoveDialog({ person, onCancel, onRemove }) {
-  const paid = person.amount;
-  const refunds = paid > 0 && !person.refundedAt;
-  // In the currency they paid in (people abroad pay the contract's USD / EUR price)
-  const currency = currencyOfPerson(person);
-  const money = (n) => formatAmount(n, currency);
-  const symbol = money(0).replace(/[\d.,\s]/g, '');
-  const [partial, setPartial] = useState(false);
-  const [amount, setAmount] = useState(''); // digits only
-  const value = Number(amount) || 0;
-  const tooHigh = partial && value >= paid;
-  const ready = !refunds || !partial || (value > 0 && !tooHigh);
-  const remove = () => ready && onRemove(refunds && partial ? value : null);
-
-  // Ticked: straight into the amount box
-  const input = useRef(null);
-  useEffect(() => {
-    if (partial) input.current?.focus();
-  }, [partial]);
-
-  if (!refunds) {
-    return (
-      <ConfirmDialog
-        title={`Remove ${person.name}?`}
-        confirmLabel="Remove"
-        cancelLabel="Go back"
-        danger
-        stayOpen
-        onCancel={onCancel}
-        onConfirm={remove}
-      >
-        <p>They won’t get any more emails about this session.</p>
-      </ConfirmDialog>
-    );
-  }
+// The same pop-up as Remove access on a customer's page. The refund is
+// in full, in the currency they paid in; a part refund is done from
+// Sales. A team member isn't offered it (canRefund). Nobody is emailed
+// about it: the coach tells them. A stray click outside doesn't close
+// it; Go back and Escape do.
+function RemoveDialog({ person, canRefund, onCancel, onRemove }) {
+  const refundable = canRefund && person.amount > 0 && !person.refundedAt;
+  const [refund, setRefund] = useState(false);
+  const also = refundable && refund;
 
   return (
     <ConfirmDialog
-      title={`Remove ${person.name} and refund them?`}
-      confirmLabel={partial ? (ready ? `Remove and refund ${money(value)}` : 'Remove and refund') : `Remove and refund ${money(paid)}`}
+      title={`Remove ${person.name}?`}
+      confirmLabel={also ? 'Remove and refund' : 'Remove'}
       cancelLabel="Go back"
       danger
-      confirmDisabled={!ready}
       stayOpen
       onCancel={onCancel}
-      onConfirm={remove}
+      onConfirm={() => onRemove(also ? null : false)}
     >
-      <p>They won’t get any more emails about this session.</p>
-      <p>They paid {money(paid)}. The refund usually reaches them in 5 to 7 working days.</p>
-      <label className="wd-refund__check">
-        <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
-        Refund part of it
-      </label>
-      {partial && (
-        <div className="wd-refund__amount">
-          <span className="qinput__money">
-            <span className="qinput__currency" aria-hidden="true">
-              {symbol}
-            </span>
-            <input
-              ref={input}
-              inputMode="numeric"
-              className={`qinput__text qinput__money-input ${tooHigh ? 'qinput__text--error' : ''}`}
-              aria-label={`Amount to refund, in ${currency === 'INR' ? 'rupees' : currency === 'USD' ? 'US dollars' : 'euros'}`}
-              aria-invalid={tooHigh || undefined}
-              aria-describedby={tooHigh ? 'wd-refund-error' : undefined}
-              value={amount}
-              maxLength={6}
-              onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
-              onKeyDown={(e) => e.key === 'Enter' && remove()}
-            />
-          </span>
-          {tooHigh && (
-            <p className="qinput__error" id="wd-refund-error">
-              Enter an amount less than {money(paid)}.
-            </p>
-          )}
-        </div>
+      <p>They won’t get any more emails about this session. They’ll need to join again to get access.</p>
+      {refundable && (
+        <label className="wd-refund__check">
+          <input type="checkbox" checked={refund} onChange={(e) => setRefund(e.target.checked)} />
+          Also refund {formatAmount(person.amount, currencyOfPerson(person))}
+        </label>
       )}
     </ConfirmDialog>
   );

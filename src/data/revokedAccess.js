@@ -1,9 +1,12 @@
 // ------------------------------------------------------------
-// Access a coach took away by hand, from a customer's page
-// (CustomerPage.jsx): one record per person and contract. No refund and
-// no email; the person just stops holding that contract, so its courses
-// close (courseAccess.js) and they show as Revoked on Customers.
-// Giving it back removes the record.
+// Access a coach removed by hand, from a customer's page
+// (CustomerPage.jsx): one record per person and contract. No email; the
+// person just stops holding that contract, so its courses close
+// (courseAccess.js) and it shows as Removed on Customers. Any refund is
+// separate (CustomerPage.jsx asks Sales for it).
+// There's no undo: to get access again they join again through the
+// contract's link. A removal covers only sign-ups from before it, so a
+// new sign-up holds the contract as usual.
 //
 // Kept in this browser for the mock; in the real product the server
 // keeps it and checks it wherever access is checked.
@@ -11,11 +14,11 @@
 //   { contractId, email (lower-case, or ''), phone (last 10 digits, or ''), at (ms) }
 //
 // revokeAccess(contractId, { email, phone }) → true if it saved
-// restoreAccess(contractId, { email, phone }) → true if it saved
-// isRevoked(contractId, { email, phone }) → true when that person's
-//   access to it was taken away (matched by email, else phone)
+// isRevoked(contractId, { email, phone }, joinedAt?) → true when that
+//   person's access to it was removed (matched by email, else phone)
+//   after a sign-up made at joinedAt (ms; missing: any sign-up)
 // revokedAt(contractId, { email, phone }) → when, or null
-// onRevokesChange(fn) → runs fn when one is added or removed (here or
+// onRevokesChange(fn) → runs fn when one is added (here or
 //   in another tab); returns the function that stops it
 // ------------------------------------------------------------
 
@@ -56,20 +59,21 @@ function find(list, contractId, who) {
   return list.find((r) => r.contractId === contractId && samePerson(r, email, phone)) ?? null;
 }
 
+// Removing again (after they joined again) moves the record to now
 export function revokeAccess(contractId, who, at = Date.now()) {
   const list = load();
-  if (find(list, contractId, who)) return true;
-  return save([...list, { contractId, email: lower(who.email), phone: last10(who.phone), at }]);
-}
-
-export function restoreAccess(contractId, who) {
-  const list = load();
   const hit = find(list, contractId, who);
-  return hit ? save(list.filter((r) => r !== hit)) : true;
+  const record = { contractId, email: lower(who.email), phone: last10(who.phone), at };
+  return save(hit ? list.map((r) => (r === hit ? record : r)) : [...list, record]);
 }
 
 export const revokedAt = (contractId, who) => find(load(), contractId, who)?.at ?? null;
-export const isRevoked = (contractId, who) => revokedAt(contractId, who) !== null;
+
+export function isRevoked(contractId, who, joinedAt = null) {
+  const at = revokedAt(contractId, who);
+  if (at === null) return false;
+  return !Number.isFinite(joinedAt) || joinedAt <= at;
+}
 
 export function onRevokesChange(fn) {
   const fromOtherTab = (e) => (e.key === KEY || e.key === null) && fn();

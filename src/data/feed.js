@@ -23,7 +23,7 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 //                  postId (approved), text, photos (declined: what they
 //                  wrote), note (the coach's, optional), closed }]
 //     posts: [{ id, at, text,
-//               photos: [data URLs]   up to PHOTOS_MAX
+//               photos: [data URLs]   up to PHOTOS_MAX, in order
 //               mentions: [{ kind, id, name }]   the people named with @
 //                 (comments have them too)
 //               files: [{ id, name, size, type }]   videos and other files,
@@ -59,17 +59,19 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 //
 // Pinned posts (the coach pins) come first, the newest pin on top; then
 // the rest, newest first. A pinned post still only shows to its contracts.
-// Its writer can change a post's text; its writer or the coach can delete
-// it (its comments go with it), and the same for a comment.
-// Photos: up to 4 on a post (a post can be photos alone). Shrunk in the
-// browser here; the real app uploads them.
+// Its writer can change a post's text and attachments; its writer or the
+// coach can delete it (its comments go with it). A comment: its writer,
+// the coach, or the post's writer can delete it.
+// Photos: up to 10 on a post, in the order picked (a post can be photos
+// alone). Shrunk in the browser here; the real app uploads them.
 // Stopped students (the coach, from their card): no box, and no
 // commenting; they still read and react. Their posts stay.
-// Approve first (the Feed's ⋯): a student's new post shows only to them
-// and the coach, waiting. Approve puts it in the Feed as new (its time is
-// then); Decline deletes it. Either way the student hears, privately, on
-// their own Feed (outcomesFor): "Your post is live", or "<coach> didn't
-// share your post this time", with the coach's note when there is one.
+// Approve first (Who can post?, by the Feed's greeting): a student's new
+// post shows only to them, in their Feed, and to the coach, on Pending.
+// Approve puts it in the Feed as new (its time is then); Decline deletes
+// it. Either way the student hears, privately, on their own Feed
+// (outcomesFor): "Your post is live", or "<coach> didn't share your post
+// this time", with the coach's note when there is one.
 // New posts: posts by others they can see, since they last had the Feed
 // open, put a dot on the Feed tab (AcademyTop.jsx, AppLayout.jsx).
 //
@@ -78,8 +80,12 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 // for the newest contract only.
 //
 // postsFor(student) → the posts they can see: waiting ones first, then
-//   pinned, then newest first (every post for the coach, student null)
-// audienceOf(post) → 'All contracts', 'Yoga batch' or 'Yoga batch +1'
+//   pinned, then newest first (for the coach, student null, every post
+//   but the waiting ones, which are on Pending: PendingPosts.jsx)
+// audienceOf(post) → 'All contracts', 'Yoga batch' or 'Yoga batch +1';
+//   audienceNames(post) → every contract's whole name, or null for all
+// isLockedOut(who, student) → true for a stopped student who'd otherwise
+//   have the box (they see it greyed)
 // pickableContracts() → [{ id, title }]: the contracts a post can go to
 // studentsPost() → true when students can write posts
 // setStudentsPost(on) → true when it saved
@@ -99,8 +105,11 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 //   comments are off, or it didn't save
 // isWriter(item, who) → true when they wrote the post or comment
 // canPin(who), setPinned(postId, on, who) → true when it saved
-// editPost(postId, text, who) → true when it saved (its writer only)
+// editPost(postId, text, who, contractIds, mentions, { photos, files }) →
+//   true when it saved (its writer only)
 // canDelete(item, who) → its writer or the coach
+// canDeleteComment(post, comment, who) → its writer, the coach, or the
+//   post's writer
 // deletePost(postId, who), deleteComment(postId, commentId, who) → true
 //   when it saved
 // PHOTOS_MAX; readPostPhoto(file) → a data URL (throws an Error that's
@@ -114,13 +123,16 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 //   saved
 // outcomesFor(student) → what they haven't closed yet, newest first
 // closeOutcome(id) → true when it saved
-// waitingPosts() → the posts waiting for the coach, newest first (the bell)
+// waitingPosts() → the posts waiting for the coach, newest first (Pending
+//   and the bell)
 // markFeedSeen(who) → true when it saved: they've seen every post now
 // useFeedNews(student) → true while there's a post they haven't seen, or a
 //   comment naming them; follows new posts
 // mentionable(contractIds, who, student) → [{ kind, id, name, photo }] who
 //   can be named with @ (contractIds null: a student writer's own); names(post or comment, who, student) → true when it
 //   names them; mentionsOfCoach() → [{ post, item }] naming the coach
+// focusFeed(postId, commentId) before opening the Feed; takeFeedFocus() →
+//   { postId, commentId } once, or null; onFeedFocus(fn)
 // onFeedChange(fn) → runs fn when a post or the switch changes (here or in
 //   another tab); returns the function that stops it
 // POST_MAX: the longest a post can be
@@ -208,7 +220,7 @@ const order = (a, b) => Number(Boolean(b.pending)) - Number(Boolean(a.pending)) 
 
 export function postsFor(student) {
   const posts = [...readOrSample().posts].sort(order);
-  if (!student) return posts;
+  if (!student) return posts.filter((p) => !p.pending);
   const mine = new Set(heldBy(student));
   return posts.filter(
     (p) =>
@@ -218,11 +230,17 @@ export function postsFor(student) {
 }
 
 export function audienceOf(post) {
-  if (post.contractIds.length === 0) return 'All contracts';
-  const contracts = contractsById();
-  const names = post.contractIds.map((id) => contracts.get(id)?.title).filter(Boolean);
+  const names = audienceNames(post);
+  if (names === null) return 'All contracts';
   if (names.length === 0) return 'A deleted contract';
   return names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`;
+}
+
+// Every contract a post goes to, by its whole name; null for all contracts
+export function audienceNames(post) {
+  if (post.contractIds.length === 0) return null;
+  const contracts = contractsById();
+  return post.contractIds.map((id) => contracts.get(id)?.title).filter(Boolean);
 }
 
 export const pickableContracts = () => getAllServices().map((c) => ({ id: c.id, title: c.title }));
@@ -235,6 +253,11 @@ export function setStudentsPost(on) {
 
 export const canWrite = (who, student = null) =>
   who.kind !== 'student' || (studentsPost() && !isStopped(who.id) && heldBy(student ?? who).length > 0);
+
+// A student the coach stopped, who'd otherwise have the box: they see it
+// greyed, locked
+export const isLockedOut = (who, student = null) =>
+  who.kind === 'student' && isStopped(who.id) && studentsPost() && heldBy(student ?? who).length > 0;
 
 export function createPost(by, text, { contractIds = [], student = null, photos = [], files = [], mentions = [] } = {}) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
@@ -321,19 +344,36 @@ export function setPinned(postId, on, who) {
   return save(data);
 }
 
-export function editPost(postId, text, who, contractIds, mentions = []) {
+// photos, files: what's on it now, when they changed (the same composer
+// as a new post); left out, they stay as they are
+export function editPost(postId, text, who, contractIds, mentions = [], { photos, files } = {}) {
   const clean = String(text ?? '').replace(/\s+$/, '').replace(/^\s*\n/, '').slice(0, POST_MAX);
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
-  if (!post || (!clean.trim() && post.photos.length === 0 && filesOf(post).length === 0) || !isWriter(post, who)) return false;
+  if (!post || !isWriter(post, who)) return false;
+  const pics = (photos ?? post.photos).slice(0, PHOTOS_MAX);
+  const attached = (files ?? filesOf(post)).slice(0, FILES_MAX);
+  if (!clean.trim() && pics.length === 0 && attached.length === 0) return false;
   // Who sees it: only the coach's own posts; a student's follows their contracts
   if (contractIds && post.by.kind !== 'student') post.contractIds = [...contractIds];
-  if (clean !== post.text) {
+  const kept = new Set(attached.map((f) => f.id));
+  const gone = filesOf(post).filter((f) => !kept.has(f.id));
+  const changed =
+    clean !== post.text ||
+    pics.length !== post.photos.length ||
+    pics.some((src, i) => src !== post.photos[i]) ||
+    attached.length !== filesOf(post).length ||
+    attached.some((f, i) => f.id !== filesOf(post)[i]?.id);
+  if (changed) {
     post.text = clean;
+    post.photos = pics;
+    post.files = attached;
     post.mentions = mentionsIn(clean, [...(post.mentions ?? []), ...mentions]);
     post.editedAt = Date.now();
   }
-  return save(data);
+  const ok = save(data);
+  if (ok) gone.forEach((f) => deleteBlob(f.id));
+  return ok;
 }
 
 export const canDelete = (item, who) => who.kind !== 'student' || isWriter(item, who);
@@ -347,17 +387,20 @@ export function deletePost(postId, who) {
   return ok;
 }
 
+// A comment: its writer, the coach, or whoever wrote the post it's under
+export const canDeleteComment = (post, comment, who) => canDelete(comment, who) || isWriter(post, who);
+
 export function deleteComment(postId, commentId, who) {
   const data = readOrSample();
   const post = data.posts.find((p) => p.id === postId);
   const comment = post?.comments.find((c) => c.id === commentId);
-  if (!comment || !canDelete(comment, who)) return false;
+  if (!comment || !canDeleteComment(post, comment, who)) return false;
   post.comments = post.comments.filter((c) => c.id !== commentId);
   return save(data);
 }
 
 // ---------- Photos ----------
-export const PHOTOS_MAX = 4;
+export const PHOTOS_MAX = 10;
 export const readPostPhoto = (file) => readPhoto(file, { maxSide: 1200 });
 
 // Videos and other files: their name, size and type here, the file itself
@@ -505,6 +548,36 @@ export function useFeedNews(student) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onFeedChange(() => setNews(check())), [student?.id]);
   return news;
+}
+
+// ---------- Opening the Feed at a post ----------
+// The bell sets where to go (a post, or a comment under it) before it
+// opens the Feed; the Feed takes it once, scrolls there and tints it
+const FOCUS = 'pagebuilder:feed-focus';
+const FOCUSED = 'feed-focus';
+
+export function focusFeed(postId, commentId = null) {
+  try {
+    sessionStorage.setItem(FOCUS, JSON.stringify({ postId, commentId }));
+  } catch {
+    // nothing to keep it in: the Feed opens at the top
+  }
+  window.dispatchEvent(new Event(FOCUSED));
+}
+
+export function takeFeedFocus() {
+  try {
+    const raw = sessionStorage.getItem(FOCUS);
+    sessionStorage.removeItem(FOCUS);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function onFeedFocus(fn) {
+  window.addEventListener(FOCUSED, fn);
+  return () => window.removeEventListener(FOCUSED, fn);
 }
 
 export function onFeedChange(fn) {

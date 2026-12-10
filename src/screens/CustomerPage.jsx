@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Ban, ChevronDown, Heart, MessageSquare } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronDown, Heart, MessageSquare } from 'lucide-react';
 import { coursesOf, customerById, moneyOf, onCustomersChange, spentOf } from '../data/customers';
-import { restoreAccess, revokeAccess } from '../data/revokedAccess';
+import { revokeAccess } from '../data/revokedAccess';
+import { removeOne } from '../data/webinarSignups';
+import { useMember } from '../data/team';
 import { onStudentChange, studentFor } from '../data/students';
 import { onPostsChange, postsBy } from '../data/feedPosts';
-import { refundOrder, refundableOf } from '../data/earnings';
+import { moneyIn, refundOrder, refundProblem, refundableOf } from '../data/earnings';
 import { loadSaved } from '../utils/storage';
 import { whatsappHref } from '../utils/whatsapp';
 import { initials } from '../utils/initials';
 import { tintClass } from '../utils/tint';
 import ConfirmDialog from '../components/ConfirmDialog';
-import RowMenu from '../components/RowMenu';
-import { RefundDialog } from './TransactionsTab';
 import { useMoney } from './SalesShared';
 import { CountryPill, CopyLine, StatusBadge } from './CustomerParts';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
 import './CloudStoragePage.css';
-import './SalesPage.css'; // the refund pop-up, as in Sales
 import './CustomersPage.css'; // the pill, copy lines and badges, shared with the list
 import './CustomerPage.css';
 
@@ -33,12 +32,13 @@ import './CustomerPage.css';
 //   │                │                │ $49      │               │
 //   └────────────────┴────────────────┴──────────┴───────────────┘
 //   Contracts 3
-//     1:1 Mentorship          ₹4,999   ● Active    [Refund] [⋯]
-//     Joined 6 Dec · 2 answers ▾                      ⋯ Revoke access
+//     1:1 Mentorship          ₹4,999   ● Active    [Remove access]
+//     Joined 6 Dec · 2 answers ▾
 //       What would you like help with?
 //       Planning a new home layout…
-//     Free masterclass        Free     ● Active    [Revoke access]
-//     Starter kit             ₹499     ● Revoked   [Give access back]
+//     Free masterclass        Free     ● Active    [Remove access]
+//     Starter kit             ₹499     ● Removed
+//     Joined 2 Dec · Removed 5 Dec · Refunded ₹499
 //   Posts 5                    (only when they've posted in the Feed)
 //     [pic] Finished the first module today…
 //           8 Dec · ♡ 24 · 💬 5
@@ -56,16 +56,14 @@ import './CustomerPage.css';
 // Photo and bio: from their student account (students.js), matched by
 // email or phone; they set both on My account. No photo: their initials.
 // No bio: nothing.
-// Refund: a paid checkout sign-up that Sales can still refund opens
-// Sales' own pop-up (full or part); the refund takes its access away
-// too. Then Revoke access moves into ⋯. A 1:1 call's or webinar's payment
-// is refunded where it's cancelled or removed, so those lines have
-// Revoke access only.
-// Revoke access takes one contract away by hand (revokedAccess.js): no
-// refund and no email. Its courses close, and once nothing is left they
-// show as Revoked on the list. Give access back undoes it.
-// A contract that ended any other way (refunded, cancelled, removed) has
-// no action here: that's done where it was sold.
+// Two states: Active and Removed, however it ended. A refund is a detail
+// under the line, never a status.
+// Remove access, the one action: takes that contract away
+// (revokedAccess.js), and takes them out of a webinar's people too. No
+// email. Its courses close. A paid line that Sales can still refund asks
+// "Also refund ₹X" (in full; a part refund is done from Sales; the
+// owner's alone, as everywhere). There's no undo: they join again
+// through the contract's link.
 //
 // id: the customer's id from customersOf(); onBack(): to the list
 // ------------------------------------------------------------
@@ -74,12 +72,6 @@ const dayOf = (ms) =>
   ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
 const KIND = { call: '1:1 call', webinar: 'Webinar' };
-
-const ENDED = {
-  refunded: { status: 'refunded', label: 'Refunded' },
-  cancelled: { status: 'cancelled', label: 'Cancelled' },
-  revoked: { status: 'revoked', label: 'Revoked' },
-};
 
 // Their student account, kept up to date as they change it
 function useStudent(person) {
@@ -122,9 +114,8 @@ export default function CustomerPage({ id, onBack }) {
   const posts = usePosts(p);
   const [allPosts, setAllPosts] = useState(false);
   const [openAnswers, setOpenAnswers] = useState(() => new Set()); // contract ids
-  const [revoking, setRevoking] = useState(null); // a contract line
-  const [refunding, setRefunding] = useState(null); // an order from Sales
-  const [menuFor, setMenuFor] = useState(null); // whose ⋯ is open (a contract id)
+  const [removing, setRemoving] = useState(null); // a contract line
+  const member = useMember();
   const webinars = useMemo(() => {
     const { funnels } = loadSaved();
     return (Array.isArray(funnels) ? funnels : []).filter((f) => f?.type === 'webinar');
@@ -168,9 +159,17 @@ export default function CustomerPage({ id, onBack }) {
   const chat = p.phone ? whatsappHref(p.phone, first ? `Hi ${first}, ` : '') : null;
   const spent = spentOf(p);
 
-  const revoke = () => {
-    revokeAccess(revoking.contractId, p);
-    setRevoking(null);
+  // refund: also refund the line's order, in full
+  const remove = (refund) => {
+    const l = removing;
+    const order = refund ? l.refund : null;
+    revokeAccess(l.contractId, p);
+    // A webinar's people show them as removed too (and its refund is kept there)
+    l.ends
+      .filter((j) => j.source === 'webinar' && !j.ended)
+      .forEach((j) => removeOne(j.webinarId, j.ref, { refund: order?.id === `sale-${j.ref}` ? null : false }));
+    if (order && order.source !== 'signup') refundOrder(order.id, refundableOf(order), { webinars });
+    setRemoving(null);
   };
 
   return (
@@ -251,14 +250,7 @@ export default function CustomerPage({ id, onBack }) {
               line={l}
               answersOpen={openAnswers.has(l.contractId)}
               onAnswers={() => toggleAnswers(l.contractId)}
-              menuOpen={menuFor === l.contractId}
-              onMenu={(open) => setMenuFor(open ? l.contractId : null)}
-              onRefund={() => setRefunding(l.refund)}
-              onRevoke={() => {
-                setMenuFor(null);
-                setRevoking(l);
-              }}
-              onRestore={() => restoreAccess(l.contractId, p)}
+              onRemove={() => setRemoving(l)}
             />
           ))}
         </ul>
@@ -304,31 +296,15 @@ export default function CustomerPage({ id, onBack }) {
         </section>
       )}
 
-      {refunding && (
-        <RefundDialog
-          order={refunding}
+      {removing && (
+        <RemoveAccessDialog
+          key={removing.contractId}
+          line={removing}
+          order={member ? null : removing.refund}
           balance={total}
-          onCancel={() => setRefunding(null)}
-          onConfirm={(minor) => {
-            refundOrder(refunding.id, minor, { webinars });
-            setRefunding(null);
-          }}
+          onCancel={() => setRemoving(null)}
+          onRemove={remove}
         />
-      )}
-
-      {revoking && (
-        <ConfirmDialog
-          title={`Revoke access to ${revoking.title}?`}
-          confirmLabel="Revoke access"
-          danger
-          onCancel={() => setRevoking(null)}
-          onConfirm={revoke}
-        >
-          <p>
-            {first || 'They'} won’t be able to open anything this contract gives, including its courses. There’s no refund
-            and no email.
-          </p>
-        </ConfirmDialog>
       )}
     </div>
   );
@@ -405,13 +381,47 @@ function linesOf(person) {
   }));
 }
 
-// The Sales order a line's Refund refunds: its newest paid checkout
-// sign-up that's still live, if Sales can still refund it. Or null.
+// The Sales order Remove access can also refund: the line's newest paid
+// sign-up that still gives access, if Sales can still refund it. Or null.
 function refundOf(line, orders) {
-  const j = line.ends.find((x) => x.source === 'checkout' && !x.ended && x.paid > 0);
+  const j = line.ends.find((x) => !x.ended && x.paid > 0);
   if (!j) return null;
   const order = orders.find((o) => o.id === `sale-${j.ref}`);
   return order && refundableOf(order) > 0 ? order : null;
+}
+
+// Remove access to Mentorship?
+//   They'll need to join again to get access.
+//   ☐ Also refund ₹4,999            (a paid line Sales can refund)
+//                        [Go back] [Remove access]  →  [Remove and refund]
+// order: what Also refund refunds, or null for no refund on offer
+function RemoveAccessDialog({ line, order, balance, onCancel, onRemove }) {
+  const [refund, setRefund] = useState(false);
+  const minor = order ? refundableOf(order) : 0;
+  const also = Boolean(order) && refund;
+  const problem = also ? refundProblem(order, minor, balance) : null;
+
+  return (
+    <ConfirmDialog
+      title={`Remove access to ${line.title}?`}
+      confirmLabel={also ? 'Remove and refund' : 'Remove access'}
+      cancelLabel="Go back"
+      danger
+      stayOpen
+      confirmDisabled={Boolean(problem)}
+      onCancel={onCancel}
+      onConfirm={() => !problem && onRemove(also)}
+    >
+      <p>They’ll need to join again to get access.</p>
+      {order && (
+        <label className="cup__refund-check">
+          <input type="checkbox" checked={refund} onChange={(e) => setRefund(e.target.checked)} />
+          Also refund {moneyIn(minor, order.currency)}
+        </label>
+      )}
+      {problem && <p className="cup__refund-problem">{problem}</p>}
+    </ConfirmDialog>
+  );
 }
 
 // One Feed post: a picture if it has one, its first lines, when, and how
@@ -449,16 +459,20 @@ function Post({ post }) {
   );
 }
 
-function ContractLine({ line: l, answersOpen, onAnswers, menuOpen, onMenu, onRefund, onRevoke, onRestore }) {
-  const ended = l.ended ? ENDED[l.ended] : null;
+function ContractLine({ line: l, answersOpen, onAnswers, onRemove }) {
   const n = l.answers.length;
   const qaId = `cup-qa-${l.contractId}`;
-  const sub = [KIND[l.kind], `Joined ${dayOf(l.firstAt)}`, ended && l.endedAt && `${ended.label} ${dayOf(l.endedAt)}`]
+  const sub = [
+    KIND[l.kind],
+    `Joined ${dayOf(l.firstAt)}`,
+    l.ended && l.endedAt && `Removed ${dayOf(l.endedAt)}`,
+    l.refunded > 0 && `Refunded ${moneyOf(l.refunded, l.currency)}`,
+  ]
     .filter(Boolean)
     .join(' · ');
 
   return (
-    <li className={`cup__line ${ended ? 'cup__line--ended' : ''}`}>
+    <li className={`cup__line ${l.ended ? 'cup__line--ended' : ''}`}>
       <div className="cup__line-text">
         <p className="cup__line-title">{l.title}</p>
         <p className="cup__line-sub">
@@ -481,44 +495,17 @@ function ContractLine({ line: l, answersOpen, onAnswers, menuOpen, onMenu, onRef
         </p>
       </div>
 
-      <p className="cup__line-paid">
-        {l.paid > 0 ? (
-          <>
-            {moneyOf(l.paid, l.currency)}
-            {l.refunded > 0 && <span className="cup__line-refund">{moneyOf(l.refunded, l.currency)} refunded</span>}
-          </>
-        ) : (
-          'Free'
-        )}
-      </p>
+      <p className="cup__line-paid">{l.paid > 0 ? moneyOf(l.paid, l.currency) : 'Free'}</p>
 
       <div className="cup__line-status">
-        <StatusBadge status={ended?.status ?? 'active'} label={ended?.label} />
+        <StatusBadge status={l.ended ? 'removed' : 'active'} />
       </div>
 
       <div className="cup__line-action">
-        {!ended && l.refund ? (
-          <>
-            <button type="button" className="cup__act" onClick={onRefund}>
-              Refund
-            </button>
-            <RowMenu
-              title={`More for ${l.title}`}
-              open={menuOpen}
-              onOpenChange={onMenu}
-              items={[{ label: 'Revoke access', icon: Ban, danger: true, onSelect: onRevoke }]}
-            />
-          </>
-        ) : !ended ? (
-          <button type="button" className="cup__act cup__act--danger" onClick={onRevoke}>
-            Revoke access
+        {!l.ended && (
+          <button type="button" className="cup__act cup__act--danger" onClick={onRemove}>
+            Remove access
           </button>
-        ) : (
-          l.ended === 'revoked' && (
-            <button type="button" className="cup__act" onClick={onRestore}>
-              Give access back
-            </button>
-          )
         )}
       </div>
 

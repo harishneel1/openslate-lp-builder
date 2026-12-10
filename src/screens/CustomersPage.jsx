@@ -26,11 +26,11 @@ import './CustomersPage.css';
 //   ┌─────────────────────────────┬─────────────────────────────┐
 //   │ 248 customers               │ 6 countries                 │
 //   │ ██████████████████████▌     │ ███████████████▌▌▌▌         │
-//   │ ● Active 238 ● Refunded 10  │ ● India 210 ● US 24 ● Other │
+//   │ ● Active 238 ● Removed 10   │ ● India 210 ● US 24 ● Other │
 //   └─────────────────────────────┴─────────────────────────────┘
 //   ┌──────────────────────────────────────────────────────────────┐
 //   │ All customers 248          [Search          ] [All contracts ▾]│
-//   │ (All 248) (Active 238) (Refunded 10)                         │
+//   │ (All 248) (Active 238) (Removed 10)                          │
 //   │ ☐ Customer            Contact               Contracts    Status │
 //   │ ☑ Priya Sharma        priya@example.com ⧉   Mentorship +2 Active │
 //   │   [▭ INDIA]           +91 98765 43210 ⧉                         │
@@ -40,13 +40,13 @@ import './CustomersPage.css';
 //            └──────────────────────────────────────────────┘
 //
 // At the top, one card in two matching halves: how many customers, split
-// Active and Refunded; and how many countries, split by where they are
+// Active and Removed; and how many countries, split by where they are
 // (their phone's country code: the top three countries, the rest as
 // Other, which includes people with no phone). The countries half shows
 // once anyone has a phone we can place.
-// Active: at least one sign-up that hasn't been refunded, cancelled or
-// removed. Refunded: all of them have (cancelled and removed count here
-// too). Each row says which; Refunded rows are quieter.
+// Active: at least one sign-up still gives them access. Removed: none
+// does, however it ended (data/customers.js). Each row says which;
+// Removed rows are quieter.
 // Under each name, a grey pill with their country's flag and short name.
 // Email and phone each have a copy button; it turns into a tick once copied.
 // Newest sign-up first. Contracts shows their latest; +N opens a card
@@ -83,11 +83,11 @@ const count = (n) => n.toLocaleString('en-IN');
 const FILTERS = [
   { id: 'all', label: 'All', test: () => true },
   { id: 'active', label: 'Active', test: isActive },
-  { id: 'refunded', label: 'Refunded', test: (p) => !isActive(p) },
+  { id: 'removed', label: 'Removed', test: (p) => !isActive(p) },
 ];
 
 // The top three countries, then everyone else as Other
-// Not green or red: those mean Active and Refunded on the other half
+// Not green or grey: those mean Active and Removed on the other half
 const COUNTRY_TINTS = ['video', 'document', 'violet'];
 function countriesOf(list) {
   const by = new Map();
@@ -359,7 +359,7 @@ function PickedBar({ n, onClear, onDownload }) {
 // ---------- How many, and where ----------
 function Summary({ customers }) {
   const active = customers.filter(isActive).length;
-  const refunded = customers.length - active;
+  const removed = customers.length - active;
   const places = countriesOf(customers);
   const countries = new Set(customers.map((p) => p.country?.code).filter(Boolean)).size;
 
@@ -371,7 +371,7 @@ function Summary({ customers }) {
         total={customers.length}
         parts={[
           { id: 'active', label: 'Active', n: active, tint: 'cus-dot--active' },
-          { id: 'refunded', label: 'Refunded', n: refunded, tint: 'cus-dot--refunded' },
+          { id: 'removed', label: 'Removed', n: removed, tint: 'cus-dot--removed' },
         ]}
       />
       {countries > 0 && (

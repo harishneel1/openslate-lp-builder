@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, SmilePlus } from 'lucide-react';
+import { ArrowUp, SmilePlus, Trash2 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { StudentPhoto } from '../components/AcademyTop';
 import { REACTIONS } from '../data/chatRooms';
 import { MentionText, useMentions } from './Mentions';
@@ -24,12 +25,15 @@ import { usePerson } from './personContext';
 // and clicking it takes yours off (or adds it). Then, when it has replies:
 // the faces of up to three who replied, "2 replies" and when the last came.
 // It opens the replies on the right.
+// The coach (onRemove given) also has 🗑 on hover: Delete asks first, then
+// "Message removed" takes its place (data/chatRooms.js removeMessage).
 //
 // m: the message; followUp: under the same person's last one (no picture
 // or name); me ({ kind, id }); brand (the coach's logo)
 // onReact(emoji); onOpen(): opens its replies (null in the replies panel,
 // which shows them already); canReply: they may reply, so a click opens
-// the replies even before there are any
+// the replies even before there are any; onRemove(): the coach's 🗑, or
+// null
 // ------------------------------------------------------------
 
 const FOLLOW_UP_MS = 5 * 60 * 1000;
@@ -45,10 +49,11 @@ export function Photo({ by, brand, size = 36 }) {
   );
 }
 
-export function Message({ m, followUp = false, brand, me, onReact, onOpen = null, canReply = false }) {
+export function Message({ m, followUp = false, brand, me, onReact, onOpen = null, canReply = false, onRemove = null }) {
   const creator = m.by.kind === 'creator';
   const time = messageTime(m.at);
   const [picking, setPicking] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const wrap = useRef(null);
   const reactions = Object.entries(m.reactions ?? {}).filter(([, people]) => people.length > 0);
   const replies = onOpen ? m.replies ?? [] : [];
@@ -58,7 +63,7 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
   // they may reply; not from its buttons or links, or while selecting text
   const opens = Boolean(onOpen) && (canReply || replies.length > 0);
   const click = (e) => {
-    if (!opens || e.target.closest('a, button')) return;
+    if (!opens || e.target.closest('a, button, dialog')) return;
     if (window.getSelection()?.toString()) return;
     onOpen();
   };
@@ -109,9 +114,13 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
             </time>
           </p>
         )}
-        <p className="cmm-msg__text">
-          <MentionText text={m.text} mentions={m.mentions} />
-        </p>
+        {m.removed ? (
+          <p className="cmm-msg__text cmm-msg__text--removed">Message removed</p>
+        ) : (
+          <p className="cmm-msg__text">
+            <MentionText text={m.text} mentions={m.mentions} />
+          </p>
+        )}
 
         {reactions.length > 0 && (
           <ul className="cmm-reacts" aria-label="Reactions">
@@ -152,35 +161,57 @@ export function Message({ m, followUp = false, brand, me, onReact, onOpen = null
         )}
       </div>
 
-      <div className="cmm-msg__bar" role="toolbar" aria-label="Message actions">
-        <button
-          type="button"
-          className="cmm-msg__act"
-          aria-label="React"
-          aria-expanded={picking}
-          title="React"
-          onClick={() => setPicking((o) => !o)}
+      {!m.removed && (
+        <div className="cmm-msg__bar" role="toolbar" aria-label="Message actions">
+          <button
+            type="button"
+            className="cmm-msg__act"
+            aria-label="React"
+            aria-expanded={picking}
+            title="React"
+            onClick={() => setPicking((o) => !o)}
+          >
+            <SmilePlus size={17} aria-hidden="true" />
+          </button>
+          {picking && (
+            <div className="cmm-pick" role="group" aria-label="Pick a reaction">
+              {REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className="cmm-pick__one"
+                  onClick={() => {
+                    onReact(emoji);
+                    setPicking(false);
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          {onRemove && (
+            <button type="button" className="cmm-msg__act" aria-label="Delete message" title="Delete" onClick={() => setRemoving(true)}>
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          title="Delete this message?"
+          confirmLabel="Delete"
+          danger
+          onCancel={() => setRemoving(false)}
+          onConfirm={() => {
+            onRemove();
+            setRemoving(false);
+          }}
         >
-          <SmilePlus size={17} aria-hidden="true" />
-        </button>
-        {picking && (
-          <div className="cmm-pick" role="group" aria-label="Pick a reaction">
-            {REACTIONS.map((emoji) => (
-              <button
-                key={emoji}
-                type="button"
-                className="cmm-pick__one"
-                onClick={() => {
-                  onReact(emoji);
-                  setPicking(false);
-                }}
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+          This can’t be undone.
+        </ConfirmDialog>
+      )}
     </article>
   );
 }

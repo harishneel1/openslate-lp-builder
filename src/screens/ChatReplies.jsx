@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { mockAccount } from '../data/myPage';
-import { canReply, mentionableIn, postReply, toggleReaction } from '../data/chatRooms';
+import { canRemove, canReply, mentionableIn, postReply, removeMessage, toggleReaction } from '../data/chatRooms';
 import { Composer, Message, isFollowUp } from './ChatParts';
+import { sayIf } from './communityToast';
 
 // ------------------------------------------------------------
 // Replies: one message's thread, in the panel on the right of a room
@@ -23,7 +24,8 @@ import { Composer, Message, isFollowUp } from './ChatParts';
 // Reactions work here as in the room. Replying: as writing in the room
 // (Enter sends). When they can't reply (data/chatRooms.js canReply: the
 // coach has turned off messaging, or peer to peer is off and it isn't the
-// coach's message), a quiet line takes the box's place.
+// coach's message), a quiet line takes the box's place. The coach can
+// delete the message or any reply (🗑 on hover): "Message removed".
 //
 // room, message (its id), me, brand; onClose()
 // ------------------------------------------------------------
@@ -40,6 +42,9 @@ export default function ChatReplies({ room, messageId, me, brand, onClose }) {
 
   if (!message) return null;
   const react = (replyId) => (emoji) => toggleReaction(room.id, message.id, replyId, emoji, me);
+  // The coach's 🗑 on the message and each reply
+  const remove = (replyId) =>
+    canRemove(me) ? () => sayIf(removeMessage(room.id, message.id, replyId, me), replyId ? 'Reply deleted' : 'Message deleted') : null;
   const can = canReply(room, me);
 
   return (
@@ -55,7 +60,7 @@ export default function ChatReplies({ room, messageId, me, brand, onClose }) {
 
       <div className="crp__talk" ref={scroller}>
         <div className="crp__first">
-          <Message m={message} brand={brand} me={me} onReact={react(null)} />
+          <Message m={message} brand={brand} me={me} onReact={react(null)} onRemove={remove(null)} />
         </div>
         {count > 0 && (
           <p className="crp__count">
@@ -72,6 +77,7 @@ export default function ChatReplies({ room, messageId, me, brand, onClose }) {
             brand={brand}
             me={me}
             onReact={react(x.id)}
+            onRemove={remove(x.id)}
           />
         ))}
       </div>

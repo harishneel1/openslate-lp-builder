@@ -14,7 +14,7 @@ import { STATUS_LABELS } from '../data/customers';
 //
 // <CountryPill country /> a flag and a short name in a grey pill
 // <CopyLine text what phone? /> an email or phone with a copy button
-// <StatusBadge status /> Active, Refunded or Revoked
+// <StatusBadge status /> Active or Removed
 // ------------------------------------------------------------
 
 const FLAGS = { AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW, LK, MV, MY, NL, NP, NZ, OM, PH, PK, QA, RU, SA, SG, TH, US, ZA };
@@ -59,10 +59,9 @@ export function CopyLine({ text, what, phone = false }) {
   );
 }
 
-// Active (green), Refunded (red: refunded, cancelled or removed), or
-// Revoked (grey: the coach took their access away)
-// label: other words in the same tone (a customer's page says Cancelled)
-export function StatusBadge({ status, label }) {
-  const tone = status === 'active' ? 'active' : status === 'revoked' ? 'revoked' : 'refunded';
-  return <span className={`cus-badge cus-badge--${tone}`}>{label ?? STATUS_LABELS[status]}</span>;
+// Active (green) or Removed (grey). A refund is never a status: it's a
+// detail beside it, where it matters.
+export function StatusBadge({ status }) {
+  const tone = status === 'active' ? 'active' : 'removed';
+  return <span className={`cus-badge cus-badge--${tone}`}>{STATUS_LABELS[tone]}</span>;
 }

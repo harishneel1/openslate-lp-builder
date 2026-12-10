@@ -59,13 +59,13 @@
   background: #7c5cd6;
 }
 
-/* Active and Refunded on the chips */
+/* Active and Removed on the chips */
 .cus-dot--active {
   background: var(--color-success);
 }
 
-.cus-dot--refunded {
-  background: #d14b3f;
+.cus-dot--removed {
+  background: #b4b4ba;
 }
 
 /* ---------- The status on each row ---------- */
@@ -99,12 +99,7 @@
   background: var(--color-success-tint);
 }
 
-.cus-badge--refunded {
-  color: #b42318;
-  background: #fdecec;
-}
-
-.cus-badge--revoked {
+.cus-badge--removed {
   color: #55555b;
   background: #f0f0f2;
 }

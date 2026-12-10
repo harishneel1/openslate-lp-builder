@@ -19,8 +19,9 @@ import { isRevoked } from './revokedAccess';
 //   any other contract      (a live class's too) everyone who signed up on its own checkout
 //                           page (contractSignupsStore.js), unless that
 //                           sign-up was refunded, in full or in part
-// Anyone whose access the coach revoked from their Customers page
-// (revokedAccess.js) doesn't hold it either, whatever the kind.
+// Anyone whose access the coach removed from their Customers page
+// (revokedAccess.js) doesn't hold it either, whatever the kind, until
+// they sign up again.
 // The made-up sign-up numbers on the sample contracts (mockServices.js)
 // are only a number, not people, so they never give access.
 // In the real product the server checks this.
@@ -38,26 +39,30 @@ import { isRevoked } from './revokedAccess';
 const lower = (v) => String(v ?? '').trim().toLowerCase();
 // '+91 98765 43210', { code, number } → '9876543210'
 const last10 = (v) => String(v?.number ?? v ?? '').replace(/\D/g, '').slice(-10);
+// When they signed up, in ms (a number or an ISO string)
+const msOf = (v) => (Number.isFinite(v) ? v : Date.parse(v));
 
 export function holdersOf(contract) {
   if (!contract) return [];
-  return everyHolder(contract).filter((h) => !isRevoked(contract.id, h));
+  return everyHolder(contract)
+    .filter((h) => !isRevoked(contract.id, h, h.at))
+    .map(({ email, phone }) => ({ email, phone }));
 }
 
 function everyHolder(contract) {
   if (contract.callId) {
     return loadBookings()
       .filter((b) => b.serviceId === contract.callId && b.status !== 'cancelled')
-      .map((b) => ({ email: b.guest?.email, phone: b.guest?.phone }));
+      .map((b) => ({ email: b.guest?.email, phone: b.guest?.phone, at: msOf(b.createdAt ?? b.start) }));
   }
   if (contract.webinarId) {
     return peopleOf(contract.webinarId)
       .filter((p) => !isRemoved(p))
-      .map((p) => ({ email: p.email, phone: p.phone }));
+      .map((p) => ({ email: p.email, phone: p.phone, at: msOf(p.registeredAt) }));
   }
   return contractSignupsOf(contract.id)
     .filter((r) => !isRefunded(r))
-    .map((r) => ({ email: r.email, phone: r.phone }));
+    .map((r) => ({ email: r.email, phone: r.phone, at: msOf(r.createdAt) }));
 }
 
 export function holderCount(contract) {

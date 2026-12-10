@@ -22,6 +22,7 @@ import { useMember } from '../data/team';
 import UpdatesBell from './UpdatesBell';
 import { useMessagesNews } from './AcademyTop';
 import { useFeedNews } from '../data/feed';
+import { openPending } from '../screens/PendingPosts';
 import InlineTitle from './InlineTitle';
 import '../styles/foundations.css';
 import './AppLayout.css';
@@ -389,6 +390,10 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
               onOpenBatch={onOpenBatch}
               onOpenStorage={() => onNavigate('cloud-storage')}
               onOpenFeed={() => onNavigate('community')}
+              onOpenPending={() => {
+                openPending(); // the Feed opens on its posts waiting for approval
+                onNavigate('community');
+              }}
             />
           </div>
         </header>

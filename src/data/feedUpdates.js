@@ -12,8 +12,9 @@ import { mentionsOfCoach, waitingPosts } from './feed';
 //        “My mat corner at home!”
 //
 // Worked out from the Feed (data/feed.js), so nothing new is saved: the
-// line goes once it's approved or declined. A click opens the Feed, where
-// it's first, with Decline and Approve.
+// line goes once it's approved or declined. A click on a waiting post
+// opens Pending (PendingPosts.jsx), with Decline and Approve; one naming
+// the coach opens the Feed at that post or comment, tinted for a moment.
 // ------------------------------------------------------------
 
 // The first words of a post, up to about a line
@@ -25,9 +26,11 @@ export function buildFeedUpdates({ lastSeen = 0, now = Date.now() }) {
   const zone = coachZone();
   const mentions = mentionsOfCoach()
     .filter(({ item }) => now - item.at < KEEP)
-    .map(({ item }) => ({
+    .map(({ post, item }) => ({
       key: `feed-mention:${item.id}`,
       kind: 'feed-mention',
+      postId: post.id,
+      commentId: item === post ? null : item.id,
       at: item.at,
       name: item.by.name,
       first: item.by.name,

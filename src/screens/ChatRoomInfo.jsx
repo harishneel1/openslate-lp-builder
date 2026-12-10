@@ -6,6 +6,7 @@ import RoomPhoto from '../components/RoomPhoto';
 import { StudentPhoto } from '../components/AcademyTop';
 import { getAllServices } from '../data/mockServices';
 import { deleteRoom, participantsOf, updateRoom } from '../data/chatRooms';
+import { say, sayIf } from './communityToast';
 import { usePerson } from './personContext';
 import './ChatRoomInfo.css';
 
@@ -98,15 +99,15 @@ export default function ChatRoomInfo({ room, me, brand, onEdit, onClose, onDelet
             <fieldset className="cri__choice">
               <legend className="cri__ask">Who can send messages?</legend>
               {[
-                { everyone: true, label: 'All students' },
-                { everyone: false, label: 'Only me' },
+                { everyone: true, label: 'All students', saved: 'All students can send messages' },
+                { everyone: false, label: 'Only me', saved: 'Only you can send messages now' },
               ].map((o) => (
                 <label key={o.label} className="cri__option">
                   <input
                     type="radio"
                     name={`cri-who-${room.id}`}
                     checked={room.everyone === o.everyone}
-                    onChange={() => updateRoom(room.id, { everyone: o.everyone })}
+                    onChange={() => sayIf(updateRoom(room.id, { everyone: o.everyone }), o.saved)}
                   />
                   <span className="cri__radio" aria-hidden="true" />
                   {o.label}
@@ -125,7 +126,12 @@ export default function ChatRoomInfo({ room, me, brand, onEdit, onClose, onDelet
                 aria-checked={room.peers}
                 aria-labelledby={`cri-peers-${room.id}`}
                 className="cri__switch"
-                onClick={() => updateRoom(room.id, { peers: !room.peers })}
+                onClick={() =>
+                  sayIf(
+                    updateRoom(room.id, { peers: !room.peers }),
+                    room.peers ? 'Direct messages between students are off' : 'Students can message each other privately',
+                  )
+                }
               >
                 <span className="cri__switch-thumb" aria-hidden="true" />
               </button>
@@ -185,7 +191,10 @@ export default function ChatRoomInfo({ room, me, brand, onEdit, onClose, onDelet
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
-            if (deleteRoom(room.id)) onDeleted();
+            if (deleteRoom(room.id)) {
+              say(`${room.name} deleted`);
+              onDeleted();
+            } else say('That didn’t delete. Try again.', 'error');
           }}
         >
           The room and all its messages go for everyone in it. This can’t be undone.

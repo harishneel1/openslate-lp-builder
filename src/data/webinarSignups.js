@@ -21,7 +21,8 @@
 //     Nobody is emailed about the removal: the coach tells them.
 //
 // The same email registering twice for one webinar counts once: the
-// second time just returns the first.
+// second time just returns the first. Someone the coach removed can
+// register again: that's a new sign-up (there's no undo for a removal).
 // ------------------------------------------------------------
 
 const KEY = 'pagebuilder:webinar-signups';
@@ -66,7 +67,7 @@ export const attendingOf = (webinarId) => peopleOf(webinarId).filter((p) => !isR
 // Saves one registration. Returns the person, or null if it couldn't be saved.
 export function addSignup({ webinarId, name, email, phone, amount = 0, currency = 'INR', answers = [] }) {
   const all = loadAll();
-  const existing = all.find((p) => p.webinarId === webinarId && sameEmail(p.email, email));
+  const existing = all.find((p) => p.webinarId === webinarId && !isRemoved(p) && sameEmail(p.email, email));
   if (existing) return existing;
   const person = {
     id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -149,12 +150,12 @@ export function totalsOf(people, of = (p) => p.amount) {
   return totals;
 }
 
-// Removing one person from a session, by hand (say, they asked for their
-// money back). They're marked removed, and, when they paid and haven't
-// been refunded, refunded: in full by default, or part of it (refund:
-// whole rupees, more than 0 and less than what they paid). Once only: a
-// removed person can't be removed again. A part refund is in the
-// currency they paid in. In the prototype no money moves
+// Removing one person from a session, by hand. They're marked removed,
+// and, when they paid, haven't been refunded and refund isn't false,
+// refunded: in full by default, or part of it (refund: whole rupees,
+// more than 0 and less than what they paid). Once only: a removed person
+// can't be removed again. A part refund is in the currency they paid
+// in. In the prototype no money moves
 // and nobody is emailed. Returns the removed person, or null when they
 // can't be (not found, already removed, the amount doesn't work) or it
 // couldn't be saved.
@@ -163,7 +164,7 @@ export function removeOne(webinarId, personId, { refund = null, at = Date.now() 
   const person = all.find((p) => p.webinarId === webinarId && p.id === personId);
   if (!person || isRemoved(person)) return null;
   let next = { ...person, removedAt: at };
-  if (person.amount > 0 && !person.refundedAt) {
+  if (refund !== false && person.amount > 0 && !person.refundedAt) {
     const back = refund === null ? person.amount : refund;
     // In full: whatever they paid (it can have paise or cents). In part: a whole amount, less than that
     if (refund !== null && (!Number.isInteger(back) || back <= 0 || back > person.amount)) return null;

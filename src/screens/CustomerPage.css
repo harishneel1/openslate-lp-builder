@@ -227,12 +227,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cup__line-refund {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #b42318;
-}
-
 .cup__line-status {
   display: flex;
   justify-content: flex-end;
@@ -555,4 +549,29 @@
   .cup__post-in {
     padding: 14px 20px;
   }
+}
+
+/* Remove access: "Also refund ₹X", as in a webinar's Remove */
+.cup__refund-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-weight: 600;
+  color: #141414;
+  cursor: pointer;
+}
+
+.cup__refund-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.cup__refund-problem {
+  margin: 0;
+  font-size: 13px;
+  color: #b42318;
 }

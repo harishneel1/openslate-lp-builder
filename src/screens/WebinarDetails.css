@@ -1348,7 +1348,7 @@
   color: var(--color-text-disabled);
 }
 
-/* The remove pop-up: "Refund part of it", then its amount box */
+/* The remove pop-up: "Also refund ₹499" */
 .wd-refund__check {
   display: inline-flex;
   align-items: center;
@@ -1365,12 +1365,6 @@
   margin: 0;
   accent-color: var(--color-primary);
   cursor: pointer;
-}
-
-.wd-refund__amount {
-  display: grid;
-  gap: 6px;
-  padding-left: 26px;
 }
 
 .wd-person__name {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Users, Video } from 'lucide-react';
 import { useStudentBrand } from '../data/branding';
 import AcademyTop from '../components/AcademyTop';
@@ -10,12 +10,15 @@ import { onStudentsChange } from '../data/classStudents';
 import { zoneShort } from '../components/BatchFields';
 import { JOIN_FROM_MS, communityPath, joinState, studentJoinHref, upcomingFor } from '../data/studentClasses';
 import { appNow, onTestDateChange } from '../utils/testClock';
-import { messagesPath, onRoomsChange, roomPath, roomsFor, unreadOf } from '../data/chatRooms';
+import { messagesPath, onRoomsChange, roomPath, roomsFor, textOf, unreadOf } from '../data/chatRooms';
 import { dmUnreadOf, dmsFor, otherOf } from '../data/directChats';
 import RoomPhoto from '../components/RoomPhoto';
 import CommunityMessages from './CommunityMessages';
 import { Photo, listTime } from './ChatParts';
 import FeedPosts from './FeedPosts';
+import PendingPosts, { PendingNote, onPendingOpen, takePending, usePending } from './PendingPosts';
+import WhoCanPost from './WhoCanPost';
+import CommunityToast from './communityToast';
 import './AcademyCoursesPage.css';
 import './CommunityPage.css';
 
@@ -51,9 +54,9 @@ import './CommunityPage.css';
 // opens. The countdown under the time: "Starts in 3 days", "Starts in
 // 15h 43m", "Starts in 12 min", then "Live now" (green from 15 minutes
 // before).
-// Messages (the side column): their 4 newest rooms and private chats with
-// unread messages, with the counts; each opens it. "You're all caught up"
-// when nothing is unread.
+// Messages (the side column): up to 5 rooms and private chats, unread ones
+// first with their counts, then the newest read ones, shown as read; each
+// opens it.
 // Your classes (under it): each class they're in once, however many dates
 // it has, with its next date after the big card's (up to 3); See all has
 // every date. Left out when there's nothing after the big card.
@@ -73,9 +76,16 @@ import './CommunityPage.css';
 //   Wed 25 Nov 2026
 //   …
 //
+// What an action did shows in the app's toast at the bottom
+// (communityToast.jsx).
+//
 // Feed and Messages are tabs of their own in the top bar (AcademyTop.jsx,
 // and the coach's AppLayout.jsx), so this page never says "Community":
-// the Feed opens on a greeting instead.
+// the Feed opens on a greeting instead. Beside it, the coach's Who can
+// post? (WhoCanPost.jsx). Under the coach's box to write in, while
+// students' posts wait for approval: "3 posts waiting for approval ·
+// Review", which swaps the posts for them (PendingPosts.jsx) until Back
+// to feed. The bell's "wants to post" opens the Feed on them.
 //
 // student: the signed-in student, or null for the coach's preview
 //   (?preview=1), which shows every class's
@@ -91,7 +101,7 @@ import './CommunityPage.css';
 
 const TICK_MS = 30_000;
 const CLASSES_MAX = 3; // classes under the next one; See all has every date
-const CHATS_MAX = 4; // unread chats in the side column
+const CHATS_MAX = 5; // chats in the side column
 const allPath = `${communityPath}/classes`; // See all
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -99,6 +109,15 @@ const DAY = 24 * HOUR;
 
 export default function CommunityPage({ student, preview, page = null, inApp = false, chatId = null, onOpenChat = null, onOpenCustomer = null }) {
   const showing = page;
+  // The coach reviewing the posts waiting for approval, in place of the posts
+  const waiting = usePending();
+  const [reviewing, setReviewing] = useState(false);
+  const stopReviewing = useCallback(() => setReviewing(false), []);
+  useEffect(() => {
+    const ask = () => !student && takePending() && setReviewing(true);
+    ask(); // the bell asked before the Feed opened
+    return onPendingOpen(ask);
+  }, [student]);
   const [now, setNow] = useState(appNow);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -129,11 +148,15 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
   // The academy's own top bar, except inside the coach's app (it has its own)
   const shell = (body) =>
     inApp ? (
-      <div className="acd acd--app">{body}</div>
+      <div className="acd acd--app">
+        {body}
+        <CommunityToast />
+      </div>
     ) : (
       <div className="acd">
         <AcademyTop student={student} home={academyHome(preview)} on={showing === 'messages' ? 'messages' : 'feed'} preview={preview} />
         {body}
+        <CommunityToast />
       </div>
     );
 
@@ -152,7 +175,10 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
 
   return shell(
     <main className="acd__main cm cm--feed">
-      <h1 className="acd__title cm-hello">{greeting(now, student)}</h1>
+      <div className="cm-hello-row">
+        <h1 className="acd__title cm-hello">{greeting(now, student)}</h1>
+        {!student && <WhoCanPost />}
+      </div>
 
       <div className={`cm-grid ${next ? '' : 'cm-grid--free'}`}>
         {next && (
@@ -167,7 +193,13 @@ export default function CommunityPage({ student, preview, page = null, inApp = f
           )}
         </div>
         <div className="cm-posts">
-          <FeedPosts student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null} />
+          {reviewing ? (
+            <PendingPosts onBack={stopReviewing} />
+          ) : (
+            <FeedPosts student={student} preview={preview} onOpenChat={inApp ? onOpenChat : null}>
+              {!student && waiting > 0 && <PendingNote count={waiting} onReview={() => setReviewing(true)} />}
+            </FeedPosts>
+          )}
         </div>
       </div>
     </main>,
@@ -309,10 +341,11 @@ function UpcomingList({ items, seeAll, newTab = false }) {
   );
 }
 
-// ---------- The side column: your unread chats ----------
-// The newest few rooms and private chats (CommunityMessages.jsx) with
-// unread messages, each with its count; one opens it in Messages. "You're
-// all caught up" when nothing is unread; left out when they're in none.
+// ---------- The side column: your chats ----------
+// Up to 5 rooms and private chats (CommunityMessages.jsx): those with
+// unread messages first, newest first, each with its count; then the
+// newest read ones, plain, so it never looks empty. One opens it in
+// Messages. Left out when they're in none.
 // onOpenChat(id): inside the coach's app, where it switches to Messages
 // in place of a link
 function RecentChats({ student, preview, onOpenChat }) {
@@ -326,14 +359,16 @@ function RecentChats({ student, preview, onOpenChat }) {
         return { kind: 'dm', chat, other, name: other.name, unread: dmUnreadOf(chat, me, student) };
       });
     const at = (x) => x.chat.messages.at(-1)?.at ?? x.chat.createdAt ?? 0;
-    const all = [...rooms, ...dms];
-    return { any: all.length > 0, unread: all.filter((x) => x.unread > 0).sort((a, b) => at(b) - at(a)).slice(0, CHATS_MAX) };
+    const all = [...rooms, ...dms].sort((a, b) => at(b) - at(a));
+    const unread = all.filter((x) => x.unread > 0);
+    const read = all.filter((x) => x.unread === 0);
+    return [...unread, ...read].slice(0, CHATS_MAX);
   };
   const brand = useStudentBrand();
   const [chats, setChats] = useState(load);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onRoomsChange(() => setChats(load())), [student?.id]);
-  if (!chats.any) return null;
+  if (chats.length === 0) return null;
   const keep = (path) => (preview ? `${path}?preview=1` : path);
   const now = Date.now();
 
@@ -353,16 +388,15 @@ function RecentChats({ student, preview, onOpenChat }) {
           </a>
         )}
       </div>
-      {chats.unread.length === 0 && <p className="cm-chats__none">You're all caught up</p>}
       <ul className="cm-chats">
-        {chats.unread.map(({ kind, chat, other, name, unread }) => {
+        {chats.map(({ kind, chat, other, name, unread }) => {
           const last = chat.messages.at(-1);
           const inner = (
             <>
               {kind === 'dm' ? <Photo by={other} brand={brand} size={40} /> : <RoomPhoto room={chat} size={40} />}
               <span className="cm-chats__name">{name}</span>
               {last && <span className="cm-chats__when">{listTime(last.at, now)}</span>}
-              <span className="cm-chats__last">{last ? last.text.replace(/\s+/g, ' ') : 'No messages yet'}</span>
+              <span className="cm-chats__last">{last ? textOf(last).replace(/\s+/g, ' ') : 'No messages yet'}</span>
               {unread > 0 && <span className="cm-chats__n">{unread > 99 ? '99+' : unread}</span>}
             </>
           );

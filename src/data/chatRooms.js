@@ -26,7 +26,8 @@ import { posterOf } from './team';
 //                  by: { kind: 'creator' | 'team' | 'student', id, name, photo },
 //                  ('team': an admin, posting as themselves; data/team.js)
 //                  reactions: { '👍': [person ids] },
-//                  replies: [{ id, at, text, by, reactions }] }] }
+//                  replies: [{ id, at, text, by, reactions }],
+//                  removed: true   the coach removed it (removeMessage) }] }
 // Messages and replies are oldest first. A person's id: 'creator' for the
 // coach, else the student's id.
 //
@@ -58,6 +59,12 @@ import { posterOf } from './team';
 // lastMessage(room) → its newest message, or null
 // canReply(room, who): whoever can send messages in it can reply to any
 // postReply(roomId, messageId, by, text, mentions) → the reply, or null
+// canRemove(who): the coach (and their team) can remove any message or
+//   reply in a room
+// removeMessage(roomId, messageId, replyId or null, who) → true when it
+//   saved. Its text, @names and reactions go; it stays in its place,
+//   removed: true, showing "Message removed" (a message keeps its replies)
+// textOf(message) → its text, or "Message removed"
 // toggleReaction(roomId, messageId, replyId or null, emoji, who) → true when
 //   it saved: adds theirs, or takes it off when it's there
 // REACTIONS: the quick row
@@ -199,6 +206,21 @@ export function postReply(roomId, messageId, by, text, mentions = []) {
   message.replies = [...(message.replies ?? []), reply];
   room.readBy = { ...room.readBy, [by.id]: reply.at };
   return save(list) ? reply : null;
+}
+
+export const canRemove = (who) => who.kind !== 'student';
+
+export const textOf = (m) => (m.removed ? 'Message removed' : m.text);
+
+export function removeMessage(roomId, messageId, replyId, who) {
+  if (!canRemove(who)) return false;
+  const list = read() ?? [];
+  const room = list.find((r) => r.id === roomId);
+  const message = room?.messages?.find((m) => m.id === messageId);
+  const target = replyId ? message?.replies?.find((x) => x.id === replyId) : message;
+  if (!target) return false;
+  Object.assign(target, { removed: true, text: '', mentions: [], reactions: {} });
+  return save(list);
 }
 
 export function toggleReaction(roomId, messageId, replyId, emoji, who) {

@@ -5,6 +5,7 @@ import { useStudentBrand } from '../data/branding';
 import { mockAccount } from '../data/myPage';
 import {
   canPost,
+  canRemove,
   canReply,
   markRead,
   mentionableIn,
@@ -12,8 +13,10 @@ import {
   onRoomsChange,
   participantsOf,
   postMessage,
+  removeMessage,
   roomPath,
   roomsFor,
+  textOf,
   toggleReaction,
   unreadOf,
 } from '../data/chatRooms';
@@ -27,6 +30,7 @@ import { PersonContext } from './personContext';
 import ChatRoomForm from './ChatRoomForm';
 import ChatRoomInfo from './ChatRoomInfo';
 import ChatReplies from './ChatReplies';
+import { sayIf } from './communityToast';
 import './CommunityMessages.css';
 
 // ------------------------------------------------------------
@@ -459,7 +463,7 @@ function members(room) {
 // "You: Thanks!", "Priya: Thanks!" (first names, to fit)
 function preview_(message, me) {
   const who = samePoster(message.by, posterOf(me)) ? 'You' : firstName(message.by.name);
-  return `${who}: ${message.text.replace(/\s+/g, ' ')}`;
+  return `${who}: ${textOf(message).replace(/\s+/g, ' ')}`;
 }
 
 const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0] || 'Someone';
@@ -544,6 +548,7 @@ function Room({ room, me, brand, onBack, infoOpen, onInfo, onThread }) {
                   onReact={react(m.id)}
                   onOpen={() => onThread(m.id)}
                   canReply={canReply(room, me)}
+                  onRemove={canRemove(me) ? () => sayIf(removeMessage(room.id, m.id, null, me), 'Message deleted') : null}
                 />
               ))}
             </section>
