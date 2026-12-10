@@ -385,8 +385,15 @@ export function contractsWithCustomers(list) {
 const SYMBOL = { INR: '₹', USD: '$', EUR: '€' };
 
 // '₹4,999', '$49.50'
-export const moneyOf = (amount, currency = 'INR') =>
-  `${SYMBOL[currency] ?? ''}${Number(amount).toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', { maximumFractionDigits: 2 })}`;
+// ₹499, or ₹299.50 with paise (two digits, as Sales shows it)
+export const moneyOf = (amount, currency = 'INR') => {
+  const n = Number(amount);
+  const whole = Math.abs(n * 100 - Math.round(n) * 100) < 0.5;
+  return `${SYMBOL[currency] ?? ''}${n.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
 
 // Rupees first, then dollars, then euros
 const CURRENCY_ORDER = ['INR', 'USD', 'EUR'];

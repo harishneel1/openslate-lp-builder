@@ -70,6 +70,9 @@ import './WebinarsPage.css'; // the meeting button and badges, as on the list
 import '../components/QuestionInput.css'; // the price boxes, as in the webinar's own price screen
 import './WebinarDetails.css';
 import { useMember } from '../data/team';
+import { moneyIn, refundableOf } from '../data/earnings';
+import { useMoney } from './SalesShared';
+import RefundAmount, { useRefundAmount } from './RefundAmount';
 
 // ------------------------------------------------------------
 // One published webinar: where the coach comes back to run it. Drafts
@@ -847,6 +850,8 @@ function SessionDrawer({
   // Refunds are the owner's alone: a team member can remove anyone, but
   // isn't offered the refund (data/team.js)
   const member = useMember();
+  // The Sales orders, for refunding someone as they're removed
+  const { orders, total } = useMoney(all);
 
   // Nobody signed up (or nobody still coming, once everyone was removed)
   const emptyPeople = (
@@ -1147,10 +1152,11 @@ function SessionDrawer({
         <RemoveDialog
           key={removing.id}
           person={removing}
-          canRefund={!member}
+          order={member ? null : refundableSale(orders, removing)}
+          balance={total}
           onCancel={() => setRemoving(null)}
-          onRemove={(refund) => {
-            removeOne(run.id, removing.id, { refund });
+          onRemove={(minor) => {
+            removeOne(run.id, removing.id, { refund: minor ? minor / 100 : false });
             setRemoving(null);
           }}
         />
@@ -1272,35 +1278,64 @@ function PersonRow({ person: p, runId, now, menu = null }) {
 //   Remove Harish Neel?
 //   They won't get any more emails about this session. They'll need to
 //   join again to get access.
-//   ☐ Also refund ₹499              (paid, and not refunded yet)
-//                       [Go back] [Remove]  →  [Remove and refund]
+//   ☐ Also refund them              (paid, and not refunded yet)
+//      [ Full refund | Part of it ]  (once ticked: RefundAmount.jsx,
+//      ₹ [ 200 ]                      the same picker as Sales' refund)
+//      ₹200 comes out of your balance.
+//      They usually get it back in 5 to 7 working days.
+//                       [Go back] [Remove]  →  [Remove and refund ₹200]
 //
 // The same pop-up as Remove access on a customer's page. The refund is
-// in full, in the currency they paid in; a part refund is done from
-// Sales. A team member isn't offered it (canRefund). Nobody is emailed
-// about it: the coach tells them. A stray click outside doesn't close
-// it; Go back and Escape do.
-function RemoveDialog({ person, canRefund, onCancel, onRemove }) {
-  const refundable = canRefund && person.amount > 0 && !person.refundedAt;
-  const [refund, setRefund] = useState(false);
-  const also = refundable && refund;
+// in the currency they paid in, full or part. A team member isn't
+// offered it (no order). Nobody is emailed about it: the coach tells
+// them. A stray click outside doesn't close it; Go back and Escape do.
+// order: their Sales order, if it can still be refunded, else null
+// onRemove(minor): minor is the refund (in their currency's minor units),
+//   or null for no refund
+
+// Their Sales order, if there's still something to refund on it
+function refundableSale(orders, person) {
+  if (!(person.amount > 0) || person.refundedAt) return null;
+  const order = orders.find((o) => o.id === `sale-${person.id}`);
+  return order && refundableOf(order) > 0 ? order : null;
+}
+
+function RemoveDialog({ person, order, balance, onCancel, onRemove }) {
+  const [also, setAlso] = useState(false);
+  const refund = useRefundAmount(order, balance);
+  const refunding = Boolean(order) && also;
+  const confirm = () => {
+    if (!refunding) onRemove(null);
+    else if (refund.check()) onRemove(refund.minor);
+  };
+  const label = !refunding
+    ? 'Remove'
+    : refund.problem
+      ? 'Remove and refund'
+      : `Remove and refund ${moneyIn(refund.minor, order.currency)}`;
 
   return (
     <ConfirmDialog
       title={`Remove ${person.name}?`}
-      confirmLabel={also ? 'Remove and refund' : 'Remove'}
+      confirmLabel={label}
       cancelLabel="Go back"
       danger
       stayOpen
+      confirmDisabled={refunding && Boolean(refund.problem)}
       onCancel={onCancel}
-      onConfirm={() => onRemove(also ? null : false)}
+      onConfirm={confirm}
     >
       <p>They won’t get any more emails about this session. They’ll need to join again to get access.</p>
-      {refundable && (
+      {order && (
         <label className="wd-refund__check">
-          <input type="checkbox" checked={refund} onChange={(e) => setRefund(e.target.checked)} />
-          Also refund {formatAmount(person.amount, currencyOfPerson(person))}
+          <input type="checkbox" checked={also} onChange={(e) => setAlso(e.target.checked)} />
+          Also refund them
         </label>
+      )}
+      {refunding && (
+        <div className="wd-refund__amount">
+          <RefundAmount refund={refund} onEnter={confirm} />
+        </div>
       )}
     </ConfirmDialog>
   );

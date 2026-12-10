@@ -551,7 +551,7 @@
   }
 }
 
-/* Remove access: "Also refund ₹X", as in a webinar's Remove */
+/* Remove access: "Also refund them", as in a webinar's Remove */
 .cup__refund-check {
   display: inline-flex;
   align-items: center;
@@ -570,8 +570,9 @@
   cursor: pointer;
 }
 
-.cup__refund-problem {
-  margin: 0;
-  font-size: 13px;
-  color: #b42318;
+/* Ticked: the refund picker, as in Sales (RefundAmount.jsx), lined up
+   under the checkbox's words */
+.cup__refund-amount {
+  margin-top: 14px;
+  padding-left: 26px;
 }

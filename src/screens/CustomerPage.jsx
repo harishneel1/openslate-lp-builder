@@ -6,13 +6,14 @@ import { removeOne } from '../data/webinarSignups';
 import { useMember } from '../data/team';
 import { onStudentChange, studentFor } from '../data/students';
 import { onPostsChange, postsBy } from '../data/feedPosts';
-import { moneyIn, refundOrder, refundProblem, refundableOf } from '../data/earnings';
+import { moneyIn, refundOrder, refundableOf } from '../data/earnings';
 import { loadSaved } from '../utils/storage';
 import { whatsappHref } from '../utils/whatsapp';
 import { initials } from '../utils/initials';
 import { tintClass } from '../utils/tint';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useMoney } from './SalesShared';
+import RefundAmount, { useRefundAmount } from './RefundAmount';
 import { CountryPill, CopyLine, StatusBadge } from './CustomerParts';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
 import './CloudStoragePage.css';
@@ -61,9 +62,9 @@ import './CustomerPage.css';
 // Remove access, the one action: takes that contract away
 // (revokedAccess.js), and takes them out of a webinar's people too. No
 // email. Its courses close. A paid line that Sales can still refund asks
-// "Also refund ₹X" (in full; a part refund is done from Sales; the
-// owner's alone, as everywhere). There's no undo: they join again
-// through the contract's link.
+// "Also refund them": ticked, it opens the same refund picker as Sales
+// (RefundAmount.jsx: full or part of it). The owner's alone, as
+// everywhere. There's no undo: they join again through the contract's link.
 //
 // id: the customer's id from customersOf(); onBack(): to the list
 // ------------------------------------------------------------
@@ -159,16 +160,17 @@ export default function CustomerPage({ id, onBack }) {
   const chat = p.phone ? whatsappHref(p.phone, first ? `Hi ${first}, ` : '') : null;
   const spent = spentOf(p);
 
-  // refund: also refund the line's order, in full
-  const remove = (refund) => {
+  // minor: also refund the line's order this much (full or part, in its
+  // currency's minor units), or null for no refund
+  const remove = (minor) => {
     const l = removing;
-    const order = refund ? l.refund : null;
+    const order = minor ? l.refund : null;
     revokeAccess(l.contractId, p);
     // A webinar's people show them as removed too (and its refund is kept there)
     l.ends
       .filter((j) => j.source === 'webinar' && !j.ended)
-      .forEach((j) => removeOne(j.webinarId, j.ref, { refund: order?.id === `sale-${j.ref}` ? null : false }));
-    if (order && order.source !== 'signup') refundOrder(order.id, refundableOf(order), { webinars });
+      .forEach((j) => removeOne(j.webinarId, j.ref, { refund: order?.id === `sale-${j.ref}` ? minor / 100 : false }));
+    if (order && order.source !== 'signup') refundOrder(order.id, minor, { webinars });
     setRemoving(null);
   };
 
@@ -392,34 +394,51 @@ function refundOf(line, orders) {
 
 // Remove access to Mentorship?
 //   They'll need to join again to get access.
-//   ☐ Also refund ₹4,999            (a paid line Sales can refund)
-//                        [Go back] [Remove access]  →  [Remove and refund]
+//   ☐ Also refund them               (a paid line Sales can refund)
+//      [ Full refund | Part of it ]  (once ticked: RefundAmount.jsx,
+//      ₹ [ 200 ]                      the same picker as Sales' refund)
+//      ₹200 comes out of your balance.
+//      They usually get it back in 5 to 7 working days.
+//                 [Go back] [Remove access]  →  [Remove and refund ₹200]
 // order: what Also refund refunds, or null for no refund on offer
+// onRemove(minor): minor is the refund (in the order's currency's minor
+//   units), or null for no refund
+// "Remove and refund ₹200", or without the amount while it's wrong
+const refundLabel = (refund, order) =>
+  refund.problem ? 'Remove and refund' : `Remove and refund ${moneyIn(refund.minor, order.currency)}`;
+
 function RemoveAccessDialog({ line, order, balance, onCancel, onRemove }) {
-  const [refund, setRefund] = useState(false);
-  const minor = order ? refundableOf(order) : 0;
-  const also = Boolean(order) && refund;
-  const problem = also ? refundProblem(order, minor, balance) : null;
+  const [also, setAlso] = useState(false);
+  const refund = useRefundAmount(order, balance);
+  const refunding = Boolean(order) && also;
+  const confirm = () => {
+    if (!refunding) onRemove(null);
+    else if (refund.check()) onRemove(refund.minor);
+  };
 
   return (
     <ConfirmDialog
       title={`Remove access to ${line.title}?`}
-      confirmLabel={also ? 'Remove and refund' : 'Remove access'}
+      confirmLabel={refunding ? refundLabel(refund, order) : 'Remove access'}
       cancelLabel="Go back"
       danger
       stayOpen
-      confirmDisabled={Boolean(problem)}
+      confirmDisabled={refunding && Boolean(refund.problem)}
       onCancel={onCancel}
-      onConfirm={() => !problem && onRemove(also)}
+      onConfirm={confirm}
     >
       <p>They’ll need to join again to get access.</p>
       {order && (
         <label className="cup__refund-check">
-          <input type="checkbox" checked={refund} onChange={(e) => setRefund(e.target.checked)} />
-          Also refund {moneyIn(minor, order.currency)}
+          <input type="checkbox" checked={also} onChange={(e) => setAlso(e.target.checked)} />
+          Also refund them
         </label>
       )}
-      {problem && <p className="cup__refund-problem">{problem}</p>}
+      {refunding && (
+        <div className="cup__refund-amount">
+          <RefundAmount refund={refund} onEnter={confirm} hideAccess />
+        </div>
+      )}
     </ConfirmDialog>
   );
 }

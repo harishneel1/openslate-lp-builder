@@ -1,16 +1,16 @@
 import { couponOffLabel } from '../data/contractPricing';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, FileText, RotateCcw, Search, ShoppingBag, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import InfoTip from '../components/InfoTip';
 import RowMenu from '../components/RowMenu';
+import RefundAmount, { useRefundAmount } from './RefundAmount';
 import { usePanel } from '../components/DatePicker';
 import { Pager, PeriodChoice, RangeButton, Segmented, Stat, Tile, useMoney } from './SalesShared';
 import {
   CURRENCIES,
   OFFERING_KINDS,
   ORDER_STATUSES,
-  amountInput,
   clockTime,
   dayKey,
   filterOrders,
@@ -21,11 +21,8 @@ import {
   orderStatusLabel,
   orderTotals,
   ordersCsv,
-  parseAmount,
   rangeLabel,
-  refundCost,
   refundOrder,
-  refundProblem,
   refundableOf,
   thisMonth,
 } from '../data/earnings';
@@ -444,109 +441,35 @@ function CopyLine({ text, label }) {
 
 // ---------- Issue refund ----------
 // Full or part, in the buyer's currency; what comes out of the balance,
-// in rupees. Enter refunds when the amount is fine. A course's payment
-// says the buyer loses the course (any refund, full or part, takes it
-// away). Also the Refund on a course's Students tab (CourseStudents.jsx).
+// in rupees (RefundAmount.jsx, the same picker as Remove access on a
+// customer's page). Enter refunds when the amount is fine. A course's
+// payment says the buyer loses the course (any refund, full or part,
+// takes it away). Also the Refund on a course's Students tab
+// (CourseStudents.jsx).
 // order: from ordersOf (earnings.js); balance: the coach's whole balance
 export function RefundDialog({ order, balance, onCancel, onConfirm }) {
-  const left = refundableOf(order);
-  const [mode, setMode] = useState('full');
-  const [text, setText] = useState(() => amountInput(left));
-  const [touched, setTouched] = useState(false);
-  const input = useRef(null);
+  const refund = useRefundAmount(order, balance);
   const course = order.offeringKind === 'course';
 
-  const minor = mode === 'full' ? left : parseAmount(text);
-  const problem = refundProblem(order, minor, balance);
-  const symbol = CURRENCIES[order.currency]?.symbol ?? '₹';
-
-  useEffect(() => {
-    if (mode !== 'part') return undefined;
-    const id = requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.select();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [mode]);
-
   const confirm = () => {
-    setTouched(true);
-    if (!problem) onConfirm(minor);
+    if (refund.check()) onConfirm(refund.minor);
   };
 
   return (
     <ConfirmDialog
       form
       title={`Refund ${order.name || 'this buyer'}`}
-      confirmLabel={problem ? 'Refund' : `Refund ${moneyIn(minor, order.currency)}`}
-      confirmDisabled={Boolean(problem)}
+      confirmLabel={refund.problem ? 'Refund' : `Refund ${moneyIn(refund.minor, order.currency)}`}
+      confirmDisabled={Boolean(refund.problem)}
       danger={course}
       onCancel={onCancel}
       onConfirm={confirm}
     >
-      <div className="wd-dlg">
-        <p className="tx-refund__what">
-          {order.offering} · paid {moneyIn(order.paidMinor, order.currency)} on {dateLabel(dayKey(order.at))}
-          {order.refundedMinor > 0 && ` · ${moneyIn(order.refundedMinor, order.currency)} already refunded`}
-        </p>
-
-        <Segmented
-          options={[
-            { id: 'full', label: order.refundedMinor > 0 ? 'The rest' : 'Full refund' },
-            { id: 'part', label: 'Part of it' },
-          ]}
-          value={mode}
-          onChange={setMode}
-          label="How much"
-        />
-
-        {mode === 'part' && (
-          <>
-            <label className="wd-dlg__label tx-refund__label" htmlFor="tx-refund-amount">
-              Amount
-            </label>
-            <div className={`wd-dlg__box ${touched && problem ? 'wd-dlg__box--error' : ''}`}>
-              <span aria-hidden="true">{symbol}</span>
-              <input
-                ref={input}
-                id="tx-refund-amount"
-                inputMode="decimal"
-                autoComplete="off"
-                value={text}
-                aria-invalid={(touched && Boolean(problem)) || undefined}
-                aria-describedby="tx-refund-error"
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setTouched(true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    confirm();
-                  }
-                }}
-              />
-            </div>
-          </>
-        )}
-
-        <p className="wd-dlg__error" id="tx-refund-error" role="alert">
-          {(touched || mode === 'full') && problem}
-        </p>
-
-        {!problem && (
-          <p className="tx-refund__cost">
-            {money(refundCost(order, minor))} comes out of your balance.
-          </p>
-        )}
-        {course && (
-          <p className="tx-refund__access">
-            {order.name ? order.name.split(/\s+/)[0] : 'They'} lose{order.name ? 's' : ''} access to the course straight away,
-            for a full or a part refund. This can’t be undone.
-          </p>
-        )}
-        <p className="wd-dlg__note">They usually get it back in 5 to 7 working days.</p>
-      </div>
+      <p className="tx-refund__what">
+        {order.offering} · paid {moneyIn(order.paidMinor, order.currency)} on {dateLabel(dayKey(order.at))}
+        {order.refundedMinor > 0 && ` · ${moneyIn(order.refundedMinor, order.currency)} already refunded`}
+      </p>
+      <RefundAmount refund={refund} onEnter={confirm} />
     </ConfirmDialog>
   );
 }

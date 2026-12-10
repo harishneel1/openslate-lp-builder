@@ -152,8 +152,8 @@ export function totalsOf(people, of = (p) => p.amount) {
 
 // Removing one person from a session, by hand. They're marked removed,
 // and, when they paid, haven't been refunded and refund isn't false,
-// refunded: in full by default, or part of it (refund: whole rupees,
-// more than 0 and less than what they paid). Once only: a removed person
+// refunded: in full by default, or part of it (refund: in rupees, to the
+// paise, more than 0 and up to what they paid). Once only: a removed person
 // can't be removed again. A part refund is in the currency they paid
 // in. In the prototype no money moves
 // and nobody is emailed. Returns the removed person, or null when they
@@ -166,8 +166,10 @@ export function removeOne(webinarId, personId, { refund = null, at = Date.now() 
   let next = { ...person, removedAt: at };
   if (refund !== false && person.amount > 0 && !person.refundedAt) {
     const back = refund === null ? person.amount : refund;
-    // In full: whatever they paid (it can have paise or cents). In part: a whole amount, less than that
-    if (refund !== null && (!Number.isInteger(back) || back <= 0 || back > person.amount)) return null;
+    // In full: whatever they paid. In part: up to that, to the paise or
+    // cent (as Sales' refund allows: ₹499.50)
+    const whole = Math.abs(back * 100 - Math.round(back * 100)) < 1e-6;
+    if (refund !== null && (!Number.isFinite(back) || !whole || back <= 0 || back > person.amount)) return null;
     next = { ...next, refundedAt: at, refunded: back };
   }
   return saveAll(all.map((p) => (p === person ? next : p))) ? next : null;

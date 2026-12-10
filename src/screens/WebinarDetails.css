@@ -1348,7 +1348,7 @@
   color: var(--color-text-disabled);
 }
 
-/* The remove pop-up: "Also refund ₹499" */
+/* The remove pop-up: "Also refund them" */
 .wd-refund__check {
   display: inline-flex;
   align-items: center;
@@ -1365,6 +1365,13 @@
   margin: 0;
   accent-color: var(--color-primary);
   cursor: pointer;
+}
+
+/* Ticked: the refund picker, as in Sales (RefundAmount.jsx), lined up
+   under the checkbox's words */
+.wd-refund__amount {
+  margin-top: 14px;
+  padding-left: 26px;
 }
 
 .wd-person__name {
