@@ -50,3 +50,40 @@
   font-weight: 600;
   color: #b4520c;
 }
+
+/* While typing (useMentions tags): the box's own letters are see-through,
+   and the same text is drawn over them with the picked @names as tags */
+.mn-input {
+  color: transparent !important;
+  caret-color: var(--color-text, #141414);
+}
+
+.mn-input::selection {
+  color: transparent;
+  background: rgba(239, 138, 60, 0.28);
+}
+
+.mn-mirror {
+  position: absolute;
+  box-sizing: border-box;
+  z-index: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text, #141414);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+}
+
+/* Semi-bold by a stroke, not a heavier font, so it's no wider than the
+   letters under it; the tint reaches past the letters without taking room */
+.mn-tag {
+  color: #b4520c;
+  background: var(--color-primary-tint);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--color-primary-tint);
+  -webkit-text-stroke: 0.35px currentColor;
+}

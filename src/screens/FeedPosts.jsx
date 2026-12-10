@@ -380,6 +380,8 @@ function PostBox({ me, student = null, coach, brand, post = null, onDone }) {
     text,
     setText,
     brand,
+    tags: true,
+    picked: post?.mentions ?? [],
     people: () =>
       editing
         ? mentionable(post.by.kind === 'student' ? post.contractIds : to, me)
@@ -445,8 +447,10 @@ function PostBox({ me, student = null, coach, brand, post = null, onDone }) {
     >
       <div className="fd-write__top">
         {!editing && <Photo by={posterOf(me)} brand={brand} size={36} />}
+        {mention.tags}
         <textarea
           ref={box}
+          className="mn-input"
           rows={2}
           value={text}
           maxLength={POST_MAX}
@@ -1088,10 +1092,9 @@ const PHONE = '(max-width: 720px)';
 
 function CommentBox({ post, me, brand, reply }) {
   const [text, setText] = useState('');
-  const [named, setNamed] = useState([]); // people Reply named
   const box = useRef(null);
   const ready = text.trim().length > 0;
-  const mention = useMentions({ box, text, setText, brand, people: () => mentionable(post.contractIds, me) });
+  const mention = useMentions({ box, text, setText, brand, tags: true, people: () => mentionable(post.contractIds, me) });
   useGrow(box, text);
 
   useEffect(() => {
@@ -1104,7 +1107,7 @@ function CommentBox({ post, me, brand, reply }) {
     if (!isWriter({ by: them }, me)) {
       const tag = `@${them.name}`;
       setText((t) => (t.includes(tag) ? t : `${tag} ${t}`));
-      setNamed((list) => [...list.filter((p) => p.kind !== them.kind || p.id !== them.id), them]);
+      mention.add(them);
     }
     requestAnimationFrame(() => {
       const el = box.current;
@@ -1112,13 +1115,12 @@ function CommentBox({ post, me, brand, reply }) {
       el.focus();
       el.setSelectionRange(el.value.length, el.value.length);
     });
-  }, [reply, me]);
+  }, [reply, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = () => {
     if (!ready) return;
-    if (createComment(post.id, me, text, [...named, ...mention.picked])) {
+    if (createComment(post.id, me, text, mention.picked)) {
       setText('');
-      setNamed([]);
       mention.reset();
     }
     box.current?.focus();
@@ -1133,8 +1135,10 @@ function CommentBox({ post, me, brand, reply }) {
       }}
     >
       <div className="cmm-write__box">
+        {mention.tags}
         <textarea
           ref={box}
+          className="mn-input"
           rows={1}
           value={text}
           maxLength={POST_MAX}
