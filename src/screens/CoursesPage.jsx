@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ExternalLink, Eye, Link2, MoreHorizontal, Pencil, Plus, Search, Trash2, Type, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ExternalLink, Eye, FlaskConical, Link2, MoreHorizontal, Pencil, Plus, Search, Trash2, Type, X } from 'lucide-react';
 import {
   COURSE_TITLE_MAX,
   academyCoursesUrl,
+  addLesson,
+  addSection,
+  descriptionText,
   courseLandingUrl,
   createCourse,
   coursesIncludedWith,
@@ -10,15 +13,20 @@ import {
   isPublished,
   loadCourses,
   onCoursesChange,
+  publishCourse,
+  renameSection,
   updateCourse,
+  updateLesson,
 } from '../data/courses';
+import { EXAMPLE_COURSE } from '../data/exampleCourse';
 import { copyText } from '../utils/copyText';
 import CourseCard from '../components/CourseCard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CoursePage from './CoursePage';
 import { syncContractTitle } from './CoursePricing';
-import { deleteService } from '../data/mockServices';
+import { createContract, deleteService } from '../data/mockServices';
 import { tiedTo } from '../data/tiedProducts';
+import '../components/PrototypeControls.css'; // the Prototype controls panel, as on a batch's page
 import './CoursesPage.css';
 
 // ------------------------------------------------------------
@@ -64,6 +72,9 @@ import './CoursesPage.css';
 //     Delete      asks first; the course goes, and its contracts stay as
 //                 they are. Deleting a published one says students lose
 //                 it too. This is the only place a course is deleted.
+//
+// At the bottom, Prototype controls (not part of the product): Create
+// sample course makes a whole course in one click, and its contract.
 //
 // View as student opens the academy's Courses page as a preview (/web/courses?preview=1,
 // AcademyCoursesPage.jsx) in a new tab: what students see (published
@@ -322,6 +333,8 @@ export default function CoursesPage({ onFocus, openRequest = null }) {
           </p>
         </ConfirmDialog>
       )}
+
+      <CourseTestControls onCreated={(course) => tell(`“${course.title}” created, with its contract`)} />
 
       <div className="crs__notice-wrap" aria-live="polite">
         {notice && (
@@ -612,5 +625,112 @@ function RenameCourseDialog({ course, onCancel, onRenamed }) {
         </div>
       </form>
     </dialog>
+  );
+}
+// ---------- Prototype controls: not part of the product ----------
+// The same panel as on a batch's page (PrototypeControls.css).
+// Create sample course makes, in one click, a published course (so its
+// landing page's Buy now works straight away): the example course's title, landing page and curriculum
+// (exampleCourse.js), each lesson with a short text so students can open
+// it, and its own contract at ₹2,499 (₹4,999 before the discount), as
+// its Pricing step makes one (CoursePricing.jsx). Deleting the course
+// deletes that contract too, as for any course.
+const OPEN_KEY = 'pagebuilder:courses-controls-open';
+
+function createSampleCourse() {
+  const ex = EXAMPLE_COURSE;
+  const course = createCourse({ title: ex.title });
+  if (!course) return null;
+  let ok = Boolean(
+    updateCourse(course.id, {
+      subtitle: ex.subtitle,
+      description: ex.description,
+      duration: ex.duration,
+      outcomes: ex.outcomes,
+      requirements: ex.requirements,
+      audience: ex.audience,
+    }),
+  );
+  for (const sec of ex.sections) {
+    const added = ok && addSection(course.id);
+    ok = Boolean(added && renameSection(course.id, added.section.id, sec.title));
+    for (const les of sec.lessons) {
+      const made = ok && addLesson(course.id, added.section.id, les.title);
+      ok = Boolean(made && updateLesson(course.id, made.lesson.id, { content: { kind: 'text', html: `<p>${les.title}</p>` } }));
+      if (!ok) break;
+    }
+    if (!ok) break;
+  }
+  const contract =
+    ok &&
+    createContract({
+      title: ex.title,
+      description: descriptionText(ex.description),
+      type: 'onetime',
+      prices: [{ currency: 'INR', price: 4999, discount: 2499 }],
+    });
+  const priced = contract && updateCourse(course.id, { buyContractId: contract.id, buyContractMade: true, contractIds: [contract.id] });
+  const saved = priced && publishCourse(course.id);
+  if (!saved) {
+    if (contract) deleteService(contract.id);
+    deleteCourse(course.id);
+    return null;
+  }
+  return saved;
+}
+
+function CourseTestControls({ onCreated }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return sessionStorage.getItem(OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [failed, setFailed] = useState(false);
+  const toggle = () =>
+    setOpen((o) => {
+      try {
+        sessionStorage.setItem(OPEN_KEY, o ? '0' : '1');
+      } catch {
+        // fine: it just won't be remembered
+      }
+      return !o;
+    });
+
+  return (
+    <section className={`proto ${open ? 'proto--open' : ''}`} aria-label="Prototype controls">
+      <button type="button" className="proto__head" aria-expanded={open} onClick={toggle}>
+        <FlaskConical size={16} aria-hidden="true" />
+        <span className="proto__title">Prototype controls</span>
+        <span className="proto__tag">For testing, not part of the product</span>
+        <ChevronDown size={16} className="proto__chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="proto__body">
+          <div className="proto__row">
+            <span className="proto__label">Courses</span>
+            <div className="proto__controls">
+              <button
+                type="button"
+                className="proto__btn"
+                onClick={() => {
+                  const course = createSampleCourse();
+                  setFailed(!course);
+                  if (course) onCreated(course);
+                }}
+              >
+                Create sample course
+              </button>
+              <p className="proto__note">
+                {failed
+                  ? 'It couldn’t be saved just now. Try again.'
+                  : 'A published course: landing page, 6 sections of lessons, and its own contract at ₹2,499.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
