@@ -20,7 +20,6 @@ import RefundDetailsPage from './screens/RefundDetailsPage.jsx'
 import PlansPage from './screens/PlansPage.jsx'
 import InvoicePage from './screens/InvoicePage.jsx'
 import MetaSignupMock from './screens/MetaSignupMock.jsx'
-import TeamJoinPage from './screens/TeamJoinPage.jsx'
 import { accountHandle, savedHandle } from './data/myPage'
 import { getMockProfile } from './data/mockProfile'
 import { isMyCall } from './data/myProfile'
@@ -43,8 +42,9 @@ import { loadSaved } from './utils/storage'
 // ?mock=course-example → the example course's landing page: Meera's sample yoga course
 //   (data/exampleCourse.js), to show what a finished landing page looks like. &embed=1 is
 //   the guide beside the course editor's Landing page and Pricing (courseAnnotations.js).
-// /web/team/join/<member id> → a team invite's link (TeamJoinPage; data/team.js): sign in
-//   with a code to the invited email, then the dashboard opens as that member.
+// /web/team/join/<member id> → an old team invite's link. There are no invites now
+//   (data/team.js): it goes to the academy sign-in (/web/courses), where members sign in
+//   with their number.
 // /web/courses → the academy's Courses page, what students see (AcademyCoursesPage).
 //   "View as student" on the Courses page opens it. /web/community → its Community tab
 //   (CommunityPage): the student's next live class.
@@ -110,7 +110,10 @@ const courseLanding = readCourseLandingPath(window.location.pathname)
 const teamJoin = readJoinPath(window.location.pathname)
 
 function Root() {
-  if (teamJoin) return <TeamJoinPage memberId={teamJoin} />
+  if (teamJoin) {
+    window.location.replace('/web/courses')
+    return null
+  }
   if (courseLanding) {
     return <CourseLandingPage courseId={courseLanding} preview={params.get('preview') === '1'} region={params.get('region')} />
   }

@@ -165,9 +165,9 @@
   border-radius: var(--radius-pill);
 }
 
-.team-row__role--invited {
-  color: #8a4b0b;
-  background: #fef6e7;
+.team-row__role--owner {
+  color: #fff;
+  background: var(--color-primary);
 }
 
 .team-row__contact {
@@ -270,6 +270,13 @@
 }
 
 /* Already a student: a quiet note, always there */
+.team-drawer__hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
 .team-drawer__note {
   font-size: 13.5px;
   line-height: 1.5;

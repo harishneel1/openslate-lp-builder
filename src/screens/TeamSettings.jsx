@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import Drawer from '../components/Drawer';
 import ConfirmDialog from '../components/ConfirmDialog';
 import RowMenu from '../components/RowMenu';
@@ -11,15 +11,16 @@ import {
   EMAIL,
   NAME_MAX,
   OWNER,
+  ROLES,
   deleteMember,
   emailOnTeam,
   hasSampleTeam,
-  inviteLink,
   phoneOnTeam,
+  roleLabel,
+  signInMember,
   validPhone,
   loadTeam,
   onTeamChange,
-  resendInvite,
   saveMember,
   teamDemo,
 } from '../data/team';
@@ -38,12 +39,13 @@ import './TeamSettings.css';
 //   (RK) Ramakoti       ramakoti@example.com ⧉          28 Oct   ⋯
 //        Admin          +91 99592 18528 ⧉
 //
-// The owner (the coach) is always first, with no ⋯: they can't be edited
-// or deleted here. Everyone else is an Admin, or Invited until they join.
-// ⋯: Edit, Resend invite (while Invited), Delete.
-// Add member and Edit open the same drawer: name, mobile number and
-// email, all needed. Every member is an Admin for now (data/team.js). A
-// fixed note under them says what happens to someone who's already a student.
+// The owner (the coach) is always first, in an orange Owner badge, with
+// no ⋯: they can't be edited or deleted here. Everyone else shows their
+// role (Admin, grey). No invite: once added, they just sign in with
+// their number (data/team.js). ⋯: Edit, Delete.
+// Add member and Edit open the same drawer: name, mobile number (+91
+// only), role, and email (optional). A fixed note under them says what
+// happens to someone who's already a student.
 // ------------------------------------------------------------
 
 const SEARCH_FROM = 10;
@@ -77,14 +79,14 @@ export default function TeamSettings() {
     ? everyone.filter(
         (m) =>
           m.name.toLowerCase().includes(q) ||
-          m.email.includes(q) ||
+          (m.email ?? '').includes(q) ||
           (/\d/.test(q) && m.phone.replace(/\D/g, '').includes(q.replace(/\D/g, ''))),
       )
     : everyone;
 
   const onSaved = (member, isNew) => {
     setEditing(null);
-    tell(isNew ? `Invite sent to ${member.email}` : 'Changes saved');
+    tell(isNew ? `${member.name} added. They can sign in with ${showPhone(member.phone)}` : 'Changes saved');
   };
 
   const confirmDelete = () => {
@@ -92,12 +94,6 @@ export default function TeamSettings() {
     setDeleting(null);
     if (deleteMember(who.id)) tell(`${who.name} deleted`);
     else tell('We couldn’t delete them just now. Try again.', 'error');
-  };
-
-  const resend = (m) => {
-    setMenu(null);
-    if (resendInvite(m.id)) tell(`Invite sent again to ${m.email}`);
-    else tell('We couldn’t send it just now. Try again.', 'error');
   };
 
   return (
@@ -150,7 +146,6 @@ export default function TeamSettings() {
                   setMenu(null);
                   setEditing(m);
                 }}
-                onResend={() => resend(m)}
                 onDelete={() => {
                   setMenu(null);
                   setDeleting(m);
@@ -183,9 +178,7 @@ export default function TeamSettings() {
 }
 
 // ---------- One member ----------
-function MemberRow({ member: m, menuOpen, onMenu, onEdit, onResend, onDelete }) {
-  const invited = m.status === 'invited';
-  const role = m.owner ? 'Owner' : invited ? 'Invited' : 'Admin';
+function MemberRow({ member: m, menuOpen, onMenu, onEdit, onDelete }) {
   return (
     <li className="team-row">
       <div className="team-row__who">
@@ -194,14 +187,14 @@ function MemberRow({ member: m, menuOpen, onMenu, onEdit, onResend, onDelete }) 
         </span>
         <span className="team-row__name-wrap">
           <span className="team-row__name">{m.name}</span>
-          <span className={`team-row__role ${invited ? 'team-row__role--invited' : ''}`}>{role}</span>
+          <span className={`team-row__role ${m.owner ? 'team-row__role--owner' : ''}`}>{roleLabel(m)}</span>
         </span>
       </div>
 
       <div className="team-row__contact">
         <span className="oh__sr-only">Contact: </span>
-        <CopyLine text={m.email} what="email" />
         {m.phone && <CopyLine text={showPhone(m.phone)} what="phone number" />}
+        {m.email && <CopyLine text={m.email} what="email" />}
       </div>
 
       <p className="team-row__added">
@@ -222,7 +215,6 @@ function MemberRow({ member: m, menuOpen, onMenu, onEdit, onResend, onDelete }) 
           onOpenChange={onMenu}
           items={[
             { label: 'Edit', icon: Pencil, onSelect: onEdit },
-            ...(invited ? [{ label: 'Resend invite', icon: Send, onSelect: onResend }] : []),
             { label: 'Delete', icon: Trash2, danger: true, onSelect: onDelete },
           ]}
         />
@@ -256,8 +248,8 @@ function CopyLine({ text, what }) {
 }
 
 // ---------- Add member, Edit ----------
-// Phone and email are both needed: they sign in with an OTP to either,
-// and the invite goes to the email.
+// Name, mobile number (+91 only) and role are needed; email is optional,
+// for signing in with an OTP to it instead. No invite is sent.
 const nationalOf = (phone) => String(phone ?? '').replace(/\D/g, '').slice(-10);
 
 function MemberDrawer({ member, onClose, onSaved }) {
@@ -266,6 +258,7 @@ function MemberDrawer({ member, onClose, onSaved }) {
     name: member?.name ?? '',
     phone: member ? showPhone(member.phone).replace(/^\+91 /, '') : '',
     email: member?.email ?? '',
+    role: member?.role ?? ROLES[0].id,
   }));
   const [errors, setErrors] = useState({});
   const set = (k, v) => {
@@ -283,16 +276,21 @@ function MemberDrawer({ member, onClose, onSaved }) {
     if (!phoneOk) found.phone = 'Enter a 10-digit Indian mobile number.';
     else if (nationalOf(f.phone) === nationalOf(OWNER.phone)) found.phone = 'That’s your own number.';
     else if (phoneOnTeam(f.phone, member?.id)) found.phone = 'Already on your team.';
-    if (!emailOk) found.email = 'Enter a valid email.';
+    if (!email) {
+      found.email = 'Enter their email.';
+    } else if (!emailOk) found.email = 'Enter a valid email.';
     else if (email.toLowerCase() === OWNER.email) found.email = 'That’s your own email.';
     else if (emailOnTeam(email, member?.id)) found.email = 'Already on your team.';
+
+
     setErrors(found);
+
     const first = Object.keys(found)[0];
     if (first) {
       document.getElementById(`team-${first}`)?.focus();
       return;
     }
-    const saved = saveMember({ id: member?.id ?? null, name: f.name, phone: f.phone, email });
+    const saved = saveMember({ id: member?.id ?? null, name: f.name, phone: f.phone, email, role: f.role });
     if (!saved) {
       setErrors({ form: 'We couldn’t save it just now. Try again.' });
       return;
@@ -316,7 +314,7 @@ function MemberDrawer({ member, onClose, onSaved }) {
             Cancel
           </button>
           <button type="button" className="ct-btn ct-btn--primary" onClick={save}>
-            {isNew ? 'Send invite' : 'Save changes'}
+            {isNew ? 'Add member' : 'Save changes'}
           </button>
         </div>
       }
@@ -352,6 +350,17 @@ function MemberDrawer({ member, onClose, onSaved }) {
           </label>
         </Field>
 
+        <Field id="role" label="Role">
+          <select id="team-role" className="cpn-input" value={f.role} onChange={(e) => set('role', e.target.value)}>
+            {ROLES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <p className="team-drawer__hint">{ROLES.find((r) => r.id === f.role)?.note}</p>
+        </Field>
+
         <Field id="email" label="Email" error={errors.email}>
           <input
             id="team-email"
@@ -367,8 +376,7 @@ function MemberDrawer({ member, onClose, onSaved }) {
 
         {/* Always shown, rather than looking the person up */}
         <p className="team-drawer__note">
-          Already your student? Their student account becomes an admin account, with access to everything in your
-          dashboard.
+         Already your student? Their student account becomes an admin account.
         </p>
       </div>
     </Drawer>
@@ -403,14 +411,6 @@ export function TeamControlRows() {
         <button type="button" className="proto__btn" disabled={samples} onClick={teamDemo.addSamples}>
           Add sample members
         </button>
-        <button
-          type="button"
-          className="proto__btn"
-          disabled={!team.some((m) => m.status === 'invited')}
-          onClick={teamDemo.acceptAll}
-        >
-          Accept all invites
-        </button>
         <button type="button" className="proto__btn" disabled={team.length === 0} onClick={teamDemo.clear}>
           Clear team
         </button>
@@ -418,14 +418,21 @@ export function TeamControlRows() {
     </div>
     {team.length > 0 && (
       <div className="proto__row">
-        <span className="proto__label">Invite link</span>
+        <span className="proto__label">Sign in as</span>
         <div className="proto__controls">
           {team.map((m) => (
-            <a key={m.id} className="proto__btn" href={inviteLink(m)} target="_blank" rel="noreferrer">
+            <button
+              key={m.id}
+              type="button"
+              className="proto__btn"
+              onClick={() => signInMember(m.id) && window.location.assign('/')}
+            >
               {m.name}
-            </a>
+            </button>
           ))}
-          <p className="proto__note">The link in their invite email. It signs them in once they’ve joined.</p>
+          <p className="proto__note">
+            A shortcut for signing in with their number on the academy sign-in (/web/courses), which does the same.
+          </p>
         </div>
       </div>
     )}

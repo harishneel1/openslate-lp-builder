@@ -4,6 +4,7 @@ import { EMAIL, INDIAN_MOBILE, fullPhone, showPhone, signIn } from '../data/stud
 import CodeBoxes, { CODE_LENGTH, emptyCode } from '../components/CodeBoxes';
 import { LogoFill, boxStyle } from '../components/BrandMark';
 import { useStudentBrand } from '../data/branding';
+import { memberFor, signInMember } from '../data/team';
 import './StudentSignIn.css';
 
 // ------------------------------------------------------------
@@ -29,6 +30,10 @@ import './StudentSignIn.css';
 // mobile number" to swap back. Send OTP opens the code step: six boxes
 // (typing moves along, pasting fills them all, Backspace goes back),
 // Change to fix the number or email, and Resend after 30 seconds.
+//
+// A team member (Settings → Team, data/team.js) signs in here too: once
+// the code checks out, if the number (or email) is on the team, they get
+// their role and the dashboard opens as them. No invite needed.
 //
 // UI only: no code is sent, and any 6 digits sign them in. The devs build
 // the real one.
@@ -202,6 +207,12 @@ function CodeStep({ sentTo, onChange }) {
     if (code.join('').length < CODE_LENGTH) {
       setError('Enter the 6-digit code');
       boxes.current?.focus();
+      return;
+    }
+    // On the team: the dashboard, as them
+    const member = memberFor(sentTo);
+    if (member && signInMember(member.id)) {
+      window.location.assign('/');
       return;
     }
     signIn(sentTo);
