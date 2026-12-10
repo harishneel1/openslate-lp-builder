@@ -20,7 +20,7 @@ import { posterOf } from '../data/team';
 //        ╭───────────────────────────╮ [😊+]             ← on hover
 //        │ Thanks Harish! Excited.   │
 //        ╰───────────────────────────╯
-//        [👍 3]  (HN) 2 replies  Last reply 3h ago     ← reactions, replies
+//        [👍 3]  (HN) 2 replies                        ← reactions, replies
 //        11:40 am                                     ← once, under the group
 //                                   ╭──────────────────╮
 //                                   │ Welcome, Priya!  │   ← yours
@@ -37,7 +37,7 @@ import { posterOf } from '../data/team';
 // bubble opens the quick row of six; picking one adds yours, or takes it off.
 // Under the bubble, each reaction with its count; yours in our orange tint,
 // and clicking it takes yours off (or adds it). Then, when it has replies:
-// the faces of up to three who replied, "2 replies" and when the last came.
+// the faces of up to three who replied, and "2 replies".
 // It opens the replies on the right. Under the group's last bubble, its
 // time, and "· Reply" beside it while it has none yet (a click opens the
 // replies, as the bubble does); every bubble also has ↩ Reply in its
@@ -231,7 +231,6 @@ export function Message({ m, followUp = false, last = true, brand, me, onReact, 
             <span className="cmm-replies__n">
               {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
             </span>
-            <span className="cmm-replies__when">Last reply {ago(replies.at(-1).at)}</span>
           </button>
         )}
 

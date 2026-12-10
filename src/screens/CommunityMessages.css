@@ -838,13 +838,6 @@
   color: #b4520c;
 }
 
-.cmm-replies__when {
-  overflow: hidden;
-  color: #8a8a91;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .cmm-msg__act:focus-visible,
 .cmm-pick__one:focus-visible,
 .cmm-react:focus-visible,
