@@ -48,6 +48,7 @@ import './App.css';
 import { funnelName } from './utils/funnelName';
 import { recommendedThemeId } from './data/themes';
 import { makeSlug } from './utils/publish';
+import { sampleWebinarAnswers } from './data/exampleWebinar';
 import { accountHandle } from './data/myPage';
 import { getMockProfile } from './data/mockProfile';
 import { EDIT_REQUEST_KEY, editRequestId, takeEditParam } from './utils/editRequest';
@@ -473,6 +474,39 @@ function App() {
     setOpenId(copy.id);
   };
 
+  // ---------- Prototype controls: not part of the product ----------
+  // Create sample webinar (WebinarsPage's Prototype controls) makes, in one
+  // click, a published webinar as the real setup would leave it: every
+  // answer filled in (data/exampleWebinar.js), its three pages done, the
+  // style picked for its topic, its own sign-up page (contract: free, or
+  // ₹499 with ₹999 crossed out), a link and a Zoom meeting. It stays on
+  // the list; deleting it deletes its contract too, as for any webinar.
+  // Returns the webinar, or null if its contract couldn't be saved.
+  const createSampleWebinar = (paid) => {
+    const now = Date.now();
+    const answers = sampleWebinarAnswers(paid, now);
+    const taken = [...takenByPages(), ...funnels.filter((f) => f.slug).map((f) => f.slug)];
+    const made = {
+      ...createFunnel('webinar'),
+      step: 'details',
+      answers,
+      themeId: recommendedThemeId(answers.category),
+      donePages: ['landing', 'registration', 'thank-you'],
+      publishedAt: now,
+      slug: makeSlug(answers.headline, taken),
+    };
+    const contractId = saveWebinarContract({
+      webinarId: made.id,
+      contractId: null,
+      fields: webinarContractFields(answers),
+      startDate: answers.date,
+    });
+    if (!contractId) return null;
+    const webinar = { ...made, serviceId: contractId };
+    setFunnels((prev) => [webinar, ...prev]);
+    return webinar;
+  };
+
   // Demo only: one ended session gets a ready recording, so the Recording
   // tab can be seen without running a meeting (data/recordings.js).
   // Remove for production.
@@ -681,6 +715,8 @@ function App() {
           onDelete={(ids) => [].concat(ids).forEach(deleteFunnel)}
           // Preview in ⋯: save first, so the new tab shows the latest
           onPreview={saveNow}
+          // Prototype controls: a complete free or paid webinar in one click
+          onCreateSample={createSampleWebinar}
         />
       );
     }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarDays, CalendarPlus, Eye, MonitorPlay, Pencil, Plus, Share2, Trash2, Users, Video } from 'lucide-react';
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, Eye, FlaskConical, MonitorPlay, Pencil, Plus, Share2, Trash2, Users, Video } from 'lucide-react';
 import ConfirmDialog from '../components/ConfirmDialog';
 import MetaPixelRow from '../components/MetaPixelRow';
 import { usePixel } from '../components/MetaPixelDrawer';
@@ -21,6 +21,7 @@ import {
   webinarStatus,
   webinarWhen,
 } from '../data/webinar';
+import '../components/PrototypeControls.css'; // the Prototype controls panel, as on Courses
 import './OfferingsHome.css'; // the same panels, rows and buttons as 1:1 calls
 import './CallsPage.css'; // the empty state
 import './WebinarsPage.css';
@@ -91,7 +92,9 @@ import './WebinarsPage.css';
 // onCreate(), onOpen(id) (where they left off: Continue setting up),
 // onOpenOverview(id) (a click on the row, and Edit webinar),
 // onDelete(ids) (every date of one webinar), onRunAgain(id),
-// onPreview() (just before a preview tab opens: App saves first)
+// onPreview() (just before a preview tab opens: App saves first),
+// onCreateSample(paid) (Prototype controls: makes a complete webinar,
+// returns it or null; App.jsx)
 // ------------------------------------------------------------
 
 const TYPE = funnelTypes.find((t) => t.id === 'webinar');
@@ -114,7 +117,7 @@ function useSignupsTick() {
   return tick;
 }
 
-export default function WebinarsPage({ webinars = [], onCreate, onOpen, onOpenOverview = onOpen, onDelete, onRunAgain, onPreview }) {
+export default function WebinarsPage({ webinars = [], onCreate, onOpen, onOpenOverview = onOpen, onDelete, onRunAgain, onPreview, onCreateSample }) {
   const [deleting, setDeleting] = useState(null); // { ids, name, dates, live } while the pop-up asks
   const [said, setSaid] = useState(''); // for screen readers: what just changed
   const [sharing, setSharing] = useState(null); // the webinar (the date its row shows) while Share is open
@@ -249,6 +252,16 @@ export default function WebinarsPage({ webinars = [], onCreate, onOpen, onOpenOv
             </div>
           </section>
         ))
+      )}
+
+      {onCreateSample && (
+        <WebinarTestControls
+          onCreate={(paid) => {
+            const made = onCreateSample(paid);
+            if (made) setSaid(`${funnelName(made, TYPE)} created, with its contract.`);
+            return made;
+          }}
+        />
       )}
 
       <p className="oh__sr-only" aria-live="polite">
@@ -449,5 +462,71 @@ export function MeetingButton({ state, href, name, liveLabel = 'Live now' }) {
         </>
       )}
     </a>
+  );
+}
+// ---------- Prototype controls: not part of the product ----------
+// The same panel as on Courses and a batch's page (PrototypeControls.css).
+// Create free webinar / Create paid webinar make, in one click, a
+// published webinar with every page done and its own contract (App.jsx,
+// createSampleWebinar; answers in data/exampleWebinar.js), 7 days from
+// today at 7:00 pm IST, so sign-up, payment and the webinar's page can
+// be tried straight away.
+const OPEN_KEY = 'pagebuilder:webinars-controls-open';
+
+function WebinarTestControls({ onCreate }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return sessionStorage.getItem(OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [result, setResult] = useState(null); // { name } once made, { failed: true } if it couldn't be saved
+  const toggle = () =>
+    setOpen((o) => {
+      try {
+        sessionStorage.setItem(OPEN_KEY, o ? '0' : '1');
+      } catch {
+        // fine: it just won't be remembered
+      }
+      return !o;
+    });
+
+  const create = (paid) => {
+    const made = onCreate(paid);
+    setResult(made ? { name: funnelName(made, TYPE) } : { failed: true });
+  };
+
+  return (
+    <section className={`proto ${open ? 'proto--open' : ''}`} aria-label="Prototype controls">
+      <button type="button" className="proto__head" aria-expanded={open} onClick={toggle}>
+        <FlaskConical size={16} aria-hidden="true" />
+        <span className="proto__title">Prototype controls</span>
+        <span className="proto__tag">For testing, not part of the product</span>
+        <ChevronDown size={16} className="proto__chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="proto__body">
+          <div className="proto__row">
+            <span className="proto__label">Webinars</span>
+            <div className="proto__controls">
+              <button type="button" className="proto__btn" onClick={() => create(false)}>
+                Create free webinar
+              </button>
+              <button type="button" className="proto__btn" onClick={() => create(true)}>
+                Create paid webinar
+              </button>
+              <p className="proto__note">
+                {result?.failed
+                  ? 'It couldn’t be saved just now. Try again.'
+                  : result
+                    ? `Created “${result.name}”, published with its contract.`
+                    : 'A published webinar 7 days from today at 7:00 pm IST: landing, sign-up and thank you pages done, and its own contract (free, or ₹499 with ₹999 crossed out).'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
