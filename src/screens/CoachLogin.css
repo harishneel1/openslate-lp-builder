@@ -1,0 +1,205 @@
+/* ============================================================
+   The coach's log in (CoachLogin.jsx), in the landing page's look:
+   the warm off-white, the sunrise glow, fine paper grain, dark buttons
+   and the orange accent. The card, fields and code boxes are the
+   academy sign-in's (StudentSignIn.css), retinted here.
+   ============================================================ */
+
+.clg {
+  --clg-accent: #c2560c;
+  --clg-ink: #141414;
+  /* The code boxes and focus rings read these */
+  --color-primary: var(--clg-accent);
+  --color-primary-hover: #a84a0a;
+  --color-primary-tint: rgba(194, 86, 12, 0.14);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 28px 20px 40px;
+  font-family: Poppins, system-ui, sans-serif;
+  color: var(--clg-ink);
+  background:
+    radial-gradient(ellipse 680px 420px at 50% 8%, rgba(242, 166, 90, 0.3), transparent 70%),
+    radial-gradient(ellipse 520px 360px at 22% 30%, rgba(232, 106, 138, 0.1), transparent 70%),
+    radial-gradient(ellipse 560px 380px at 80% 26%, rgba(255, 205, 130, 0.2), transparent 70%),
+    linear-gradient(180deg, #fdf3ea 0, #fbfaf8 820px) no-repeat,
+    #fbfaf8;
+}
+
+/* Fine paper grain, as on the landing page; never blocks clicks */
+.clg::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .32 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.clg__top {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: clamp(28px, 8vh, 72px);
+}
+
+/* ---------- The logo, as on the landing page ---------- */
+.clg__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--clg-ink);
+  text-decoration: none;
+}
+
+.clg__word {
+  display: inline-flex;
+  align-items: center;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.clg__dot {
+  position: relative;
+  top: -1px;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, #c2560c 0%, #f2a65a 35%, #e86a8a 65%, #c2560c 100%);
+  background-size: 300% 100%;
+  background-position: 0% 50%;
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), margin 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-position 0.9s ease;
+}
+
+.clg__mark:hover .clg__dot {
+  width: 30px;
+  margin: 0 6px;
+  background-position: 100% 50%;
+}
+
+.clg__tile {
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.clg__mark:hover .clg__tile {
+  transform: rotate(-6deg);
+}
+
+/* ---------- The card ---------- */
+.clg__card {
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.86);
+  border-color: #ececec;
+  box-shadow: 0 24px 60px -30px rgba(60, 30, 10, 0.25);
+  backdrop-filter: blur(6px);
+}
+
+.clg__title {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.clg__sub {
+  margin: 0 0 28px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: #55555b;
+}
+
+.clg__sub strong {
+  font-weight: 600;
+  color: var(--clg-ink);
+}
+
+/* Buttons are dark, like the landing page's */
+.clg .ssi__btn:not(.ssi__btn--outline) {
+  background: var(--clg-ink);
+  border-color: var(--clg-ink);
+}
+
+.clg .ssi__btn:not(.ssi__btn--outline):hover {
+  background: #333;
+  border-color: #333;
+}
+
+.clg__btnlink {
+  margin-top: 0;
+  text-decoration: none;
+}
+
+.clg__btnlink,
+.clg__btnlink:hover {
+  color: #fff;
+}
+
+.clg__new {
+  margin: 24px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #6b6b72;
+  text-align: center;
+}
+
+.clg__new strong {
+  font-weight: 600;
+  color: var(--clg-ink);
+}
+
+.clg__new a {
+  white-space: nowrap;
+  font-weight: 600;
+  color: #b4520c;
+  text-decoration: none;
+}
+
+.clg__new a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* "You're signed out." above the title */
+.clg__done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 10px 14px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #1f7a45;
+  background: #e9f6ee;
+  border-radius: 12px;
+}
+
+.clg__proto {
+  width: 100%;
+  max-width: 480px;
+}
+
+@media (max-width: 520px) {
+  .clg {
+    padding-top: 20px;
+  }
+
+  .clg__word {
+    font-size: 21px;
+  }
+
+  .clg__title {
+    font-size: 22px;
+  }
+}

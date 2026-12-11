@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState } from 'react';
-import { LifeBuoy, LogOut } from 'lucide-react';
+import { LifeBuoy, LogOut, Settings } from 'lucide-react';
 import { usePanel } from './DatePicker';
 import { SUPPORT_EMAIL } from '../data/metaSignup';
+import { signOutCoach } from '../data/coachAccount';
 import { signOutMember, useMember } from '../data/team';
 import { initials } from '../utils/initials';
 import './AccountMenu.css';
@@ -10,20 +11,21 @@ import './AccountMenu.css';
 // Who's signed in, at the foot of the sidebar (AppLayout.jsx). Collapsed
 // it's their initial; opened, their name too.
 //
-// The owner: a click opens Settings, so Settings has one way in, not two.
-// Lit while Settings is open.
-//
-// A team member (data/team.js) has no Settings: it's the owner's alone.
-// Their click opens a small menu above it instead:
+// A click opens a small menu above it. The owner's has Settings too (its
+// one way in), and their row is lit while Settings is open:
 //
 //         ┌──────────────────┐
-//         │ Priya Shah       │
+//         │ Harish Neel      │
+//         │ ⚙ Settings       │  (the owner only)
 //         │ ◎ Get help       │
 //         │ ⇥ Sign out       │
 //         └──────────────────┘
-//   (P) Priya Shah
+//   (H) Harish Neel
 //
-// (In the prototype, Sign out goes back to the owner.) The menu is fixed
+// The owner's Sign out really signs them out: the log in opens, saying
+// so (CoachLogin.jsx). A team member (data/team.js) has no Settings: it's
+// the owner's alone. Their Sign out goes back to the owner in the
+// prototype (or to the log in, if the owner's signed out). The menu is fixed
 // to the screen, beside the avatar, so the sidebar's scrolling can't clip
 // it. Closes on a click outside, Escape (back to the avatar) or a pick.
 //
@@ -53,31 +55,15 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
     </>
   );
 
-  // The owner: straight to Settings
-  if (!member) {
-    const on = activeNav === 'settings';
-    return (
-      <div className="acct">
-        <button
-          type="button"
-          className={`acct__trigger ${on ? 'acct__trigger--on' : ''}`}
-          aria-label={`${name}: Settings`}
-          aria-current={on ? 'page' : undefined}
-          title="Settings"
-          onClick={() => onNavigate('settings')}
-        >
-          {face}
-        </button>
-      </div>
-    );
-  }
+  // The owner's row is lit while Settings is open
+  const on = !member && activeNav === 'settings';
 
   return (
     <div className="acct" ref={wrapRef}>
       <button
         type="button"
         ref={triggerRef}
-        className="acct__trigger"
+        className={`acct__trigger ${on ? 'acct__trigger--on' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${name}: your account`}
@@ -94,11 +80,26 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
           style={{ left: place.left, bottom: place.bottom }}
         >
           <p className="acct__name">{name}</p>
+          {!member && (
+            <button
+              type="button"
+              role="menuitem"
+              className="acct__item"
+              autoFocus
+              onClick={() => {
+                close(false);
+                onNavigate('settings');
+              }}
+            >
+              <Settings size={16} aria-hidden="true" />
+              Settings
+            </button>
+          )}
           <a
             role="menuitem"
             className="acct__item"
             href={`mailto:${SUPPORT_EMAIL}`}
-            autoFocus
+            autoFocus={Boolean(member)}
             onClick={() => close(false)}
           >
             <LifeBuoy size={16} aria-hidden="true" />
@@ -110,7 +111,13 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
             className="acct__item"
             onClick={() => {
               close(false);
-              signOutMember();
+              if (member) {
+                signOutMember();
+                return;
+              }
+              // The owner: really signed out, back to the log in
+              signOutCoach();
+              window.location.assign('/login?signed-out=1');
             }}
           >
             <LogOut size={16} aria-hidden="true" />

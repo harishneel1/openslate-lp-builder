@@ -20,6 +20,10 @@ import RefundDetailsPage from './screens/RefundDetailsPage.jsx'
 import PlansPage from './screens/PlansPage.jsx'
 import InvoicePage from './screens/InvoicePage.jsx'
 import MetaSignupMock from './screens/MetaSignupMock.jsx'
+import CoachLogin from './screens/CoachLogin.jsx'
+import PendingDeletionPage from './screens/PendingDeletionPage.jsx'
+import { useCoachAccount } from './data/coachAccount'
+import { useMember } from './data/team'
 import { accountHandle, savedHandle } from './data/myPage'
 import { getMockProfile } from './data/mockProfile'
 import { isMyCall } from './data/myProfile'
@@ -42,6 +46,8 @@ import { loadSaved } from './utils/storage'
 // ?mock=course-example → the example course's landing page: Meera's sample yoga course
 //   (data/exampleCourse.js), to show what a finished landing page looks like. &embed=1 is
 //   the guide beside the course editor's Landing page and Pricing (courseAnnotations.js).
+// /login → the coach's log in (CoachLogin; data/coachLogin.js), where the landing page's
+//   "Log in" goes. Already logged in: straight to the dashboard.
 // /web/team/join/<member id> → an old team invite's link. There are no invites now
 //   (data/team.js): it goes to the academy sign-in (/web/courses), where members sign in
 //   with their number.
@@ -110,6 +116,7 @@ const courseLanding = readCourseLandingPath(window.location.pathname)
 const teamJoin = readJoinPath(window.location.pathname)
 
 function Root() {
+  if (segments.length === 1 && handle === 'login') return <CoachGate login />
   if (teamJoin) {
     window.location.replace('/web/courses')
     return null
@@ -211,6 +218,30 @@ function Root() {
     )
   if (goId !== null) return <PreviewPage linkId={goId} />
   if (previewId !== null) return <PreviewPage funnelId={previewId} page={previewPage} />
+  return <CoachGate />
+}
+
+// The dashboard's door. Signed out: the log in (/login). A deletion
+// pending: only the Cancel deletion screen (PendingDeletionPage). A team
+// member signed in (data/team.js): the dashboard, as them; they sign in
+// at the academy, not here. Otherwise the dashboard (App).
+// login: this is /login itself
+function CoachGate({ login = false }) {
+  const account = useCoachAccount()
+  const member = useMember()
+  const signedIn = !account.signedOut || Boolean(member)
+  if (login) {
+    if (signedIn) {
+      window.location.replace('/')
+      return null
+    }
+    return <CoachLogin signedOut={params.get('signed-out') === '1'} />
+  }
+  if (!signedIn) {
+    window.location.replace('/login')
+    return null
+  }
+  if (!member && account.deletion) return <PendingDeletionPage deleteOn={account.deletion.deleteOn} signedOut={false} />
   return <App />
 }
 
@@ -220,7 +251,7 @@ function Root() {
 function Shell() {
   const page = Root()
   const brand = useBranding()
-  useFavicon(page.type !== App && brand.saved ? brand.favicon || brand.logo : null)
+  useFavicon(page.type !== CoachGate && brand.saved ? brand.favicon || brand.logo : null)
   return page
 }
 
