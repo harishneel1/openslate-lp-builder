@@ -3,7 +3,7 @@ import { FlaskConical } from 'lucide-react';
 import LoginFlow from '../components/LoginFlow';
 import { coachAccount } from '../data/coachAccount';
 import { loadTeam, teamDemo } from '../data/team';
-import { BOOK_CALL_URL, FAIL_CODE, LANDING_URL, MAX_TRIES, logIn, loginDemo, nationalNumber, whoIs } from '../data/coachLogin';
+import { BOOK_CALL_URL, DASHBOARD_URL, FAIL_CODE, LANDING_URL, MAX_TRIES, logIn, loginDemo, nationalNumber, whoIs } from '../data/coachLogin';
 import '../components/PrototypeControls.css';
 
 // ------------------------------------------------------------
@@ -34,7 +34,7 @@ export default function CoachLogin() {
       find={whoIs}
       onLogIn={(who) => {
         logIn(who);
-        window.location.assign('/');
+        window.location.assign(DASHBOARD_URL);
       }}
       newHere={NEW_HERE}
       look="openslate"

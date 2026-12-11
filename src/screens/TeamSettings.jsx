@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DASHBOARD_URL } from '../data/coachLogin';
 import { Check, Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import Drawer from '../components/Drawer';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -425,7 +426,7 @@ export function TeamControlRows() {
               key={m.id}
               type="button"
               className="proto__btn"
-              onClick={() => signInMember(m.id) && window.location.assign('/')}
+              onClick={() => signInMember(m.id) && window.location.assign(DASHBOARD_URL)}
             >
               {m.name}
             </button>

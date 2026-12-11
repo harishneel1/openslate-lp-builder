@@ -1,1 +1,11 @@
-/*    /index.html   200
+# The site's home is the landing page. Links that carry the app's own
+# settings in the address (?preview=, ?mock=, …) still open the app.
+/  preview=:v  /index.html  200
+/  mock=:v     /index.html  200
+/  go=:v       /index.html  200
+/  edit=:v     /index.html  200
+/  today=:v    /index.html  200
+/  /lp.html  200
+
+# Everything else (/dashboard, /login, a coach's page, …) is the app
+/*  /index.html  200

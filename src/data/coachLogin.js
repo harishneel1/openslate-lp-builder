@@ -22,11 +22,12 @@ import { EMAIL, INDIAN_MOBILE } from './students';
 // on the server, not in this browser.
 // ------------------------------------------------------------
 
-// Where "Book a free call" goes: the landing page's booking section.
-// Points at the frozen landing page, copied into public/ to try it locally.
-// Change it to the live site's address once there is one.
-export const LANDING_URL = '/landing-final.html';
-export const BOOK_CALL_URL = `${LANDING_URL}#book`;
+// The landing page is the site's home (public/landing-final.html, served
+// at / by public/_redirects; main.jsx sends / there when running locally).
+// The dashboard lives at /dashboard.
+export const LANDING_URL = '/';
+export const BOOK_CALL_URL = '/#book';
+export const DASHBOARD_URL = '/dashboard';
 
 export const FAIL_CODE = '000000';
 export const RESEND_AFTER = 30; // seconds
@@ -108,7 +109,7 @@ export function clearSignedOutNote() {
 // The sign-up's address: public, but hidden. Nothing links to it; Harish
 // sends it to a coach after their demo call. /signup and the like stay
 // "page not found". Change it here to move it (the old link then stops working).
-export const SIGNUP_PATH = 'register';
+export const SIGNUP_PATH = 'start-k7q2x9m4';
 
 // A number or email that already has an account (owner or team): they log in instead
 export const isTaken = (to) => whoIs(to) !== null;

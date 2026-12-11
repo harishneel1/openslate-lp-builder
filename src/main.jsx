@@ -22,7 +22,7 @@ import InvoicePage from './screens/InvoicePage.jsx'
 import MetaSignupMock from './screens/MetaSignupMock.jsx'
 import CoachLogin from './screens/CoachLogin.jsx'
 import CoachSignup from './screens/CoachSignup.jsx'
-import { SIGNUP_PATH } from './data/coachLogin'
+import { DASHBOARD_URL, SIGNUP_PATH } from './data/coachLogin'
 import PendingDeletionPage from './screens/PendingDeletionPage.jsx'
 import { useCoachAccount } from './data/coachAccount'
 import { useMember } from './data/team'
@@ -48,6 +48,10 @@ import { loadSaved } from './utils/storage'
 // ?mock=course-example → the example course's landing page: Meera's sample yoga course
 //   (data/exampleCourse.js), to show what a finished landing page looks like. &embed=1 is
 //   the guide beside the course editor's Landing page and Pricing (courseAnnotations.js).
+// / (nothing after it) → the landing page (public/landing-final.html). On Netlify,
+//   public/_redirects serves it right at /; running locally, Root sends you there.
+//   Addresses with ?mock=, ?preview=, ?go= etc. still open here as before.
+// /dashboard → the dashboard (App), behind the log in (CoachGate)
 // /login → the coach's log in (CoachLogin; data/coachLogin.js), where the landing page's
 //   "Log in" goes. Already logged in: straight to the dashboard.
 // /<SIGNUP_PATH> (e.g. /start-k7q2x9m4) → the coach's sign-up (CoachSignup), at a hidden
@@ -120,6 +124,7 @@ const courseLanding = readCourseLandingPath(window.location.pathname)
 const teamJoin = readJoinPath(window.location.pathname)
 
 function Root() {
+  if (segments.length === 1 && handle === 'dashboard') return <CoachGate />
   if (segments.length === 1 && handle === 'login') return <CoachGate login />
   if (segments.length === 1 && segments[0] === SIGNUP_PATH) return <CoachSignup />
   if (teamJoin) {
@@ -223,6 +228,12 @@ function Root() {
     )
   if (goId !== null) return <PreviewPage linkId={goId} />
   if (previewId !== null) return <PreviewPage funnelId={previewId} page={previewPage} />
+  // The site's home: the landing page (on Netlify, _redirects serves it before
+  // this app loads; locally, go there). Old links with ?edit= etc. open the dashboard.
+  if (segments.length === 0 && !window.location.search) {
+    window.location.replace(`/lp.html${window.location.hash}`)
+    return null
+  }
   return <CoachGate />
 }
 
@@ -237,7 +248,7 @@ function CoachGate({ login = false }) {
   const signedIn = !account.signedOut || Boolean(member)
   if (login) {
     if (signedIn) {
-      window.location.replace('/')
+      window.location.replace(DASHBOARD_URL)
       return null
     }
     return <CoachLogin />
@@ -256,7 +267,7 @@ function CoachGate({ login = false }) {
 function Shell() {
   const page = Root()
   const brand = useBranding()
-  useFavicon(page.type !== CoachGate && brand.saved ? brand.favicon || brand.logo : null)
+  useFavicon(page && page.type !== CoachGate && brand.saved ? brand.favicon || brand.logo : null)
   return page
 }
 

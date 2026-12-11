@@ -3,6 +3,7 @@ import { ArrowRight, Check, Info } from 'lucide-react';
 import { CodeStep } from '../components/LoginFlow';
 import { OpenSlateMark } from './CoachLogin';
 import {
+  DASHBOARD_URL,
   createAccount,
   isTaken,
   nationalNumber,
@@ -204,7 +205,7 @@ export default function CoachSignup() {
             onChange={() => setStep('details')}
             onRight={() => {
               createAccount({ name: name.trim(), phone: national, email: email.trim() });
-              window.location.assign('/');
+              window.location.assign(DASHBOARD_URL);
             }}
           />
         )}
