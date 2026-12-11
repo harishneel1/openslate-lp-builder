@@ -1,4 +1,4 @@
-import { Check, ChevronDown, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
+import { Check, ChevronDown, CircleUserRound, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PaymentStep, { PAYMENT_STEPS, PayoutControlRows, currentStep, stepsOf, usePayout } from './PayoutSetup';
 import { useInvoiceSettings } from './InvoiceSettings';
@@ -12,6 +12,7 @@ import { customDomain, useCustomDomain } from '../data/customDomain';
 import BrandingSettings, { BrandingControlRows } from './BrandingSettings';
 import { branding, useBranding } from '../data/branding';
 import TeamSettings, { TeamControlRows } from './TeamSettings';
+import AccountSettings, { AccountControlRows } from './AccountSettings';
 import './OfferingsHome.css'; // the page frame and panels
 import '../components/PrototypeControls.css';
 import './SettingsPage.css';
@@ -34,6 +35,8 @@ import './SettingsPage.css';
 //                    locked until the domain's live, done once saved
 //     Custom email   sending from their own address; locked until branding's
 //                    saved. Coming soon for now (EmailComingSoon)
+//   Account (AccountSettings.jsx), one page: their own name and photo, the
+//     phone and email they log in with, and Delete account
 //   Team (TeamSettings.jsx), one page: the people they let into their
 //     dashboard, as Admin or Restricted to some modules
 // Other pages join PAGES.
@@ -109,6 +112,7 @@ const PAGES = [
   },
   { id: 'whitelabel', label: 'White label', icon: Globe, children: WHITE_LABEL_STEPS },
   { id: 'team', label: 'Team', icon: Users },
+  { id: 'account', label: 'Account', icon: CircleUserRound },
 ];
 
 // Every page that can be open, in menu order
@@ -158,10 +162,11 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
   const onEmail = page === 'email';
   const onWhiteLabel = onDomain || onBranding || onEmail;
   const onTeam = page === 'team';
+  const onAccount = page === 'account';
 
   // Tell the app which page is open (the KYC banner hides on Payment details,
   // all three steps)
-  const reported = onWhatsApp || onWhiteLabel || onTeam ? page : 'payments';
+  const reported = onWhatsApp || onWhiteLabel || onTeam || onAccount ? page : 'payments';
   const open = OPENABLE.find((p) => p.id === page);
   const panelLabel = open?.short ?? open?.label ?? 'Payment details';
   useEffect(() => {
@@ -192,10 +197,12 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
             />
           ) : onWhiteLabel ? (
             <PageBar label="White label" pages={WHITE_LABEL_STEPS} page={page} done={wl.done} locked={wl.locked} onPage={setPage} />
-          ) : !onTeam ? (
+          ) : !onTeam && !onAccount ? (
             <PageBar label="Payment details" pages={PAYMENT_STEPS} page={page} done={steps.done} locked={steps.locked} onPage={setPage} />
           ) : null}
-          {onTeam ? (
+          {onAccount ? (
+            <AccountSettings />
+          ) : onTeam ? (
             <TeamSettings />
           ) : onEmail ? (
             <EmailComingSoon />
@@ -226,7 +233,7 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
       </div>
 
       <SettingsTestControls
-        section={onTeam ? 'team' : onWhiteLabel ? 'whitelabel' : onWhatsApp ? 'whatsapp' : 'payments'}
+        section={onAccount ? 'account' : onTeam ? 'team' : onWhiteLabel ? 'whitelabel' : onWhatsApp ? 'whatsapp' : 'payments'}
       />
     </div>
   );
@@ -409,7 +416,9 @@ function SettingsTestControls({ section }) {
       </button>
       {open && (
         <div className="proto__body">
-          {section === 'team' ? (
+          {section === 'account' ? (
+            <AccountControlRows />
+          ) : section === 'team' ? (
             <TeamControlRows />
           ) : section === 'whitelabel' ? (
             <>
