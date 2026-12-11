@@ -65,7 +65,7 @@ import {
   togglePostReaction,
 } from '../data/feed';
 import { mockAccount } from '../data/myPage';
-import { posterOf } from '../data/team';
+import { posterOf, useMember } from '../data/team';
 import { roomPath } from '../data/chatRooms';
 import { startDm } from '../data/directChats';
 import { customerOf } from '../data/customers';
@@ -104,8 +104,8 @@ import './FeedPosts.css';
 // All contracts off; taking the last off puts it back). Search contracts
 // at the top finds one by its name. It's back to All contracts after each
 // post. A student picks nothing: their post goes to their contracts, and
-// with none they have no box. A student the coach stopped sees the box
-// greyed and locked: "Posting is turned off for you".
+// with none they have no box. A student the coach blocked sees the box
+// greyed and locked: "You can't post right now".
 // Who can post is set by the Feed's greeting (WhoCanPost.jsx).
 // A post: who wrote it (the coach with the Creator tag), how long ago and,
 // for the coach, who sees it: "All contracts", or the first contract's
@@ -119,7 +119,8 @@ import './FeedPosts.css';
 // then "2m · Reply" and its reactions under it; Reply opens a small box
 // under that comment, and replies sit under it, one level deep (Its
 // comments, below). Then the box to write a new one. Whoever sees a post can comment,
-// even when students can't post; a stopped student sees the box locked.
+// even when students can't post; a blocked student sees the box locked
+// ("You can't comment right now"), on their own posts too.
 // ⋯ on a post: Pin to top (the coach), Edit (its writer: the same box as
 // a new post, with its photos and files), Turn off comments and Delete
 // (its writer or the coach; Delete asks first). With comments off, those
@@ -141,10 +142,11 @@ import './FeedPosts.css';
 // The first 10 posts show; Load more brings the next 10.
 // A person's photo or name opens their card (PersonCard.jsx): Message, and
 // on the coach's, for a student, their name opens their Customers page
-// (inside the app) on View profile, and the card's foot holds Block from
-// Feed, which asks first in a pop-up; blocked, the foot says so beside
-// Unblock. Blocked, they can't post or comment, and still read, react and
-// message the coach.
+// (inside the app) on View profile, and, for the owner (not team
+// members), the card's foot holds "Block from posting & commenting",
+// which asks first in a pop-up; blocked, the foot says "Can't post or
+// comment" beside Unblock. Blocked, they can't post or comment (their own
+// posts too), and still read, react and message the coach.
 // All students, after I approve (Who can post?): a student's new post says
 // "Waiting for approval" to them, with nothing under it; the coach
 // approves or declines it on Pending (PendingPosts.jsx). The student then
@@ -183,11 +185,12 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null,
   }, [student?.id]);
 
   // A person's card (PersonCard.jsx), from their photo or name: Message,
-  // and for the coach, their Customers page and Block from Feed
+  // and for the coach, their Customers page and Block (the owner's)
   const [card, setCard] = useState(null);
   const [shown, setShown] = useState(PAGE); // posts drawn so far
   const people = useMemo(() => ({ me, student, open: (person, anchor) => setCard({ person, anchor }) }), [me, student]);
   const closeCard = useCallback(() => setCard(null), []);
+  const member = useMember(); // a team member: no Block
   const managing = card && coach && card.person.kind === 'student';
   const customer = managing && onOpenCustomer ? customerOf(card.person) : null;
   const viewCustomer = customer
@@ -263,7 +266,7 @@ export default function FeedPosts({ student, preview = false, onOpenChat = null,
           onMessage={messagePerson}
           onViewCustomer={viewCustomer}
           onClose={closeCard}
-          footer={managing ? <BlockRow person={card.person} me={me} /> : null}
+          footer={managing && !member ? <BlockRow person={card.person} me={me} /> : null}
         />
       )}
     </PersonContext.Provider>
@@ -285,24 +288,25 @@ function highlight(el) {
   el.addEventListener('animationend', () => el.classList.remove('fd-hit'), { once: true });
 }
 
-// The foot of a student's card (the coach's). Not blocked: a quiet
-// "Block from Feed", which asks first in a pop-up. Blocked: one grey strip
-// with the state and Unblock beside it, which happens at once (nothing is
-// lost, and Block is right there again).
+// The foot of a student's card (the owner's). Not blocked: a quiet
+// "Block from posting & commenting", which asks first in a pop-up.
+// Blocked: one grey strip, "Can't post or comment", with Unblock beside
+// it, which happens at once (nothing is lost, and Block is right there
+// again).
 function BlockRow({ person, me }) {
   const [asking, setAsking] = useState(false);
   const blocked = isStopped(person.id);
   const first = person.name.split(/\s+/)[0];
   const block = () => {
     setAsking(false);
-    sayIf(setStopped(person.id, true, me), `${first} is blocked from Feed`);
+    sayIf(setStopped(person.id, true, me), `${first} is blocked from posting and commenting`);
   };
   const unblock = () => sayIf(setStopped(person.id, false, me), `${first} is unblocked`);
   return blocked ? (
     <div className="fd-block fd-block--on">
       <span className="fd-block__state">
         <Ban size={16} aria-hidden="true" />
-        Blocked from Feed
+        Can’t post or comment
       </span>
       <button type="button" className="fd-block__undo" onClick={unblock}>
         Unblock
@@ -312,17 +316,17 @@ function BlockRow({ person, me }) {
     <>
       <button type="button" className="fd-block fd-block__btn" onClick={() => setAsking(true)}>
         <Ban size={16} aria-hidden="true" />
-        Block from Feed
+        Block from posting & commenting
       </button>
       {asking && (
         <ConfirmDialog
-          title={`Block ${first} from Feed?`}
+          title={`Block ${first} from posting and commenting?`}
           confirmLabel="Block"
           danger
           onCancel={() => setAsking(false)}
           onConfirm={block}
         >
-          {first} will not be able to post or comment. {first} can still see posts and message you.
+          {first} won’t be able to post or comment, even on their own posts. {first} can still see posts, react and message you.
         </ConfirmDialog>
       )}
     </>
@@ -372,7 +376,7 @@ function Write({ me, student, coach, brand }) {
   );
 }
 
-// A stopped student: the box, greyed and locked
+// A blocked student: the box, greyed and locked
 function LockedWrite({ me, brand }) {
   return (
     <div className="fd-write fd-write--shut fd-write--locked" aria-disabled="true">
@@ -380,7 +384,7 @@ function LockedWrite({ me, brand }) {
         <Photo by={posterOf(me)} brand={brand} size={36} />
         <span className="fd-write__hint">
           <Lock size={15} aria-hidden="true" />
-          Posting is turned off for you
+          You can’t post right now
         </span>
       </span>
     </div>
@@ -1130,8 +1134,8 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 // bubble's corner, ⋯ beside it on hover for Delete), and under it
 // "2m · React · Reply". Then
 // the box to write one (Enter sends, Shift Enter makes a new line). With
-// comments off, a quiet line in its place; a stopped student's box is
-// greyed and locked.
+// comments off, a quiet line in its place; a blocked student's box is
+// greyed and locked ("You can't comment right now").
 //
 // Replies go one level deep, under the comment they answer, a little in
 // and with a smaller photo:
@@ -1160,7 +1164,7 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 // then the latest other one, so at most two. With more, "View all 8
 // comments" above them opens the whole list (the count takes in replies).
 // Under them, the quick box to write one (not focused on its own). With
-// comments off, or for a student blocked from Feed, the preview has no
+// comments off, or for a blocked student, the preview has no
 // box; opening all shows why.
 const PREVIEW = 2;
 
@@ -1291,7 +1295,7 @@ function Comments({ post, me, brand, preview = false, onAll = null, focusId = nu
       ) : locked ? (
         <p className="fd-cmts__locked" aria-disabled="true">
           <Lock size={15} aria-hidden="true" />
-          Commenting is turned off for you
+          You can’t comment right now
         </p>
       ) : (
         <CommentBox post={post} me={me} brand={brand} />

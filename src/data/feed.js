@@ -3,7 +3,8 @@ import { REACTIONS, keepMentions, participantsOf } from './chatRooms';
 import { holds, matchOf } from './courseAccess';
 import { getAllServices } from './mockServices';
 import { mockAccount } from './myPage';
-import { posterOf } from './team';
+import { currentMember, posterOf } from './team';
+import { studentById } from './students';
 import { readPhoto } from '../utils/readPhoto';
 import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 
@@ -17,8 +18,12 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 // screens. Kept in this browser as one record:
 //   { studentsPost: true    students can write posts; false: only the coach
 //     approveFirst: true    a student's post waits for the coach's Approve
-//     stopped: [student ids]   students the coach stopped from posting and
-//                              commenting
+//     blocked: [customer keys]  people the coach blocked from posting and
+//                               commenting: 'e:<email>' and 'p:<last 10
+//                               digits>', every one we know for them, so
+//                               the block holds whichever they sign in with
+//                               (older saves had stopped: [student ids];
+//                               they're moved over when read)
 //     outcomes: [{ id, at, studentId, kind: 'approved' | 'declined',
 //                  postId (approved), text, photos (declined: what they
 //                  wrote), note (the coach's, optional), closed }]
@@ -66,8 +71,13 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 // the coach, or the post's writer can delete it (its replies go with it).
 // Photos: up to 10 on a post, in the order picked (a post can be photos
 // alone). Shrunk in the browser here; the real app uploads them.
-// Stopped students (the coach, from their card): no box, and no
-// commenting; they still read and react. Their posts stay.
+// Blocked people (the owner only: from their card in the Feed, or their
+// Customers page): no box, and no commenting anywhere, their own posts
+// too; they still read and react. Their posts and comments stay; one
+// waiting for approval stays on Pending as usual. Kept by customer
+// (email or phone), not by student account, so anyone on Customers can be
+// blocked, and it holds whenever they open the Feed. No email: their
+// boxes show locked.
 // Approve first (Who can post?, by the Feed's greeting): a student's new
 // post shows only to them, in their Feed, and to the coach, on Pending.
 // Approve puts it in the Feed as new (its time is then); Decline deletes
@@ -121,7 +131,11 @@ import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
 // FILES_MAX, FILE_MB; fileTooBig(file) → '' or a line to show;
 //   keepPostFile(file) → a promise of { id, name, size, type } or null;
 //   loadPostFile(f) → a promise of the Blob or null; filesOf(post); isVideo(f)
-// isStopped(student id), setStopped(student id, on, who) → true when it saved
+// isStopped(student id) → true when they're blocked;
+//   setStopped(student id, on, who) → true when it saved (the owner only)
+// isBlocked(customer), setBlocked(customer, on, who) → the same, from a
+//   customer (customers.js: { id, email, phone }), for Customers
+// blockedKeys() → every key blocked, to test customers against
 // approveFirst(), setApproveFirst(on) → true when it saved
 // approvePost(postId, who), declinePost(postId, who, note) → true when it
 //   saved
@@ -175,7 +189,7 @@ const filled = (data) => ({
   studentsPost: data.studentsPost !== false,
   seenBy: data.seenBy ?? {},
   approveFirst: data.approveFirst === true,
-  stopped: data.stopped ?? [],
+  blocked: blockedOf(data),
   outcomes: data.outcomes ?? [],
   posts: data.posts.map((p) => ({
     ...p,
@@ -202,7 +216,7 @@ function readOrSample() {
     fresh.studentsPost = data.studentsPost !== false;
     fresh.seenBy = data.seenBy ?? {};
     fresh.approveFirst = data.approveFirst === true;
-    fresh.stopped = data.stopped ?? [];
+    fresh.blocked = blockedOf(data);
     fresh.outcomes = data.outcomes ?? [];
     fresh.posts = [...data.posts.filter((p) => !isSample(p)), ...fresh.posts];
   }
@@ -433,15 +447,57 @@ export async function keepPostFile(file) {
 export const loadPostFile = (f) => loadBlob(f.id);
 const dropFiles = (post) => filesOf(post).forEach((f) => deleteBlob(f.id));
 
-// ---------- Stopping a student, approving posts ----------
-export const isStopped = (studentId) => readOrSample().stopped.includes(studentId);
+// ---------- Blocking someone, approving posts ----------
+const lowerOf = (v) => String(v ?? '').trim().toLowerCase();
+const last10 = (v) => String(v ?? '').replace(/\D/g, '').slice(-10);
 
-export function setStopped(studentId, on, who) {
-  if (who.kind === 'student') return false;
-  const data = readOrSample();
-  const rest = data.stopped.filter((id) => id !== studentId);
-  return save({ ...data, stopped: on ? [...rest, studentId] : rest });
+// Every key a person is known by: 'e:<email>' and 'p:<last 10 digits>'
+function keysOf({ id = null, email, phone, emails, phones } = {}) {
+  const keys = new Set();
+  if (/^[ep]:/.test(String(id ?? ''))) keys.add(String(id));
+  (emails ?? [email]).map(lowerOf).filter(Boolean).forEach((e) => keys.add(`e:${e}`));
+  (phones ?? [phone]).map(last10).filter((p) => p.length === 10).forEach((p) => keys.add(`p:${p}`));
+  return [...keys];
 }
+
+// A Feed person's keys, from their student id
+function studentKeys(studentId) {
+  const id = String(studentId ?? '');
+  if (/^[ep]:/.test(id)) return [id];
+  // Prototype only: the sample people ('sample-priya') are the sample
+  // customers of the same first name (priya@example.com), as in customers.js
+  if (id.startsWith('sample-')) return [`e:${id.slice(7)}@example.com`];
+  const s = studentById(id);
+  return s ? keysOf(s) : [];
+}
+
+// The saved list, moving older saves' stopped student ids over
+function blockedOf(data) {
+  if (Array.isArray(data.blocked)) return data.blocked;
+  return [...new Set((data.stopped ?? []).flatMap(studentKeys))];
+}
+
+// The owner alone blocks and unblocks: not a student, not a team member
+const canBlock = (who) => who.kind !== 'student' && !currentMember();
+
+export const blockedKeys = () => readOrSample().blocked;
+
+const anyBlocked = (keys) => {
+  const list = blockedKeys();
+  return keys.some((k) => list.includes(k));
+};
+
+function saveBlock(keys, on, who) {
+  if (!canBlock(who) || keys.length === 0) return false;
+  const data = readOrSample();
+  const rest = data.blocked.filter((k) => !keys.includes(k));
+  return save({ ...data, blocked: on ? [...rest, ...keys] : rest });
+}
+
+export const isStopped = (studentId) => anyBlocked(studentKeys(studentId));
+export const setStopped = (studentId, on, who) => saveBlock(studentKeys(studentId), on, who);
+export const isBlocked = (customer) => anyBlocked(keysOf(customer));
+export const setBlocked = (customer, on, who) => saveBlock(keysOf(customer), on, who);
 
 export const approveFirst = () => readOrSample().approveFirst;
 
