@@ -1,17 +1,15 @@
 /* ============================================================
-   The coach's log in (CoachLogin.jsx), in the landing page's look:
-   the warm off-white, the sunrise glow, fine paper grain, dark buttons
-   and the orange accent. The card, fields and code boxes are the
-   academy sign-in's (StudentSignIn.css), retinted here.
+   The one log in (components/LoginFlow.jsx). The card, fields and code
+   boxes are StudentSignIn.css's.
+   .clg--openslate (the dashboard's, CoachLogin.jsx): the landing page's
+     look: warm off-white, sunrise glow, paper grain, dark buttons and
+     the orange accent.
+   .clg--academy (students', StudentSignIn.jsx): plain, in the coach's
+     own colour (--color-primary), so OpenSlate never shows.
    ============================================================ */
 
 .clg {
-  --clg-accent: #c2560c;
   --clg-ink: #141414;
-  /* The code boxes and focus rings read these */
-  --color-primary: var(--clg-accent);
-  --color-primary-hover: #a84a0a;
-  --color-primary-tint: rgba(194, 86, 12, 0.14);
 
   position: relative;
   isolation: isolate;
@@ -22,6 +20,15 @@
   padding: 28px 20px 40px;
   font-family: Poppins, system-ui, sans-serif;
   color: var(--clg-ink);
+  background: var(--color-bg);
+}
+
+.clg--openslate {
+  /* The code boxes and focus rings read these */
+  --color-primary: #c2560c;
+  --color-primary-hover: #a84a0a;
+  --color-primary-tint: rgba(194, 86, 12, 0.14);
+
   background:
     radial-gradient(ellipse 680px 420px at 50% 8%, rgba(242, 166, 90, 0.3), transparent 70%),
     radial-gradient(ellipse 520px 360px at 22% 30%, rgba(232, 106, 138, 0.1), transparent 70%),
@@ -31,7 +38,7 @@
 }
 
 /* Fine paper grain, as on the landing page; never blocks clicks */
-.clg::before {
+.clg--openslate::before {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -126,12 +133,12 @@
 }
 
 /* Buttons are dark, like the landing page's */
-.clg .ssi__btn:not(.ssi__btn--outline) {
+.clg--openslate .ssi__btn:not(.ssi__btn--outline) {
   background: var(--clg-ink);
   border-color: var(--clg-ink);
 }
 
-.clg .ssi__btn:not(.ssi__btn--outline):hover {
+.clg--openslate .ssi__btn:not(.ssi__btn--outline):hover {
   background: #333;
   border-color: #333;
 }
@@ -183,6 +190,26 @@
   color: #1f7a45;
   background: #e9f6ee;
   border-radius: 12px;
+}
+
+/* The coach's logo and business name, on the academy */
+.clg__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--clg-ink);
+}
+
+.clg__brand .ssi__logo {
+  margin: 0;
+}
+
+.clg--academy .clg__card {
+  background: var(--color-surface);
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 .clg__proto {

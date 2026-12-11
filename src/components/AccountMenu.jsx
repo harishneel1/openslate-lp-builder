@@ -2,8 +2,8 @@ import { useLayoutEffect, useState } from 'react';
 import { LifeBuoy, LogOut, Settings } from 'lucide-react';
 import { usePanel } from './DatePicker';
 import { SUPPORT_EMAIL } from '../data/metaSignup';
-import { signOutCoach } from '../data/coachAccount';
-import { signOutMember, useMember } from '../data/team';
+import { logOut } from '../data/coachLogin';
+import { useMember } from '../data/team';
 import { initials } from '../utils/initials';
 import './AccountMenu.css';
 
@@ -22,10 +22,9 @@ import './AccountMenu.css';
 //         └──────────────────┘
 //   (H) Harish Neel
 //
-// The owner's Sign out really signs them out: the log in opens, saying
-// so (CoachLogin.jsx). A team member (data/team.js) has no Settings: it's
-// the owner's alone. Their Sign out goes back to the owner in the
-// prototype (or to the log in, if the owner's signed out). The menu is fixed
+// Sign out really signs them out, owner or team member alike: the log in
+// opens, saying so (CoachLogin.jsx). A team member (data/team.js) has no
+// Settings: it's the owner's alone. The menu is fixed
 // to the screen, beside the avatar, so the sidebar's scrolling can't clip
 // it. Closes on a click outside, Escape (back to the avatar) or a pick.
 //
@@ -111,13 +110,7 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
             className="acct__item"
             onClick={() => {
               close(false);
-              if (member) {
-                signOutMember();
-                return;
-              }
-              // The owner: really signed out, back to the log in
-              signOutCoach();
-              window.location.assign('/login?signed-out=1');
+              logOut(); // owner or team member alike: back to the log in
             }}
           >
             <LogOut size={16} aria-hidden="true" />

@@ -1,9 +1,12 @@
-import { coachAccount, signInCoach } from './coachAccount';
-import { memberFor, signOutMember } from './team';
+import { coachAccount, signInCoach, signOutCoach } from './coachAccount';
+import { memberFor, signInMember, signOutMember } from './team';
 import { EMAIL, INDIAN_MOBILE } from './students';
 
 // ------------------------------------------------------------
-// The coach's log in (CoachLogin.jsx), behind the landing page's "Log in".
+// The dashboard's log in (CoachLogin.jsx), behind the landing page's "Log in".
+// One log in for everyone who uses the dashboard: the coach (owner) and
+// their team (Settings → Team, data/team.js). Same screen, same steps;
+// who they are only changes what the dashboard shows afterwards.
 //
 // New coaches can't sign up themselves: the founder creates their account
 // after a free call. So a number or email with no account never starts a
@@ -25,9 +28,6 @@ import { EMAIL, INDIAN_MOBILE } from './students';
 export const LANDING_URL = '/landing-final.html';
 export const BOOK_CALL_URL = `${LANDING_URL}#book`;
 
-// Where team members log in: the academy's own sign-in (StudentSignIn.jsx)
-export const TEAM_LOGIN_URL = '/web/courses';
-
 export const FAIL_CODE = '000000';
 export const RESEND_AFTER = 30; // seconds
 export const MAX_TRIES = 5; // wrong codes before a wait
@@ -47,24 +47,61 @@ export const validEmail = (text) => EMAIL.test(String(text ?? '').trim());
 // '9876543210' → '+91 98765 43210'
 export const showMobile = (national) => `+91 ${national.slice(0, 5)} ${national.slice(5)}`;
 
-// Who logs in with this: 'owner' (the coach's own account), 'member' (on
-// a coach's team, who logs in from the academy instead) or null (nobody).
+// Who logs in with this: { kind: 'owner' } (the coach's own account),
+// { kind: 'member', id } (on the coach's team), or null (nobody: no account).
 // to: { phone: '9876543210' } or { email }
 export function whoIs(to) {
   const account = coachAccount();
-  if (to.phone && nationalNumber(account.phone) === to.phone) return 'owner';
-  if (to.email && account.email.toLowerCase() === to.email.toLowerCase()) return 'owner';
-  if (memberFor(to.phone ? { phone: `+91 ${to.phone}` } : to)) return 'member';
-  return null;
+  if (to.phone && nationalNumber(account.phone) === to.phone) return { kind: 'owner' };
+  if (to.email && account.email.toLowerCase() === to.email.toLowerCase()) return { kind: 'owner' };
+  const member = memberFor(to.phone ? { phone: `+91 ${to.phone}` } : to);
+  return member ? { kind: 'member', id: member.id } : null;
 }
 
 // The code they typed: right or not. Stand-in: anything but FAIL_CODE.
 export const codeIsRight = (code) => code.length === 6 && code !== FAIL_CODE;
 
-// The right code: log the owner in (and any team member out of this browser)
-export function logIn() {
+// The right code: log them in. One person per browser, so the prototype
+// signs the other one (owner or member) out.
+export function logIn(who) {
+  if (who.kind === 'member') {
+    signOutCoach();
+    signInMember(who.id);
+    return;
+  }
   signOutMember();
   signInCoach();
+}
+
+// Sign out, whoever's signed in: back to the log in, which says so once
+const SIGNED_OUT_NOTE = 'coach-login-signed-out';
+
+export function logOut() {
+  try {
+    sessionStorage.setItem(SIGNED_OUT_NOTE, '1');
+  } catch {
+    // fine: the log in just won't say so
+  }
+  signOutMember();
+  signOutCoach();
+  window.location.assign('/login');
+}
+
+// Whether to say "You're signed out" (just this once: then clear it)
+export function signedOutNote() {
+  try {
+    return sessionStorage.getItem(SIGNED_OUT_NOTE) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function clearSignedOutNote() {
+  try {
+    sessionStorage.removeItem(SIGNED_OUT_NOTE);
+  } catch {
+    // fine
+  }
 }
 
 // ---------- The wait after too many wrong codes ----------

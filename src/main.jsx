@@ -235,7 +235,7 @@ function CoachGate({ login = false }) {
       window.location.replace('/')
       return null
     }
-    return <CoachLogin signedOut={params.get('signed-out') === '1'} />
+    return <CoachLogin />
   }
   if (!signedIn) {
     window.location.replace('/login')
