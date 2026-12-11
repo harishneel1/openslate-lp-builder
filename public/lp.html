@@ -55,9 +55,12 @@
   .ticks li { display: flex; align-items: center; gap: 9px; padding: 6px 18px 6px 8px; font-size: 14.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
   .ticks li + li { border-left: 1px solid var(--line); padding-left: 16px; }
   .ticks i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; }
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
     .ticks { flex-direction: column; align-items: stretch; border-radius: 18px; padding: 6px 10px; }
     .ticks li { white-space: normal; padding: 9px 6px; text-align: left; }
+    .ticks li + li { border-left: 0; border-top: 1px solid var(--line); padding-left: 6px; }
+  }
+  @media (max-width: 760px) {
     header { flex-wrap: nowrap; }
     .nav { gap: 2px; }
     .nav a { padding: 10px 12px; font-size: 14px; white-space: nowrap; }
@@ -413,8 +416,37 @@
     .final { padding: 64px 20px 0; }
     .final-in { grid-template-columns: 1fr; gap: 36px; }
     .final-pic { height: 340px; order: -1; }
-    .final-ctas a { flex: 1 1 100%; justify-content: center; }
     .foot-links { gap: 32px; flex-wrap: wrap; }
+  }
+  @media (max-width: 600px) {
+    .final-ctas a { flex: 1 1 100%; justify-content: center; }
+  }
+  /* ---------- Phones: the whole hero, three ticks included, fits one screen ---------- */
+  @media (max-width: 600px) {
+    header { padding-top: 14px; padding-bottom: 10px; }
+    .intro { padding-top: 10px; gap: 13px; }
+    .eyebrow { font-size: 12.5px; padding: 6px 12px; }
+    h1 { font-size: clamp(30px, 8.8vw, 34px); line-height: 1.06; }
+    .sub { font-size: 14.5px; line-height: 1.5; }
+    .ctas { flex-wrap: nowrap; gap: 8px; }
+    .ctas a { padding: 13px 16px; font-size: 14.5px; gap: 6px; white-space: nowrap; }
+    .ctas a svg { width: 16px; height: 16px; }
+    .ticks { margin: 2px 0 0; padding: 2px 12px; border-radius: 16px; }
+    .ticks li { gap: 8px; padding: 7px 2px; font-size: 13px; }
+    .ticks li + li { padding-left: 2px; }
+    .ticks i { flex-shrink: 0; width: 22px; height: 22px; border-radius: 7px; }
+    .ticks i svg { width: 13px; height: 13px; }
+  }
+
+  /* ---------- Small phones (360–420px) ---------- */
+  @media (max-width: 420px) {
+    /* 10 apps: fit five across inside the stage */
+    .apps { grid-template-columns: repeat(5, 46px); gap: 20px 10px; }
+    .ic { width: 46px; height: 46px; border-radius: 13px; } .ic svg { transform: scale(.52); }
+    .x { width: 20px; height: 20px; font-size: 9px; top: -6px; left: -6px; border-width: 2px; }
+    /* Webinars: "Meta Pixel Connected" sits on the photo, clear of the ad's name */
+    .w0 { top: 82px; right: 22px; }
+    .w1 i, .w2 i { display: none; } .w1, .w2 { padding: 10px 12px; }
   }
 </style>
 </head>
@@ -807,20 +839,30 @@
       ], { duration: 560, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' }).onfinish = land;
     }, 4250);
   }
-  function go() {
-    idle = false; clearTimeout(t1); clearTimeout(t2);
+  /* back to the start: the 10 apps, nothing moving, no timers left */
+  function reset() {
+    idle = true; clearTimeout(t1); clearTimeout(t2);
     timers.forEach(clearTimeout); timers = [];
     st.querySelectorAll('.spark, .orb').forEach(function (n) { n.remove(); });
-    st.classList.remove('go', 'out', 'landed'); void st.offsetWidth; st.classList.add('go');
+    st.classList.remove('go', 'out', 'landed');
+  }
+  function go() {
+    reset(); idle = false;
+    void st.offsetWidth; st.classList.add('go');
     sparks();
     t1 = setTimeout(function () { st.classList.add('out'); }, 7600);   /* hold the answer ~2.4s, then loop */
-    t2 = setTimeout(function () { if (visible) go(); else idle = true; }, 8000);
+    t2 = setTimeout(function () { if (visible) go(); else reset(); }, 8000);
   }
+  /* Plays only while on screen: starts once half of it is in view, and each
+     time it comes back into view it starts again from the beginning. Once
+     it's fully scrolled away it's reset, so it never shows half-played or blank. */
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
-      visible = es[0].isIntersecting;
-      if (visible && idle) { idle = false; setTimeout(go, 400); }
-    }, { threshold: 0.5 }).observe(st);
+      var e = es[0];
+      visible = e.isIntersecting && e.intersectionRatio >= 0.5;
+      if (!e.isIntersecting) reset();
+      else if (visible && idle) go();
+    }, { threshold: [0, 0.5] }).observe(st);
   } else { visible = true; go(); }
 })();
 </script>
