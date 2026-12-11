@@ -15,6 +15,7 @@ import {
   Paperclip,
   Pin,
   Search,
+  Smile,
   SmilePlus,
   Trash2,
   Users,
@@ -115,10 +116,11 @@ import './FeedPosts.css';
 // Show less. Its reactions as in rooms (yours in our orange tint; a click
 // adds or takes off yours), and ☺+ opens the quick row of six. Then
 // Comment (or "3 comments"), which opens its comments under it, on a
-// light grey band: oldest first, each a grey bubble with the name in bold,
-// then "2m · Reply" and its reactions under it; Reply opens a small box
-// under that comment, and replies sit under it, one level deep (Its
-// comments, below). Then the box to write a new one. Whoever sees a post can comment,
+// light grey band: first the box to write a new one, then the comments,
+// newest first, each a grey bubble with the name in bold, then "2m ·
+// Reply" and its reactions under it; Reply opens a small box under that
+// comment, and replies sit under it, oldest first, one level deep (Its
+// comments, below). Whoever sees a post can comment,
 // even when students can't post; a blocked student sees the box locked
 // ("You can't comment right now"), on their own posts too.
 // ⋯ on a post: Pin to top (the coach), Edit (its writer: the same box as
@@ -1132,16 +1134,17 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 }
 
 // ---------- Its comments ----------
-// On a light grey band under the post: oldest first, each a grey bubble
-// (their name in bold, then the text; its reactions a pill on the
-// bubble's corner, ⋯ beside it on hover for Delete), and under it
-// "2m · React · Reply". Then
-// the box to write one (Enter sends, Shift Enter makes a new line). With
-// comments off, a quiet line in its place; a blocked student's box is
+// On a light grey band under the post: first the box to write one
+// (Enter sends, Shift Enter makes a new line), so a new comment lands
+// right under where it was written. Then the comments, newest first, each
+// a grey bubble (their name in bold, then the text; its reactions a pill
+// on the bubble's corner, ⋯ beside it on hover for Delete), and under it
+// "2m · React · Reply". With
+// comments off, a quiet line in the box's place; a blocked student's box is
 // greyed and locked ("You can't comment right now").
 //
 // Replies go one level deep, under the comment they answer, a little in
-// and with a smaller photo:
+// and with a smaller photo, oldest first (a back-and-forth reads in order):
 //
 //   (PS) ╭ Priya Sharma ─────────╮
 //        │ What time tomorrow?   │
@@ -1159,29 +1162,40 @@ function Reactions({ item, me, onReact, small = false, add = true }) {
 // above it shows the rest. Reply (on a comment or on one of its replies)
 // opens a small box under that comment, "Replying to <name>" over it, with
 // their @name in it (not your own); ✕, or Escape while it's empty, closes
-// it, and so does sending. The box at the bottom is for a new comment.
+// it, and so does sending. The box at the top is for a new comment.
+// ☺ in any comment or reply box (beside Send) opens a small grid of
+// emoji; a click puts one where the cursor is, and the grid stays open
+// for another. A click outside, or Escape, closes it.
 //
-// Closed, a post with comments shows a preview on the same band: top
-// comments only, each with its latest reply. The one the coach last
-// answered (or wrote) comes first, showing the coach's reply under it,
-// then the latest other one, so at most two. With more, "View all 8
-// comments" above them opens the whole list (the count takes in replies).
-// Under them, the quick box to write one (not focused on its own). With
+// Closed, a post with comments shows a preview on the same band: first
+// the quick box to write one (not focused on its own), then top comments
+// only, each with its latest reply: the one the coach last answered (or
+// wrote), showing the coach's reply under it, and the latest other one,
+// so at most two, the newer on top. With more, "View all 8 comments"
+// under them opens the whole list (the count takes in replies). With
 // comments off, or for a blocked student, the preview has no
 // box; opening all shows why.
 const PREVIEW = 2;
 
-// Top comments with their replies, oldest first
+// Top comments with their replies: the top ones newest first, each one's
+// replies oldest first
 function threadsOf(comments) {
   const tops = comments.filter((c) => !c.replyTo || !comments.some((p) => p.id === c.replyTo));
-  return tops.map((top) => ({ top, replies: comments.filter((c) => c.replyTo === top.id) }));
+  return tops
+    .map((top) => ({ top, replies: comments.filter((c) => c.replyTo === top.id) }))
+    .sort((a, b) => b.top.at - a.top.at);
 }
 
 const lastAt = (t) => Math.max(t.top.at, ...t.replies.map((r) => r.at));
 
-// At most two threads: the one the coach last wrote in first, then the
-// latest other one. In the coach's, the reply shown is the coach's
+// At most two threads: the one the coach last wrote in, and the latest
+// other one, the newer on top. In the coach's, the reply shown is the
+// coach's
 function previewOf(comments) {
+  return pickPreview(comments).sort((a, b) => lastAt(b) - lastAt(a));
+}
+
+function pickPreview(comments) {
   const threads = threadsOf(comments);
   const coachLast = comments.findLast((c) => c.by.kind === 'creator');
   const coachThread = coachLast && threads.find((t) => t.top.id === (coachLast.replyTo ?? coachLast.id));
@@ -1223,10 +1237,25 @@ function Comments({ post, me, brand, preview = false, onAll = null, focusId = nu
 
   return (
     <section className={`fd-cmts ${preview ? 'fd-cmts--preview' : ''}`} aria-label="Comments">
-      {preview && hidden > 0 && (
-        <button type="button" className="fd-cmts__all" onClick={onAll}>
-          View all {post.comments.length} comments
-        </button>
+      {preview ? (
+        can && (
+          <div className="fd-cmts__top">
+            <CommentBox post={post} me={me} brand={brand} autoFocus={false} />
+          </div>
+        )
+      ) : (
+        <div className="fd-cmts__top">
+          {!open ? (
+            <p className="fd-cmts__off">Comments are off</p>
+          ) : locked ? (
+            <p className="fd-cmts__locked" aria-disabled="true">
+              <Lock size={15} aria-hidden="true" />
+              You can’t comment right now
+            </p>
+          ) : (
+            <CommentBox post={post} me={me} brand={brand} />
+          )}
+        </div>
       )}
       {threads.length > 0 && (
         <ul className="fd-cmts__list">
@@ -1291,17 +1320,10 @@ function Comments({ post, me, brand, preview = false, onAll = null, focusId = nu
           })}
         </ul>
       )}
-      {preview ? (
-        can && <CommentBox post={post} me={me} brand={brand} autoFocus={false} />
-      ) : !open ? (
-        <p className="fd-cmts__off">Comments are off</p>
-      ) : locked ? (
-        <p className="fd-cmts__locked" aria-disabled="true">
-          <Lock size={15} aria-hidden="true" />
-          You can’t comment right now
-        </p>
-      ) : (
-        <CommentBox post={post} me={me} brand={brand} />
+      {preview && hidden > 0 && (
+        <button type="button" className="fd-cmts__all" onClick={onAll}>
+          View all {post.comments.length} comments
+        </button>
       )}
       {deleting && (
         <ConfirmDialog
@@ -1457,6 +1479,19 @@ function CommentBox({ post, me, brand, reply = null, autoFocus = true, replyTo =
     }
     box.current?.focus();
   };
+  // An emoji from ☺, where the cursor is (or at the end), the cursor after it
+  const addEmoji = (emoji) => {
+    const el = box.current;
+    const from = el ? el.selectionStart : text.length;
+    const to = el ? el.selectionEnd : text.length;
+    if (text.length + emoji.length > POST_MAX) return;
+    setText(text.slice(0, from) + emoji + text.slice(to));
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(from + emoji.length, from + emoji.length);
+    });
+  };
   const toYou = reply && isWriter({ by: reply.person }, me);
   const prefill = reply && !toYou ? `@${reply.person.name}` : ''; // Escape closes it while only this is in it
 
@@ -1505,6 +1540,7 @@ function CommentBox({ post, me, brand, reply = null, autoFocus = true, replyTo =
             }
           }}
         />
+        <EmojiButton onPick={addEmoji} />
         <button type="submit" className="cmm-write__send" disabled={!ready} aria-label="Send">
           <ArrowUp size={18} strokeWidth={2.4} />
         </button>
@@ -1770,6 +1806,50 @@ function ReactButton({ onPick, text = false }) {
                 onPick(emoji);
                 setOpen(false);
               }}
+            >
+              {emoji}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// The emoji ☺ offers in a comment box: the everyday ones, no search
+const EMOJI = [
+  '😀', '😂', '🤣', '😊', '😍', '🥰', '😘', '😎',
+  '🤔', '😅', '😇', '🙂', '😉', '😢', '😭', '😮',
+  '😡', '🥳', '🤩', '🙄', '👍', '👏', '🙌', '🙏',
+  '💪', '🤝', '👌', '✌️', '❤️', '🧡', '💯', '🔥',
+  '✨', '🎉', '🌸', '🌞', '🎯', '✅', '🪔', '🧘',
+];
+
+// ☺ in a comment box: a grid of emoji under it; it stays open for more
+function EmojiButton({ onPick }) {
+  const { open, setOpen, wrap } = usePopup();
+  return (
+    <span className="fd-emoji" ref={wrap}>
+      <button
+        type="button"
+        className={`fd-emoji__btn ${open ? 'fd-emoji__btn--on' : ''}`}
+        aria-label="Add an emoji"
+        aria-expanded={open}
+        title="Emoji"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Smile size={19} aria-hidden="true" />
+      </button>
+      {open && (
+        <span className="fd-emoji__pick" role="group" aria-label="Pick an emoji">
+          {EMOJI.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="fd-emoji__one"
+              // Keeps the cursor in the box
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onPick(emoji)}
             >
               {emoji}
             </button>

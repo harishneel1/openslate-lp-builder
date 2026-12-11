@@ -319,10 +319,15 @@
   border-radius: 0 0 calc(var(--radius-lg, 16px) - 1px) calc(var(--radius-lg, 16px) - 1px);
 }
 
-/* Closed: the preview, on the same band. "View all 8 comments" above */
+/* The box to write a comment, first on the band; the comments under it */
+.fd-cmts__top + .fd-cmts__list {
+  margin-top: 16px;
+}
+
+/* Closed: the preview, on the same band. "View all 8 comments" under it */
 .fd-cmts__all {
   display: block;
-  margin: -4px 0 12px;
+  margin: 12px 0 -4px;
   padding: 0;
   font: inherit;
   font-size: 13.5px;
@@ -344,15 +349,11 @@
   border-radius: 4px;
 }
 
-.fd-cmts--preview .fd-cmts__list:last-child {
-  margin-bottom: 0;
-}
-
 .fd-cmts__list {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin: 0 0 16px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -1658,4 +1659,78 @@
 .fd-loadmore:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* ---------- ☺ in a comment box: a grid of emoji under it ---------- */
+.fd-emoji {
+  position: relative;
+  flex: none;
+}
+
+.fd-emoji__btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #8a8a91;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.fd-emoji__btn:hover,
+.fd-emoji__btn--on {
+  color: #3d3d42;
+  background: #f2f2f4;
+}
+
+.fd-emoji__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.fd-emoji__pick {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -44px;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(8, 36px);
+  gap: 2px;
+  padding: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.fd-emoji__one {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fd-emoji__one:hover {
+  background: #f2f2f4;
+}
+
+.fd-emoji__one:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+@media (max-width: 480px) {
+  .fd-emoji__pick {
+    grid-template-columns: repeat(6, 36px);
+  }
 }
