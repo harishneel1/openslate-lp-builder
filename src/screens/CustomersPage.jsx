@@ -10,7 +10,7 @@ import {
   isActive,
   onCustomersChange,
 } from '../data/customers';
-import { CountryPill, CopyLine, StatusBadge } from './CustomerParts';
+import { BlockedBadge, CountryPill, CopyLine, StatusBadge, isBlockedIn, useBlockedKeys } from './CustomerParts';
 import CustomerPage from './CustomerPage';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
 import './CallsPage.css'; // the empty state
@@ -57,6 +57,10 @@ import './CustomersPage.css';
 // file has country and what they spent (only in the file). Changing the
 // search or filters clears the ticks, so the file never has anyone the
 // coach can't see; so does Esc.
+// Blocked from posting and commenting in the Feed (the owner does it, on
+// their card in the Feed or their page here): a red "Can't post or
+// comment" pill under their name, and a chip of the same name after
+// Removed, only while anyone is blocked, which shows just them.
 // A row opens that customer's page (CustomerPage.jsx); ← All customers
 // comes back to the list as it was.
 // startId: open on that customer's page (View customer in Messages).
@@ -109,7 +113,17 @@ export default function CustomersPage({ startId = null }) {
   const customers = useCustomers();
   const [query, setQuery] = useState('');
   const [contract, setContract] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [chosenFilter, setFilter] = useState('all');
+  const blockedKeys = useBlockedKeys();
+  const isBlocked = (p) => isBlockedIn(blockedKeys, p);
+  // The chip shows while anyone at all is blocked
+  const anyBlocked = useMemo(() => customers.some((p) => isBlockedIn(blockedKeys, p)), [customers, blockedKeys]);
+  const filters = useMemo(
+    () => (anyBlocked ? [...FILTERS, { id: 'blocked', label: 'Can’t post or comment', test: (p) => isBlockedIn(blockedKeys, p) }] : FILTERS),
+    [anyBlocked, blockedKeys],
+  );
+  // The last one unblocked: back to All
+  const filter = filters.some((f) => f.id === chosenFilter) ? chosenFilter : 'all';
   // The customer whose page is open (CustomerPage.jsx). The list keeps its
   // search and filters underneath, for when they come back.
   const [openId, setOpenId] = useState(startId);
@@ -137,10 +151,10 @@ export default function CustomersPage({ startId = null }) {
   }, [customers, query, contractOn]);
 
   const counts = useMemo(
-    () => Object.fromEntries(FILTERS.map((f) => [f.id, matching.filter(f.test).length])),
-    [matching],
+    () => Object.fromEntries(filters.map((f) => [f.id, matching.filter(f.test).length])),
+    [matching, filters],
   );
-  const shown = useMemo(() => matching.filter(FILTERS.find((f) => f.id === filter).test), [matching, filter]);
+  const shown = useMemo(() => matching.filter(filters.find((f) => f.id === filter).test), [matching, filters, filter]);
 
   // Only who's still shown counts, if someone drops out underneath
   const chosen = useMemo(() => shown.filter((p) => picked.has(p.id)), [shown, picked]);
@@ -236,7 +250,7 @@ export default function CustomersPage({ startId = null }) {
             </div>
 
             <div className="cs__filters" role="group" aria-label="Show">
-              {FILTERS.map((f) => (
+              {filters.map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -295,6 +309,7 @@ export default function CustomersPage({ startId = null }) {
                 key={p.id}
                 person={p}
                 on={picked.has(p.id)}
+                blocked={isBlocked(p)}
                 onPick={() => pick(p.id)}
                 onOpen={() => open(p.id)}
               />
@@ -415,7 +430,7 @@ function Split({ big, unit, total, parts }) {
 }
 
 // ---------- One customer ----------
-function CustomerRow({ person: p, on, onPick, onOpen }) {
+function CustomerRow({ person: p, on, blocked, onPick, onOpen }) {
   // One line per contract, with when they first joined it, newest first
   const byContract = new Map();
   [...p.joins].reverse().forEach((j) => !byContract.has(j.contractId) && byContract.set(j.contractId, j));
@@ -433,7 +448,12 @@ function CustomerRow({ person: p, on, onPick, onOpen }) {
             {name}
           </button>
         </h3>
-        {p.country && <CountryPill country={p.country} />}
+        {(p.country || blocked) && (
+          <div className="cus-row__tags">
+            {p.country && <CountryPill country={p.country} />}
+            {blocked && <BlockedBadge />}
+          </div>
+        )}
       </div>
 
       <div className="cus-row__contact">

@@ -6,6 +6,7 @@ import { removeOne } from '../data/webinarSignups';
 import { useMember } from '../data/team';
 import { onStudentChange, studentFor } from '../data/students';
 import { onPostsChange, postsBy } from '../data/feedPosts';
+import { setBlocked } from '../data/feed';
 import { moneyIn, refundOrder, refundableOf } from '../data/earnings';
 import { loadSaved } from '../utils/storage';
 import { whatsappHref } from '../utils/whatsapp';
@@ -14,7 +15,7 @@ import { tintClass } from '../utils/tint';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useMoney } from './SalesShared';
 import RefundAmount, { useRefundAmount } from './RefundAmount';
-import { CountryPill, CopyLine, StatusBadge } from './CustomerParts';
+import { BlockedBadge, CountryPill, CopyLine, StatusBadge, isBlockedIn, useBlockedKeys } from './CustomerParts';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
 import './CloudStoragePage.css';
 import './CustomersPage.css'; // the pill, copy lines and badges, shared with the list
@@ -40,12 +41,20 @@ import './CustomerPage.css';
 //     Free masterclass        Free     ● Active    [Remove access]
 //     Starter kit             ₹499     ● Removed
 //     Joined 2 Dec · Removed 5 Dec · Refunded ₹499
+//   Feed
+//     Can post and comment             [Block from posting & commenting]
 //   Posts 5                    (only when they've posted in the Feed)
 //     [pic] Finished the first module today…
 //           8 Dec · ♡ 24 · 💬 5
 //     Show all 5
 //   Courses they can open      (only when there are any)
 //
+// Feed: blocked from posting and commenting, or not (data/feed.js), the
+// same block as on their card in the Feed. Block asks first; Unblock
+// happens at once. Blocked: "Blocked" in red over "Can't post or
+// comment" here, and "Can't post or comment" as a badge beside their
+// status at the top. The owner's alone: a team member sees the state,
+// with no button.
 // Answers: what they answered in the contract's questions at checkout.
 // N answers under the line opens them right there; again closes them.
 // Posts: what they've posted in the Feed (feedPosts.js), newest 3 first;
@@ -116,6 +125,8 @@ export default function CustomerPage({ id, onBack }) {
   const [allPosts, setAllPosts] = useState(false);
   const [openAnswers, setOpenAnswers] = useState(() => new Set()); // contract ids
   const [removing, setRemoving] = useState(null); // a contract line
+  const [blocking, setBlocking] = useState(false); // asking before Block
+  const blockedKeys = useBlockedKeys();
   const member = useMember();
   const webinars = useMemo(() => {
     const { funnels } = loadSaved();
@@ -159,6 +170,12 @@ export default function CustomerPage({ id, onBack }) {
     });
   const chat = p.phone ? whatsappHref(p.phone, first ? `Hi ${first}, ` : '') : null;
   const spent = spentOf(p);
+  const blocked = isBlockedIn(blockedKeys, p);
+  const coach = { kind: 'creator', id: 'creator' };
+  const block = () => {
+    setBlocking(false);
+    setBlocked(p, true, coach);
+  };
 
   // minor: also refund the line's order this much (full or part, in its
   // currency's minor units), or null for no refund
@@ -191,6 +208,7 @@ export default function CustomerPage({ id, onBack }) {
             <div className="cup__title-row">
               <h1 className="oh__title cup__name">{name}</h1>
               <StatusBadge status={p.status} />
+              {blocked && <BlockedBadge />}
             </div>
             <div className="cup__meta">
               {p.country && <CountryPill country={p.country} />}
@@ -258,6 +276,30 @@ export default function CustomerPage({ id, onBack }) {
         </ul>
       </section>
 
+      <section className="oh__panel" aria-labelledby="cup-feed">
+        <div className="oh__panel-head">
+          <h2 className="oh__panel-title" id="cup-feed">
+            Feed
+          </h2>
+        </div>
+        <div className={`cup__feed ${blocked ? 'cup__feed--blocked' : ''}`}>
+          <div>
+            <p className="cup__feed-state">{blocked ? 'Blocked' : 'Can post and comment'}</p>
+            {blocked && <p className="cup__feed-sub">Can’t post or comment. They can still see posts, react and message you.</p>}
+          </div>
+          {!member &&
+            (blocked ? (
+              <button type="button" className="cup__act" onClick={() => setBlocked(p, false, coach)}>
+                Unblock
+              </button>
+            ) : (
+              <button type="button" className="cup__act cup__act--danger" onClick={() => setBlocking(true)}>
+                Block from posting &amp; commenting
+              </button>
+            ))}
+        </div>
+      </section>
+
       {posts.length > 0 && (
         <section className="oh__panel" aria-labelledby="cup-posts">
           <div className="oh__panel-head">
@@ -296,6 +338,19 @@ export default function CustomerPage({ id, onBack }) {
             ))}
           </ul>
         </section>
+      )}
+
+      {blocking && (
+        <ConfirmDialog
+          title={`Block ${first || name} from posting and commenting?`}
+          confirmLabel="Block"
+          danger
+          onCancel={() => setBlocking(false)}
+          onConfirm={block}
+        >
+          {first || name} won’t be able to post or comment, even on their own posts. {first || name} can still see posts, react and
+          message you.
+        </ConfirmDialog>
       )}
 
       {removing && (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Ban, Check, Copy } from 'lucide-react';
 // Only the flags customers.js can name are bundled
 import {
   AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW,
@@ -7,6 +7,7 @@ import {
 } from 'country-flag-icons/react/3x2';
 import { copyText } from '../utils/copyText';
 import { STATUS_LABELS } from '../data/customers';
+import { blockedKeys, onFeedChange } from '../data/feed';
 
 // ------------------------------------------------------------
 // Pieces the Customers list and a customer's page share
@@ -15,6 +16,9 @@ import { STATUS_LABELS } from '../data/customers';
 // <CountryPill country /> a flag and a short name in a grey pill
 // <CopyLine text what phone? /> an email or phone with a copy button
 // <StatusBadge status /> Active or Removed
+// <BlockedBadge /> "Can't post or comment": blocked in the Feed
+// useBlockedKeys() → who's blocked in the Feed (feed.js), kept up to date;
+//   isBlockedIn(keys, person) → true when that customer is one of them
 // ------------------------------------------------------------
 
 const FLAGS = { AE, AU, BD, BH, CH, CN, DE, ES, FR, GB, ID, IE, IN, IT, JP, KW, LK, MV, MY, NL, NP, NZ, OM, PH, PK, QA, RU, SA, SG, TH, US, ZA };
@@ -64,4 +68,34 @@ export function CopyLine({ text, what, phone = false }) {
 export function StatusBadge({ status }) {
   const tone = status === 'active' ? 'active' : 'removed';
   return <span className={`cus-badge cus-badge--${tone}`}>{STATUS_LABELS[tone]}</span>;
+}
+
+// ---------- Blocked from posting and commenting (data/feed.js) ----------
+// Everyone the coach blocked, as keys ('e:<email>', 'p:<last 10 digits>'),
+// kept up to date as they're blocked or unblocked here, in the Feed, or
+// in another tab
+export function useBlockedKeys() {
+  const [keys, setKeys] = useState(blockedKeys);
+  useEffect(() => onFeedChange(() => setKeys(blockedKeys())), []);
+  return keys;
+}
+
+const lowerOf = (v) => String(v ?? '').trim().toLowerCase();
+const last10 = (v) => String(v ?? '').replace(/\D/g, '').slice(-10);
+
+export function isBlockedIn(keys, p) {
+  if (!p || keys.length === 0) return false;
+  const phone = last10(p.phone);
+  const mine = [p.id, p.email && `e:${lowerOf(p.email)}`, phone.length === 10 && `p:${phone}`];
+  return mine.some((k) => k && keys.includes(k));
+}
+
+// Red, with ⊘: blocked from posting and commenting in the Feed
+export function BlockedBadge() {
+  return (
+    <span className="cus-blocked">
+      <Ban size={13} aria-hidden="true" />
+      Can’t post or comment
+    </span>
+  );
 }

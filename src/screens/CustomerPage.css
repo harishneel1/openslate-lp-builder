@@ -262,6 +262,32 @@
   border-color: #d6d6d6;
 }
 
+/* ---------- Feed: blocked from posting and commenting, or not ---------- */
+.cup__feed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 18px 24px;
+}
+
+.cup__feed-state {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.cup__feed--blocked .cup__feed-state {
+  color: #b42318;
+}
+
+.cup__feed-sub {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
 /* Quiet until it's pointed at: three red buttons in a row would shout */
 .cup__act--danger:hover {
   color: #b42318;

@@ -290,8 +290,8 @@ function highlight(el) {
 
 // The foot of a student's card (the owner's). Not blocked: a quiet
 // "Block from posting & commenting", which asks first in a pop-up.
-// Blocked: one grey strip, "Can't post or comment", with Unblock beside
-// it, which happens at once (nothing is lost, and Block is right there
+// Blocked: one grey strip, "⊘ Blocked" in bold over "Can't post or
+// comment" in grey, with Unblock beside both, which happens at once (nothing is lost, and Block is right there
 // again).
 function BlockRow({ person, me }) {
   const [asking, setAsking] = useState(false);
@@ -306,7 +306,10 @@ function BlockRow({ person, me }) {
     <div className="fd-block fd-block--on">
       <span className="fd-block__state">
         <Ban size={16} aria-hidden="true" />
-        Can’t post or comment
+        <span className="fd-block__words">
+          <span className="fd-block__title">Blocked</span>
+          <span className="fd-block__sub">Can’t post or comment</span>
+        </span>
       </span>
       <button type="button" className="fd-block__undo" onClick={unblock}>
         Unblock

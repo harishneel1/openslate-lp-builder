@@ -68,6 +68,37 @@
   background: #b4b4ba;
 }
 
+/* Blocked from posting and commenting (the chip, and the pill on a row) */
+.cus-dot--blocked {
+  background: #d92d20;
+}
+
+.cus-blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b42318;
+  white-space: nowrap;
+  background: #fdf3f2;
+  border-radius: var(--radius-pill);
+}
+
+/* Under the name on a row, beside the country */
+.cus-row__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cus-row__tags .cus-blocked {
+  margin-top: 6px;
+}
+
 /* ---------- The status on each row ---------- */
 .cus-row__status {
   display: flex;
