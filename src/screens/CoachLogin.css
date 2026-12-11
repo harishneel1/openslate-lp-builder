@@ -212,6 +212,10 @@
   backdrop-filter: none;
 }
 
+.clg__fields .ssi__label:not(:first-child) {
+  margin-top: 20px;
+}
+
 .clg__proto {
   width: 100%;
   max-width: 480px;

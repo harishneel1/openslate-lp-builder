@@ -21,6 +21,8 @@ import PlansPage from './screens/PlansPage.jsx'
 import InvoicePage from './screens/InvoicePage.jsx'
 import MetaSignupMock from './screens/MetaSignupMock.jsx'
 import CoachLogin from './screens/CoachLogin.jsx'
+import CoachSignup from './screens/CoachSignup.jsx'
+import { SIGNUP_PATH } from './data/coachLogin'
 import PendingDeletionPage from './screens/PendingDeletionPage.jsx'
 import { useCoachAccount } from './data/coachAccount'
 import { useMember } from './data/team'
@@ -48,6 +50,8 @@ import { loadSaved } from './utils/storage'
 //   the guide beside the course editor's Landing page and Pricing (courseAnnotations.js).
 // /login → the coach's log in (CoachLogin; data/coachLogin.js), where the landing page's
 //   "Log in" goes. Already logged in: straight to the dashboard.
+// /<SIGNUP_PATH> (e.g. /start-k7q2x9m4) → the coach's sign-up (CoachSignup), at a hidden
+//   address sent after a demo call (data/coachLogin.js). /signup is page not found.
 // /web/team/join/<member id> → an old team invite's link. There are no invites now
 //   (data/team.js): it goes to the academy sign-in (/web/courses), where members sign in
 //   with their number.
@@ -117,6 +121,7 @@ const teamJoin = readJoinPath(window.location.pathname)
 
 function Root() {
   if (segments.length === 1 && handle === 'login') return <CoachGate login />
+  if (segments.length === 1 && segments[0] === SIGNUP_PATH) return <CoachSignup />
   if (teamJoin) {
     window.location.replace('/web/courses')
     return null

@@ -3,6 +3,7 @@ import { LifeBuoy, LogOut, Settings } from 'lucide-react';
 import { usePanel } from './DatePicker';
 import { SUPPORT_EMAIL } from '../data/metaSignup';
 import { logOut } from '../data/coachLogin';
+import { useCoachAccount } from '../data/coachAccount';
 import { useMember } from '../data/team';
 import { initials } from '../utils/initials';
 import './AccountMenu.css';
@@ -34,8 +35,12 @@ import './AccountMenu.css';
 
 export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: ownerInitial = 'H', activeNav, onNavigate }) {
   const member = useMember();
-  const name = member?.name ?? ownerName;
-  const initial = member ? initials(member.name).charAt(0) || '?' : ownerInitial;
+  // The owner's own name from their account (Settings → Account), as signed up
+  const account = useCoachAccount();
+  const name = member?.name ?? (account.name || ownerName);
+  const initial = member
+    ? initials(member.name).charAt(0) || '?'
+    : (account.name && initials(account.name).charAt(0)) || ownerInitial;
   const { open, setOpen, close, wrapRef, triggerRef, onPanelKeyDown } = usePanel();
   const [place, setPlace] = useState(null); // where the menu sits: { left, bottom }
 

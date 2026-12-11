@@ -1,4 +1,4 @@
-import { coachAccount, signInCoach, signOutCoach } from './coachAccount';
+import { coachAccount, saveContact, saveName, signInCoach, signOutCoach } from './coachAccount';
 import { memberFor, signInMember, signOutMember } from './team';
 import { EMAIL, INDIAN_MOBILE } from './students';
 
@@ -102,6 +102,24 @@ export function clearSignedOutNote() {
   } catch {
     // fine
   }
+}
+
+// ---------- Sign-up (CoachSignup.jsx) ----------
+// The sign-up's address: public, but hidden. Nothing links to it; Harish
+// sends it to a coach after their demo call. /signup and the like stay
+// "page not found". Change it here to move it (the old link then stops working).
+export const SIGNUP_PATH = 'register';
+
+// A number or email that already has an account (owner or team): they log in instead
+export const isTaken = (to) => whoIs(to) !== null;
+
+// Both codes right: make the account and log them in. Stand-in: the
+// prototype has one account (coachAccount.js), so this becomes it.
+export function createAccount({ name, phone, email }) {
+  saveName(name);
+  saveContact('phone', showMobile(phone));
+  saveContact('email', email);
+  logIn({ kind: 'owner' });
 }
 
 // ---------- The wait after too many wrong codes ----------

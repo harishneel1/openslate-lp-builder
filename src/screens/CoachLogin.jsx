@@ -44,7 +44,7 @@ export default function CoachLogin() {
 }
 
 // The landing page's logo: the slate tile, then open·slate. Goes to the landing page.
-function OpenSlateMark() {
+export function OpenSlateMark() {
   return (
     <a href={LANDING_URL} className="clg__mark" aria-label="OpenSlate home">
       <svg className="clg__tile" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">

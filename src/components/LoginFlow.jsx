@@ -226,8 +226,10 @@ export default function LoginFlow({ mark, name, find, onLogIn, newHere = null, l
 }
 
 // The code step: six boxes, Log in, Change, Resend, and the wait after
-// too many wrong codes
-function CodeStep({ to, onRight, onChange, onOtherWay }) {
+// too many wrong codes. Also the sign-up's (CoachSignup.jsx).
+// onOtherWay: null when there's no other way in (the wait just says when)
+// button: the submit button's words
+export function CodeStep({ to, onRight, onChange, onOtherWay = null, button = 'Log in' }) {
   const [code, setCode] = useState(emptyCode);
   const [error, setError] = useState(null);
   const [tries, setTries] = useState(0);
@@ -286,13 +288,15 @@ function CodeStep({ to, onRight, onChange, onOtherWay }) {
       <>
         <h1 className="clg__title">Too many tries</h1>
         <p className="clg__sub">
-          Wait {WAIT_MINUTES} minutes and try again after <strong>{showTime(until)}</strong>, or log in with your{' '}
-          {other}.
+          Wait {WAIT_MINUTES} minutes and try again after <strong>{showTime(until)}</strong>
+          {onOtherWay ? `, or log in with your ${other}.` : '.'}
         </p>
-        <button type="button" className="ssi__btn" onClick={onOtherWay}>
-          {to.phone ? <Mail size={19} aria-hidden="true" /> : <Smartphone size={19} aria-hidden="true" />}
-          Use {other} instead
-        </button>
+        {onOtherWay && (
+          <button type="button" className="ssi__btn" onClick={onOtherWay}>
+            {to.phone ? <Mail size={19} aria-hidden="true" /> : <Smartphone size={19} aria-hidden="true" />}
+            Use {other} instead
+          </button>
+        )}
       </>
     );
   }
@@ -334,7 +338,7 @@ function CodeStep({ to, onRight, onChange, onOtherWay }) {
         )}
 
         <button type="submit" className="ssi__btn">
-          Log in
+          {button}
         </button>
       </form>
 
