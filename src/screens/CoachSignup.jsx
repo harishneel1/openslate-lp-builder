@@ -16,7 +16,7 @@ import './CoachLogin.css';
 
 // ------------------------------------------------------------
 // The coach's sign-up, at a hidden address (SIGNUP_PATH in
-// data/coachLogin.js, e.g. /start-k7q2x9m4). Public, but nothing links to
+// data/coachLogin.js, e.g. /register). Public, but nothing links to
 // it: Harish sends it after a demo call. /signup is "page not found".
 // In the log in's look (LoginFlow.jsx, CoachLogin.css), with its code step.
 //

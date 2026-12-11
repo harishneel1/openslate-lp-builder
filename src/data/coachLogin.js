@@ -109,7 +109,7 @@ export function clearSignedOutNote() {
 // The sign-up's address: public, but hidden. Nothing links to it; Harish
 // sends it to a coach after their demo call. /signup and the like stay
 // "page not found". Change it here to move it (the old link then stops working).
-export const SIGNUP_PATH = 'start-k7q2x9m4';
+export const SIGNUP_PATH = 'register';
 
 // A number or email that already has an account (owner or team): they log in instead
 export const isTaken = (to) => whoIs(to) !== null;
