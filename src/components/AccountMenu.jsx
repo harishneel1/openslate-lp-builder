@@ -1,7 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
-import { LifeBuoy, LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
 import { usePanel } from './DatePicker';
-import { SUPPORT_EMAIL } from '../data/metaSignup';
 import { logOut } from '../data/coachLogin';
 import { useCoachAccount } from '../data/coachAccount';
 import { useMember } from '../data/team';
@@ -18,7 +17,6 @@ import './AccountMenu.css';
 //         ┌──────────────────┐
 //         │ Harish Neel      │
 //         │ ⚙ Settings       │  (the owner only)
-//         │ ◎ Get help       │
 //         │ ⇥ Sign out       │
 //         └──────────────────┘
 //   (H) Harish Neel
@@ -99,20 +97,11 @@ export default function AccountMenu({ name: ownerName = 'Harish Neel', initial: 
               Settings
             </button>
           )}
-          <a
-            role="menuitem"
-            className="acct__item"
-            href={`mailto:${SUPPORT_EMAIL}`}
-            autoFocus={Boolean(member)}
-            onClick={() => close(false)}
-          >
-            <LifeBuoy size={16} aria-hidden="true" />
-            Get help
-          </a>
           <button
             type="button"
             role="menuitem"
             className="acct__item"
+            autoFocus={Boolean(member)}
             onClick={() => {
               close(false);
               logOut(); // owner or team member alike: back to the log in
