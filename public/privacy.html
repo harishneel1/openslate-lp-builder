@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy | OpenSlate</title>
+<meta name="description" content="How OpenSlate, operated by NucleusHQ Tech (India) Private Limited, collects, uses and protects personal data, including Google user data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Change the accent here: logo dot, "wellness teachers", the "With OpenSlate" label */
+  :root { --accent: #c2560c; --accent-2: #f2a65a; --accent-3: #e86a8a; --ink: #141414; --body: #55555b; --muted: #6b6b6b; --bg: #fbfaf8; --line: #ececec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font-family: Poppins, system-ui, sans-serif;
+    /* sunrise glow behind the headline, fading out before the photos */
+    background:
+      radial-gradient(ellipse 680px 420px at 50% 8%, rgba(242,166,90,.30), transparent 70%),
+      radial-gradient(ellipse 520px 360px at 22% 30%, rgba(232,106,138,.10), transparent 70%),
+      radial-gradient(ellipse 560px 380px at 80% 26%, rgba(255,205,130,.20), transparent 70%),
+      linear-gradient(180deg, #fdf3ea 0, var(--bg) 820px) no-repeat,
+      var(--bg);
+    background-repeat: no-repeat; background-attachment: scroll; }
+  /* fine paper grain over the whole page, never blocks clicks */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .22; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .32 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  a { color: var(--ink); } a:hover { color: #b4520c; }
+
+  /* Logo: a slate tile, then open·slate. On hover the dot stretches into a line joining the words */
+  .os-mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .os-mark:hover { color: var(--ink); }
+  .os-word { display: inline-flex; align-items: center; font-size: 25px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; }
+  .os-dot { display: inline-block; width: 7px; height: 7px; margin: 0 3px; border-radius: 999px; position: relative; top: -1px;
+    background-image: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 35%, var(--accent-3) 65%, var(--accent) 100%);
+    background-size: 300% 100%; background-position: 0% 50%;
+    transition: width .5s cubic-bezier(.2,.8,.2,1), margin .5s cubic-bezier(.2,.8,.2,1), background-position .9s ease, box-shadow .5s ease; }
+  .os-mark:hover .os-dot { width: 30px; margin: 0 6px; background-position: 100% 50%; box-shadow: 0 2px 10px rgba(194,86,12,.35); }
+  .os-tile { transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+  .os-mark:hover .os-tile { transform: rotate(-6deg); }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
+  header { padding-top: 20px; padding-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .nav { display: flex; align-items: center; gap: 8px; }
+  .nav a { padding: 12px 18px; font-size: 15px; font-weight: 500; text-decoration: none; border-radius: 999px; }
+  .btn-dark { color: #fff !important; background: var(--ink); font-weight: 600 !important; }
+  .btn-dark:hover { background: #333; }
+  .eyebrow { margin: 0; padding: 8px 14px; font-size: 14px; font-weight: 500; color: #b4520c; background: #fdf1e7; border-radius: 999px; }
+  @media (max-width: 760px) {
+    header { flex-wrap: nowrap; }
+    .nav { gap: 2px; }
+    .nav a { padding: 10px 12px; font-size: 14px; white-space: nowrap; }
+    .os-word { font-size: 19px; }
+    .nav a:not(.btn-dark) { padding: 10px 8px; }
+    .ticks li + li { border-left: 0; border-top: 1px solid var(--line); padding-left: 6px; }
+  }
+  /* ---------- Final call + footer ---------- */
+  .final { position: relative; overflow: hidden; margin-top: 24px; padding: 96px 28px 0; color: #fff; background: radial-gradient(ellipse 60% 70% at 85% 20%, rgba(242,140,60,.45), transparent 60%), radial-gradient(ellipse 50% 60% at 0% 100%, rgba(232,106,138,.18), transparent 60%), linear-gradient(180deg, #2a1a12, #1a110c 70%); }
+  .final-in { position: relative; z-index: 1; max-width: 1144px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; }
+  .final h2 { margin: 0 0 20px; font-size: clamp(38px, 5vw, 66px); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; }
+  .final h2 span { background: linear-gradient(90deg, #f2a65a, #ffcf8a 50%, #f08aa5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .final-copy p { margin: 0 0 32px; max-width: 560px; font-size: 18.5px; line-height: 1.6; color: #e6d6cb; }
+  .final-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+  .final-ctas a { display: inline-flex; align-items: center; gap: 10px; padding: 17px 30px; font-size: 16.5px; font-weight: 600; text-decoration: none; border-radius: 999px; transition: transform .2s, box-shadow .2s; }
+  .f-primary { color: #1a110c !important; background: linear-gradient(90deg, #f2a65a, #ffcf8a); box-shadow: 0 14px 34px rgba(242,140,60,.35); }
+  .f-primary:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(242,140,60,.45); }
+  .f-ghost { color: #fff !important; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); }
+  .f-ghost:hover { background: rgba(255,255,255,.12); }
+  .final-ticks { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 14.5px; color: #e6d6cb; }
+  .final-ticks li { display: flex; align-items: center; gap: 8px; }
+  .final-pic { position: relative; height: 460px; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.45), 0 0 120px rgba(242,140,60,.25); }
+  .final-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 30%; filter: saturate(1.1); }
+  .final-word { position: relative; z-index: 0; margin: 40px 0 -2vw; text-align: center; font-size: min(18vw, 280px); font-weight: 700; letter-spacing: -0.06em; line-height: .9; color: transparent; background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.01)); -webkit-background-clip: text; background-clip: text; user-select: none; }
+  .foot { position: relative; z-index: 1; max-width: 1144px; margin: 0 auto; padding: 48px 0 32px; border-top: 1px solid rgba(255,255,255,.1); }
+  .foot-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px; margin-bottom: 40px; }
+  .os-mark-light, .os-mark-light:hover { color: #fff; }
+  .foot-brand p { margin: 14px 0 0; font-size: 14.5px; color: #bfaea2; }
+  .foot-links { display: flex; gap: 64px; }
+  .foot-links div { display: flex; flex-direction: column; gap: 12px; }
+  .foot-links b { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #8f7d71; }
+  .foot-links a { font-size: 15px; color: #f1e6de; text-decoration: none; }
+  .foot-links a:hover { color: #f2a65a; }
+  .foot-bot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.08); font-size: 13.5px; color: #8f7d71; }
+  .foot-legal { font-weight: 600; color: #d8c8bc; }
+  .foot-social { display: flex; gap: 10px; }
+  .foot-social a { display: grid; place-items: center; width: 38px; height: 38px; color: #f1e6de; background: rgba(255,255,255,.06); border-radius: 12px; }
+  .foot-social a:hover { color: #1a110c; background: #f2a65a; }
+  @media (max-width: 900px) {
+    .final { padding: 64px 20px 0; }
+    .final-in { grid-template-columns: 1fr; gap: 36px; }
+    .final-pic { height: 340px; order: -1; }
+    .foot-links { gap: 32px; flex-wrap: wrap; }
+  }
+
+  /* ---------- Legal pages ---------- */
+  .legal { max-width: 820px; padding-top: 48px; padding-bottom: 24px; }
+  .legal-head { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 36px; }
+  .legal-head h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weight: 700; letter-spacing: -0.035em; }
+  .legal-date { margin: 0; font-size: 15px; color: var(--muted); }
+  .toc { margin-bottom: 48px; padding: 22px 26px; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 6px 20px rgba(20,20,20,.05); }
+  .toc b { display: block; margin-bottom: 10px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .toc ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; font-size: 14.5px; line-height: 1.9; }
+  .toc a { text-decoration: none; color: var(--ink); }
+  .toc a:hover { color: var(--accent); }
+  .prose { font-size: 16px; line-height: 1.75; color: var(--body); }
+  .prose section { scroll-margin-top: 24px; padding-bottom: 12px; }
+  .prose h2 { margin: 44px 0 14px; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .prose section:first-child h2 { margin-top: 0; }
+  .prose h3 { margin: 28px 0 8px; font-size: 18px; font-weight: 600; color: var(--ink); }
+  .prose p { margin: 0 0 14px; }
+  .prose ul { margin: 0 0 16px; padding-left: 22px; }
+  .prose li { margin-bottom: 8px; }
+  .prose li::marker { color: var(--accent); }
+  .prose strong { color: var(--ink); font-weight: 600; }
+  .prose a { color: var(--accent); text-underline-offset: 3px; }
+  .table-wrap { margin: 8px 0 20px; overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+  .prose table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.6; }
+  .prose th { padding: 12px 16px; text-align: left; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: #faf6f2; border-bottom: 1px solid var(--line); }
+  .prose td { padding: 14px 16px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .prose tr:last-child td { border-bottom: 0; }
+  .prose td:first-child { width: 32%; font-weight: 600; color: var(--ink); }
+  .callout { padding: 16px 20px; color: var(--ink); background: #fdf1e7; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; }
+  .contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+  .contact-card { padding: 20px 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+  .contact-card b { display: block; margin-bottom: 8px; color: var(--ink); }
+  .contact-card p { margin: 0; font-size: 15px; line-height: 1.65; }
+  .legal-foot { margin-top: 72px; padding-top: 0; }
+  .legal-foot .final-word { margin-top: 24px; }
+  @media (max-width: 700px) {
+    .legal { padding-top: 24px; }
+    .toc ol { columns: 1; }
+    .contact-grid { grid-template-columns: 1fr; }
+    .prose h2 { font-size: 22px; }
+    .prose td:first-child { width: auto; }
+  }
+</style>
+</head>
+<body>
+  <header class="wrap">
+    <a href="/" class="os-mark" aria-label="OpenSlate home">
+      <svg class="os-tile" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#141414"/><circle cx="15" cy="18" r="7" fill="none" stroke="#fff" stroke-width="3.2"/><circle cx="24.5" cy="9.5" r="3.6" style="fill: var(--accent)"/></svg>
+      <span class="os-word"><span>open</span><span class="os-dot" aria-hidden="true"></span><span>slate</span></span>
+    </a>
+    <nav class="nav" aria-label="Account">
+      <a href="/login">Log in</a>
+      <a href="/#book" class="btn-dark">Book a call</a>
+    </nav>
+  </header>
+
+  <main class="wrap legal">
+    <div class="legal-head">
+      <p class="eyebrow">Legal</p>
+      <h1>Privacy Policy</h1>
+      <p class="legal-date">Effective date: 13 December 2026</p>
+    </div>
+
+    <nav class="toc" aria-label="On this page">
+      <b>On this page</b>
+      <ol>
+        <li><a href="#who-we-are">Who we are</a></li>
+        <li><a href="#our-role">Our role</a></li>
+        <li><a href="#information-we-collect">Information we collect</a></li>
+        <li><a href="#how-we-use-information">How we use information</a></li>
+        <li><a href="#google-user-data">Google user data</a></li>
+        <li><a href="#sessions-and-recordings">Sessions, webinars and recordings</a></li>
+        <li><a href="#messages">Messages we send</a></li>
+        <li><a href="#cookies">Cookies and tracking</a></li>
+        <li><a href="#ai-features">AI features</a></li>
+        <li><a href="#sharing">Who we share data with</a></li>
+        <li><a href="#storage-and-security">Where data is stored and how we protect it</a></li>
+        <li><a href="#retention">How long we keep data</a></li>
+        <li><a href="#your-rights">Your rights</a></li>
+        <li><a href="#contact">Changes and contact</a></li>
+      </ol>
+    </nav>
+
+    <article class="prose">
+      <section id="who-we-are">
+        <h2>1. Who we are</h2>
+        <p>OpenSlate is an online platform that lets coaches, teachers and creators ("<strong>Coaches</strong>") run webinars, live batches, courses, communities, one-on-one sessions and payments. The people who buy from or attend sessions with a Coach are "<strong>Learners</strong>". OpenSlate is operated by <strong>NucleusHQ Tech (India) Private Limited</strong> ("<strong>OpenSlate</strong>", "<strong>we</strong>", "<strong>us</strong>"), registered at 35/1, 35/2, K G Layout, K K Pudur, Sanganoor, Kuppakonanpudur, Coimbatore North, Coimbatore 641038, Tamil Nadu, India (CIN U62011TZ2023PTC029871).</p>
+        <p>This policy explains what personal data we collect, how we use it, who we share it with, and the choices you have. It applies to openslate.ai, app.openslate.ai, and every Coach site that runs on OpenSlate.</p>
+        <p>Many Coaches run their OpenSlate site on their own domain and brand (for example, academy.yourname.com). Those sites may not show the OpenSlate name, but OpenSlate provides the technology behind them, and this policy applies to the data processed there.</p>
+      </section>
+
+      <section id="our-role">
+        <h2>2. Our role</h2>
+        <ul>
+          <li><strong>Coach data:</strong> For information about Coaches and their OpenSlate accounts, OpenSlate decides how the data is used. Under India's Digital Personal Data Protection Act, 2023 ("<strong>DPDP Act</strong>"), we are the Data Fiduciary.</li>
+          <li><strong>Learner data:</strong> When Learners buy from or attend sessions with a Coach, the Coach decides what to collect and how to use it. The Coach is the Data Fiduciary, and OpenSlate processes that data on the Coach's behalf as a Data Processor. Coaches are responsible for having their own lawful basis for using Learner data and for honouring Learners' requests.</li>
+        </ul>
+        <p>Learners with questions about how a particular Coach uses their data should contact that Coach first. You can also contact us at <a href="mailto:harish@openslate.ai">harish@openslate.ai</a>, and we will help or pass your request on to the Coach.</p>
+      </section>
+
+      <section id="information-we-collect">
+        <h2>3. Information we collect</h2>
+        <h3>From Coaches</h3>
+        <ul>
+          <li><strong>Account details:</strong> name, email address, phone number, password (stored in hashed form), profile photo, business name and logo.</li>
+          <li><strong>Business and verification documents:</strong> PAN, certificate of incorporation, GST details where applicable, and Udyam (MSME) registration. These are needed to set up payments and to register WhatsApp business messaging.</li>
+          <li><strong>Payout details:</strong> bank account number, IFSC and account holder name, used to send you your earnings.</li>
+          <li><strong>Content you upload:</strong> course material, videos, webinar and session details, pages, branding, and messages to your Learners.</li>
+          <li><strong>Google Calendar data:</strong> only if you connect your Google account. See <a href="#google-user-data">section 5</a>.</li>
+        </ul>
+        <h3>From Learners</h3>
+        <ul>
+          <li><strong>Contact details:</strong> name, email address and phone number, entered when you register for a webinar, buy a course or book a session.</li>
+          <li><strong>Purchase details:</strong> what you bought, amount, and transaction status. Card, UPI and bank details are entered directly with our payment partner, Razorpay. OpenSlate does not see or store your full card or bank details.</li>
+          <li><strong>Course activity:</strong> if you log in to access a course, your login details and progress, such as lessons completed.</li>
+          <li><strong>Session participation:</strong> attendance at webinars and live sessions, and recordings if the Coach chooses to record. See <a href="#sessions-and-recordings">section 6</a>.</li>
+        </ul>
+        <h3>Collected automatically from everyone</h3>
+        <ul>
+          <li><strong>Device and usage data:</strong> IP address, browser type, device type, pages visited, and the date and time of visits.</li>
+          <li><strong>Cookies and similar technologies:</strong> see <a href="#cookies">section 8</a>.</li>
+        </ul>
+      </section>
+
+      <section id="how-we-use-information">
+        <h2>4. How we use information</h2>
+        <p>We use personal data only to run and improve OpenSlate:</p>
+        <ul>
+          <li>Create and manage accounts, and verify Coaches' identity and business details.</li>
+          <li>Process payments, issue invoices, and send payouts to Coaches.</li>
+          <li>Host webinars, live batches, courses, communities and one-on-one sessions.</li>
+          <li>Send service messages by email and WhatsApp, such as booking confirmations, reminders, receipts and course updates (<a href="#messages">section 7</a>).</li>
+          <li>Provide customer support and respond to requests.</li>
+          <li>Keep the platform secure, and prevent fraud and misuse.</li>
+          <li>Understand how OpenSlate is used, so we can fix problems and improve features.</li>
+          <li>Meet legal, tax and accounting obligations.</li>
+        </ul>
+        <p>We do <strong>not</strong> sell personal data. We do not use Learner data for our own marketing, and we do not use it to advertise to Learners.</p>
+      </section>
+
+      <section id="google-user-data">
+        <h2>5. Google user data</h2>
+        <p>Coaches can connect their Google account so Learners can book one-on-one sessions at times when the Coach is free. Connecting Google is optional, but it is required to use the one-on-one booking feature.</p>
+        <h3>What we access</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Google permission</th><th>What OpenSlate does with it</th></tr></thead>
+            <tbody>
+              <tr><td>See the list of your calendars</td><td>Shows your calendars in OpenSlate, so you can choose which ones to check for conflicts and which one booked sessions are added to.</td></tr>
+              <tr><td>See your availability (free/busy)</td><td>Checks when you are busy across the calendars you selected, so Learners only see open time slots.</td></tr>
+              <tr><td>See and edit events on your calendars</td><td>Reads event times and status (such as whether an event is marked busy or free, and all-day events) on the calendars you selected, so we can work out your real availability and avoid double bookings. Adds each booked session to your chosen calendar with the Learner's name and email and a Google Meet link, and updates or cancels that event if the booking changes. We only change or delete events that OpenSlate created.</td></tr>
+              <tr><td>Basic profile (name, email address)</td><td>Identifies which Google account is connected.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>How we handle it</h3>
+        <ul>
+          <li>We use Google data only to provide the booking feature described above.</li>
+          <li>We read your calendar in real time, only when we need to check your availability, such as when a Learner is choosing a slot. We do not store copies of your other calendar events on our servers. We store only the access tokens needed to stay connected and the IDs of events OpenSlate created, so we can update them.</li>
+          <li>We do not sell Google user data, use it for advertising, or use it to train AI or machine-learning models.</li>
+          <li>No OpenSlate employee reads your Google data, except with your explicit permission (for example, when you ask us to look into a support issue), when needed for security, or when the law requires it.</li>
+          <li>We do not share Google user data with third parties, except as needed to provide the booking feature, to comply with the law, or as part of a merger or acquisition with the same protections in place.</li>
+        </ul>
+        <h3>Disconnecting</h3>
+        <p>You can disconnect Google at any time from your OpenSlate settings, or from your Google Account's third-party access page. When you disconnect, we revoke and delete the stored access tokens, and one-on-one booking stops working until you reconnect. Events already on your calendar stay there unless you delete them.</p>
+        <h3>Limited Use</h3>
+        <p class="callout">OpenSlate's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      </section>
+
+      <section id="sessions-and-recordings">
+        <h2>6. Sessions, webinars and recordings</h2>
+        <p>Webinars, live batches and one-on-one sessions run on video technology provided by Zoom through its software development kit. Zoom processes audio, video, chat and participant details (such as display name) to deliver the session.</p>
+        <p>Coaches choose whether to record a session. When a session is recorded, Learners are shown a notice in the session. Recordings are stored with Zoom and kept until the Coach deletes them. Learners who do not want to appear in a recording can keep their camera and microphone off, or contact the Coach.</p>
+        <p>Zoom handles this data under its own <a href="https://explore.zoom.us/en/privacy/" target="_blank" rel="noopener">privacy statement</a>.</p>
+      </section>
+
+      <section id="messages">
+        <h2>7. Messages we send</h2>
+        <p>OpenSlate sends email and WhatsApp messages on behalf of Coaches. These are service messages tied to something you signed up for or bought: registration and booking confirmations, session reminders, payment receipts, course access and updates. Coaches can customise the wording and timing.</p>
+        <p>OpenSlate does not send its own marketing messages to Learners. Emails are delivered through SendGrid, and WhatsApp messages through AiSensy using the WhatsApp Business Platform. You can opt out of non-essential messages using the unsubscribe link in an email or by replying STOP on WhatsApp. Some messages, such as receipts, are needed to provide the service.</p>
+      </section>
+
+      <section id="cookies">
+        <h2>8. Cookies and tracking</h2>
+        <p>We use cookies and similar technologies to keep you logged in, remember your preferences, keep the platform secure, and understand how it is used.</p>
+        <p>Coaches can add their own <strong>Meta Pixel</strong> to their webinar and sales pages, to measure their ads and build audiences on Facebook and Instagram. When a Coach does this, Meta may collect data about your visit (such as pages viewed and actions like registering or buying) under <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener">Meta's privacy policy</a>. The Coach decides whether to use the Pixel and is responsible for that use.</p>
+        <p>You can block or delete cookies in your browser settings. Some parts of OpenSlate, such as staying logged in, may not work without them.</p>
+      </section>
+
+      <section id="ai-features">
+        <h2>9. AI features</h2>
+        <p>Some OpenSlate features use AI models from Anthropic (Claude) and Google (Gemini) to help Coaches create content, for example drafting a webinar landing page. For this, we send the AI provider only the business details the Coach enters for that task, such as the topic, target audience and offer.</p>
+        <p>We do not send Learners' personal data or Google user data (<a href="#google-user-data">section 5</a>) to AI providers. We use these providers' business services, under terms that do not allow them to use this data to train their models.</p>
+      </section>
+
+      <section id="sharing">
+        <h2>10. Who we share data with</h2>
+        <p>We share personal data only with service providers that help us run OpenSlate, under contracts that limit how they can use it, and with the Coach you are buying from or learning with.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Provider</th><th>What they do</th><th>Data involved</th></tr></thead>
+            <tbody>
+              <tr><td>Amazon Web Services</td><td>Hosting and database</td><td>All platform data</td></tr>
+              <tr><td>Razorpay</td><td>Payments and payouts</td><td>Payment, transaction and payout details; Coach KYC</td></tr>
+              <tr><td>Zoom</td><td>Live sessions, webinars and recordings</td><td>Name, audio, video, chat, recordings</td></tr>
+              <tr><td>SendGrid (Twilio)</td><td>Email delivery</td><td>Name, email, message content</td></tr>
+              <tr><td>AiSensy</td><td>WhatsApp messaging</td><td>Name, phone number, message content; Coach business documents for WhatsApp registration</td></tr>
+              <tr><td>Google</td><td>Calendar and Meet (if connected); Gemini AI features</td><td>See sections 5 and 9</td></tr>
+              <tr><td>Anthropic</td><td>AI features</td><td>See section 9</td></tr>
+              <tr><td>Meta</td><td>Pixel, if a Coach enables it</td><td>See section 8</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>We may also share data when the law requires it, to protect the rights and safety of users or OpenSlate, or as part of a merger, acquisition or sale of assets. In that case, this policy or an equally protective one will continue to apply.</p>
+      </section>
+
+      <section id="storage-and-security">
+        <h2>11. Where data is stored and how we protect it</h2>
+        <p>OpenSlate's main database is hosted on AWS in Mumbai, India. Some providers listed in <a href="#sharing">section 10</a>, such as Zoom, SendGrid, Meta, Anthropic and Google, may process data outside India, including in the United States. Where this happens, we rely on the provider's contractual and security safeguards and follow any transfer restrictions under Indian law.</p>
+        <p>We protect data with encryption in transit (HTTPS) and at rest, access controls that limit who can see personal data, and regular security reviews. No system is completely secure. If a breach affects your personal data, we will notify you and the relevant authorities as the law requires.</p>
+      </section>
+
+      <section id="retention">
+        <h2>12. How long we keep data</h2>
+        <ul>
+          <li><strong>Active accounts:</strong> we keep data for as long as the account is active and the data is needed to provide the service.</li>
+          <li><strong>Deleted accounts:</strong> when a Coach deletes their account, it enters a 30-day grace period, during which it can be restored. After 30 days, we permanently delete the account and its personal data from our live systems. Copies in our backups are overwritten within a further 30 days.</li>
+          <li><strong>Learner data:</strong> kept while the Coach's account is active, or until the Coach or Learner asks us to delete it.</li>
+          <li><strong>Recordings:</strong> kept with Zoom until the Coach deletes them.</li>
+          <li><strong>Google data:</strong> access tokens are deleted as soon as the Coach disconnects Google or deletes their account.</li>
+          <li><strong>Legal records:</strong> invoices, payment records and KYC documents are kept for as long as Indian tax and financial laws require (generally up to 8 years), even after an account is deleted.</li>
+        </ul>
+      </section>
+
+      <section id="your-rights">
+        <h2>13. Your rights</h2>
+        <p>Under the DPDP Act and other laws that apply to you, you have the right to:</p>
+        <ul>
+          <li>Get a summary of the personal data we hold about you and how it is used.</li>
+          <li>Correct or update inaccurate or incomplete data.</li>
+          <li>Ask us to delete your data, where we are not required to keep it by law.</li>
+          <li>Withdraw consent you have given, for example by disconnecting Google or unsubscribing from messages. This does not affect processing that happened before you withdrew.</li>
+          <li>Nominate another person to exercise your rights if you die or become unable to act.</li>
+          <li>Raise a grievance with us, and if it is not resolved, complain to the Data Protection Board of India.</li>
+        </ul>
+        <p>To use these rights, email <a href="mailto:harish@openslate.ai">harish@openslate.ai</a>. We will respond within the time required by law. Learners asking about a Coach's use of their data may be directed to that Coach (<a href="#our-role">section 2</a>).</p>
+        <p><strong>Age limit:</strong> OpenSlate is only for people aged 18 or over, and Coaches may only offer their programmes on OpenSlate to people aged 18 or over. We do not knowingly collect personal data from anyone under 18. If you believe someone under 18 has given us their data, contact us and we will delete it.</p>
+      </section>
+
+      <section id="contact">
+        <h2>14. Changes and contact</h2>
+        <p>We may update this policy as OpenSlate changes or the law changes. We will post the new version here with a new effective date, and tell Coaches by email or in the app about significant changes.</p>
+        <div class="contact-grid">
+          <div class="contact-card">
+            <b>Grievance Officer</b>
+            <p>Harish B<br>NucleusHQ Tech (India) Private Limited<br><a href="mailto:harish@openslate.ai">harish@openslate.ai</a></p>
+          </div>
+          <div class="contact-card">
+            <b>Contact us</b>
+            <p>NucleusHQ Tech (India) Private Limited<br>35/1, 35/2, K G Layout, K K Pudur, Sanganoor, Kuppakonanpudur, Coimbatore North, Coimbatore 641038, Tamil Nadu, India<br><a href="mailto:harish@openslate.ai">harish@openslate.ai</a></p>
+          </div>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <section class="final legal-foot">
+    <div class="final-word" aria-hidden="true">openslate</div>
+
+    <footer class="foot">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <a href="/" class="os-mark os-mark-light" aria-label="OpenSlate home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#fff"/><circle cx="15" cy="18" r="7" fill="none" stroke="#141414" stroke-width="3.2"/><circle cx="24.5" cy="9.5" r="3.6" style="fill: var(--accent)"/></svg><span class="os-word"><span>open</span><span class="os-dot" aria-hidden="true"></span><span>slate</span></span></a>
+          <p>The all-in-one platform for wellness teachers.</p>
+        </div>
+        <nav class="foot-links" aria-label="Footer">
+          <div><b>Product</b><a href="/#how">What you can run</a><a href="/#book">Book a call</a><a href="/login">Log in</a></div>
+          <div><b>Company</b><a href="#">About</a><a href="#">Contact</a><a href="#">Careers</a></div>
+          <div><b>Legal</b><a href="/privacy" aria-current="page">Privacy Policy</a><a href="#">Terms of Use</a><a href="#">Refund Policy</a></div>
+        </nav>
+      </div>
+      <div class="foot-bot">
+        <span>© 2026 OpenSlate. A product of <b class="foot-legal">NucleusHQ Tech (India) Private Limited</b>.</span>
+        <span class="foot-social">
+          <a href="#" aria-label="Instagram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>
+          <a href="#" aria-label="YouTube"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M22 8.2a3 3 0 0 0-2.1-2.1C18 5.6 12 5.6 12 5.6s-6 0-7.9.5A3 3 0 0 0 2 8.2 31 31 0 0 0 1.6 12 31 31 0 0 0 2 15.8a3 3 0 0 0 2.1 2.1c1.9.5 7.9.5 7.9.5s6 0 7.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .4-3.8 31 31 0 0 0-.4-3.8zM10 15V9l5.2 3z"/></svg></a>
+          <a href="#" aria-label="LinkedIn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.2c0-1.2 0-2.9-1.8-2.9s-2 1.4-2 2.8V21h-4z"/></svg></a>
+        </span>
+      </div>
+    </footer>
+  </section>
+</body>
+</html>
