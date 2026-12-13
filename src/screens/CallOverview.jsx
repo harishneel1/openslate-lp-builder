@@ -8,6 +8,7 @@ import {
   Link2,
   Pencil,
   Phone,
+  Play,
   Video,
   XCircle,
 } from 'lucide-react';
@@ -25,6 +26,8 @@ import { useCalendar } from '../components/CalendarConnect';
 import { useCopy } from './OfferingsHome';
 import { loadBookings, onBookingsChange } from '../data/bookingsStore';
 import { SAMPLE_CALL_LINK, callRoomHref } from '../data/callMeetings';
+import { hasReadyRecording } from '../data/callRecordings';
+import { onRecordingsChange } from '../data/recordings';
 import {
   coachZone,
   longDay,
@@ -159,6 +162,8 @@ export default function CallOverview({
   // A WhatsApp setting changed (the 2-hour message switched off, say):
   // work the WhatsApp statuses out again now, not at the next tick
   useEffect(() => onConfirmInputsChange(() => setNow(Date.now())), []);
+  // A recording that started, ended or became ready (the Zoom room is its own tab)
+  useEffect(() => onRecordingsChange(() => setNow(Date.now())), []);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(id);
@@ -628,6 +633,12 @@ function BookingRow({ booking: b, zone, now, onOpen }) {
           )}
           {/* Their answer to the 2-hour WhatsApp message, until the call is over */}
           {b.state !== 'ended' && <ConfirmChip confirm={b.confirm} name={firstName(name)} />}
+          {/* Its recording is ready: the row opens the booking, where it plays */}
+          {b.state === 'ended' && hasReadyRecording(b.id, now) && (
+            <span className="bk-call__chip bk-call__chip--rec">
+              <Play size={11} fill="currentColor" aria-hidden="true" /> Recording
+            </span>
+          )}
           {!cancelled && b.invite?.status === 'declined' && (
             <span className="bk-call__chip bk-call__chip--declined">
               <XCircle size={12} aria-hidden="true" /> Declined invite

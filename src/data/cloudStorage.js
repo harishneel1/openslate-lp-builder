@@ -5,14 +5,15 @@ import { funnelName } from '../utils/funnelName';
 import { coachZone, exactDay } from './buildBookingsJson';
 import { zoned } from '../utils/slots';
 import { deleteBlob, saveBlob } from './fileBlobs';
+import { readyCallRecordings } from './callRecordings';
 
 // ------------------------------------------------------------
 // Cloud Storage: everything a coach keeps with us, and how much of their
 // free space it uses. Every coach gets 20 GB free (FREE_BYTES).
 //
 // Two kinds of thing take up space:
-//   recordings  their webinar sessions' Zoom recordings, once ready
-//               (recordings.js). Counted from the moment one is ready to
+//   recordings  their webinar sessions' and 1:1 video calls' Zoom
+//               recordings, once ready (recordings.js, callRecordings.js). Counted from the moment one is ready to
 //               watch: until then it's still with Zoom, not with us.
 //   files       what they upload themselves: any file. Videos, documents
 //               and images are known by their extension (FORMATS);
@@ -29,7 +30,8 @@ import { deleteBlob, saveBlob } from './fileBlobs';
 //           upload),
 //     ext ('PDF', 'MP4'), name, bytes, at (ms, when it was added),
 //     day ('Sat 7 Nov', when it was added),
-//     webinarId, when ('Sat 7 Nov, 7:00 pm IST'), duration (ms)   recordings only }
+//     webinarId (a session's) or bookingId (a 1:1 call's),
+//     when ('Sat 7 Nov, 7:00 pm IST'), duration (ms)   recordings only }
 //
 // A recording's size is worked out from its length (sizeOfRecording),
 // since the prototype has no video files: about 500 MB an hour, which is
@@ -170,7 +172,8 @@ const fileAsset = (f, zone) => ({
 });
 
 // Every asset, in no particular order (the tab sorts them).
-// webinars: every webinar session (App's funnels of type 'webinar')
+// webinars: every webinar session (App's funnels of type 'webinar').
+// Calls' recordings are always in: they're read from the bookings.
 export function assetsOf({ webinars = [], now = Date.now() } = {}) {
   const zone = coachZone();
 
@@ -192,9 +195,23 @@ export function assetsOf({ webinars = [], now = Date.now() } = {}) {
       duration: rec.duration,
     }));
 
+  const calls = readyCallRecordings(now).map(({ booking, rec, name, when }) => ({
+    id: `recording:${booking.id}`,
+    kind: 'recording',
+    type: 'video',
+    ext: 'MP4',
+    name,
+    bytes: sizeOfRecording(rec.duration),
+    at: rec.readyAt,
+    day: dayOf(rec.readyAt, zone),
+    bookingId: booking.id,
+    when,
+    duration: rec.duration,
+  }));
+
   const files = loadFiles().map((f) => fileAsset(f, zone));
 
-  return [...recordings, ...files];
+  return [...recordings, ...calls, ...files];
 }
 
 // One uploaded file by its asset id ('file:f-…'), or null if it's gone
@@ -283,7 +300,7 @@ export function setPretendStorage(percent, now = Date.now()) {
 
 // Deletes one asset for good. Returns true once it's gone.
 export function deleteAsset(asset) {
-  if (asset.kind === 'recording') return deleteRecording(asset.webinarId);
+  if (asset.kind === 'recording') return deleteRecording(asset.bookingId ?? asset.webinarId);
   const fileId = asset.id.replace(/^file:/, '');
   const gone = saveFiles(loadFiles().filter((f) => f.id !== fileId));
   if (gone) deleteBlob(fileId);

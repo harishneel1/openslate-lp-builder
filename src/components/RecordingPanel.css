@@ -246,3 +246,48 @@
     transform: none;
   }
 }
+/* ---------- Compact: inside a call's box on its booking ---------- */
+.rec-panel__compact {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-surface-muted, #f7f7f8);
+  border-radius: 10px;
+}
+
+.rec-panel__compact-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-muted);
+  background: #fff;
+  border-radius: 50%;
+}
+
+.rec-panel__compact-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rec-panel__compact-icon .rec-panel__live-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.rec-panel__compact-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.rec-panel__compact-text {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}

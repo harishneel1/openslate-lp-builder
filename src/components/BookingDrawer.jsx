@@ -16,6 +16,9 @@ import Drawer from './Drawer';
 import GuestInitials from './GuestInitials';
 import { cancelBooking, rescheduleBooking } from '../data/bookingsStore';
 import { callRoomHref } from '../data/callMeetings';
+import { recordingOf } from '../data/recordings';
+import { callRecordingName } from '../data/callRecordings';
+import RecordingPanel from './RecordingPanel';
 import { getMyAvailability } from '../data/mockAvailability';
 import { formatPaid } from '../data/contractPricing';
 import { findSlots, formatTime, zoned } from '../utils/slots';
@@ -37,7 +40,9 @@ import './BookingDrawer.css';
 //               who is this (head: initials, name, WhatsApp, email, phone)
 //               what did they book (the call: name, when, format, their
 //               reply to the calendar invite, whether they confirmed on
-//               WhatsApp (ConfirmStatus.jsx), join)
+//               WhatsApp (ConfirmStatus.jsx), join; once a video call is
+//               over, its recording in the same box (RecordingPanel), in
+//               the spot Join call had: no tabs, as there's one call here)
 //               about them (contact, then their answers to the questions)
 //               history (booked, rescheduled, cancelled, the booking
 //               confirmation and each reminder, by email and WhatsApp:
@@ -167,6 +172,13 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
   const name = firstName(booking.guest?.name);
   const isPhoneCall = booking.format === 'phone';
   const open = booking.state !== 'ended' && booking.state !== 'cancelled';
+  // A video call's recording (recordings.js, under the booking's id). Shown
+  // once the call is over, or earlier while it's recording or being got
+  // ready (joined early, or ended before its end time). Only the coach sees it.
+  const recording = isPhoneCall || booking.state === 'cancelled' ? null : recordingOf(booking.id, now);
+  const showRecording =
+    recording !== null &&
+    (booking.state === 'ended' || ['recording', 'paused', 'processing', 'ready', 'deleted'].includes(recording.status));
   const theirTime = guestTime(booking, zone, today);
   const soon = startsIn(Date.parse(booking.start), now);
   const whatsapp = whatsappHref(booking.guest?.phone, whatsappMessage(booking, zone, name));
@@ -604,6 +616,21 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
                   </span>
                 </div>
               ) : null)}
+
+            {/* The recording, in the call's own box: there's only one call here, so no tab */}
+            {showRecording && (
+              <div className="bkd__recording">
+                <h4 className="bkd__recording-title">Recording</h4>
+                <RecordingPanel
+                  recording={recording}
+                  ended={booking.state === 'ended'}
+                  title={callRecordingName(booking)}
+                  day={exactDay(booking.date)}
+                  noun="call"
+                  compact
+                />
+              </div>
+            )}
           </section>
 
           {/* ---------- About the guest: contact, then their answers ---------- */}

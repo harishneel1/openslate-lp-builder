@@ -6,6 +6,7 @@ import FunnelOverview from './screens/FunnelOverview';
 import WebinarDetails from './screens/WebinarDetails';
 import { attendingOf, deleteSignupsOf, peopleOf, refundAll } from './data/webinarSignups';
 import { deleteRecordingsOf, seedDemoRecordings } from './data/recordings';
+import { seedDemoCallRecording } from './data/callRecordings';
 import QuestionFlow from './screens/QuestionFlow';
 import Checkpoint from './screens/Checkpoint';
 import SectionProgress from './components/SectionProgress';
@@ -512,6 +513,7 @@ function App() {
   // Remove for production.
   useEffect(() => {
     seedDemoRecordings(funnels.filter((f) => f.type === 'webinar'));
+    seedDemoCallRecording(); // and the latest ended 1:1 video call (data/callRecordings.js)
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Demo only: a few files in Cloud Storage until coaches can upload their
@@ -1297,10 +1299,10 @@ function App() {
           }}
         />
       ) : activeNav === 'cloud-storage' ? (
-        // A recording's name opens its session on the Recording tab
+        // A recording's name opens its session on the Recording tab, or its 1:1 booking
         <CloudStoragePage
           webinars={funnels.filter((f) => f.type === 'webinar')}
-          onOpenRecording={(id) => openSignups(id, { tab: 'recording' })}
+          onOpenRecording={(a) => (a.bookingId ? openBooking(a.bookingId) : openSignups(a.webinarId, { tab: 'recording' }))}
         />
       ) : (
         <p style={{ color: 'var(--color-text-muted)' }}>

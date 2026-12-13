@@ -49,7 +49,7 @@ import './CloudStoragePage.css';
 // much of their 20 GB free it uses (data/cloudStorage.js).
 //
 //   Cloud Storage
-//   Your webinar recordings and files, in one place.
+//   Your webinar and call recordings and files, in one place.
 //   ┌───────────────────────────────────────────────────────────┐
 //   │ 4.4 GB of 20 GB used                       15.6 GB left   │
 //   │ ████████████▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
@@ -154,7 +154,8 @@ import './CloudStoragePage.css';
 // storage used, to see those states without filling 20 GB.
 //
 // webinars: every webinar session (App's funnels of type 'webinar')
-// onOpenRecording(webinarId): open that session on its Recording tab
+// onOpenRecording(asset): open where it came from: its session on the
+//   Recording tab, or its 1:1 booking (asset.bookingId)
 // ------------------------------------------------------------
 
 const SORTS = [
@@ -524,7 +525,7 @@ export default function CloudStoragePage({ webinars = [], onOpenRecording }) {
               </span>
               <h3 className="calls__empty-title">Nothing stored yet</h3>
               <p className="calls__empty-text">
-                Upload videos, documents and images, or drop them here. Webinar recordings show up here too. You have{' '}
+                Upload videos, documents and images, or drop them here. Webinar and call recordings show up here too. You have{' '}
                 {formatBytes(usage.free)} free.
               </p>
               <UploadButton full={usage.level === 'full'} picker={picker} onFull={sayFull} />
@@ -569,7 +570,7 @@ export default function CloudStoragePage({ webinars = [], onOpenRecording }) {
                   onMenu={(open) => setMenuFor(open ? a.id : null)}
                   noteOpen={noteFor === a.id}
                   onDownload={() => setNoteFor(a.id)}
-                  onOpen={a.kind === 'recording' ? () => onOpenRecording?.(a.webinarId) : null}
+                  onOpen={a.kind === 'recording' ? () => onOpenRecording?.(a) : null}
                   onDelete={() => {
                     setMenuFor(null);
                     setDeleting(a);
@@ -592,7 +593,7 @@ export default function CloudStoragePage({ webinars = [], onOpenRecording }) {
                 onMenu={(open) => setMenuFor(open ? a.id : null)}
                 noteOpen={noteFor === a.id}
                 onDownload={() => setNoteFor(a.id)}
-                onOpen={a.kind === 'recording' ? () => onOpenRecording?.(a.webinarId) : null}
+                onOpen={a.kind === 'recording' ? () => onOpenRecording?.(a) : null}
                 onDelete={() => {
                   setMenuFor(null);
                   setDeleting(a);
@@ -723,11 +724,11 @@ function AssetRow({ asset, selected, onSelect, menuOpen, onMenu, noteOpen, onDow
   const isRecording = asset.kind === 'recording';
   // The format is on the tile, so the line doesn't repeat it
   const detail = isRecording
-    ? ['Webinar recording', asset.when, lengthOf(asset.duration)].filter(Boolean).join(' · ')
+    ? [asset.bookingId ? 'Call recording' : 'Webinar recording', asset.when, lengthOf(asset.duration)].filter(Boolean).join(' · ')
     : [typeOf(asset.type).one, `Added ${asset.day}`].join(' · ');
 
   const items = [
-    ...(onOpen ? [{ label: 'Open session', icon: PlayCircle, onSelect: () => { onMenu(false); onOpen(); } }] : []),
+    ...(onOpen ? [{ label: asset.bookingId ? 'Open booking' : 'Open session', icon: PlayCircle, onSelect: () => { onMenu(false); onOpen(); } }] : []),
     { label: 'Delete', icon: Trash2, danger: true, onSelect: onDelete },
   ];
 
@@ -821,7 +822,7 @@ function AssetCard({ asset, selected, onSelect, menuOpen, onMenu, noteOpen, onDo
   };
 
   const items = [
-    ...(onOpen ? [{ label: 'Open session', icon: PlayCircle, onSelect: close(onOpen) }] : []),
+    ...(onOpen ? [{ label: asset.bookingId ? 'Open booking' : 'Open session', icon: PlayCircle, onSelect: close(onOpen) }] : []),
     { label: 'Download', icon: Download, onSelect: close(onDownload) },
     { label: 'Delete', icon: Trash2, danger: true, onSelect: onDelete },
   ];
@@ -971,6 +972,14 @@ function DeleteManyDialog({ assets, onCancel, onConfirm }) {
   const n = assets.length;
   const bytes = assets.reduce((sum, a) => sum + a.bytes, 0);
   const recordings = assets.filter((a) => a.kind === 'recording').length;
+  // What stays: a session (and its people) or a 1:1 booking
+  const stays = assets.some((a) => a.kind === 'recording' && a.bookingId)
+    ? recordings === 1
+      ? 'its session or booking stays'
+      : 'their sessions and bookings stay'
+    : recordings === 1
+      ? 'its session and people stay'
+      : 'their sessions and people stay';
   return (
     <ConfirmDialog
       title={n === 1 ? 'Delete this file?' : `Delete ${n} files?`}
@@ -982,9 +991,7 @@ function DeleteManyDialog({ assets, onCancel, onConfirm }) {
       <p>
         {n === 1 ? 'It' : 'They'} will be deleted for good, freeing up <strong>{formatBytes(bytes)}</strong>.
         {recordings > 0 &&
-          ` ${recordings === 1 ? 'One is a webinar recording' : `${recordings} are webinar recordings`}: ${
-            recordings === 1 ? 'its session and people stay' : 'their sessions and people stay'
-          }.`}{' '}
+          ` ${recordings === 1 ? 'One is a recording' : `${recordings} are recordings`}: ${stays}.`}{' '}
         This can’t be undone.
       </p>
     </ConfirmDialog>
@@ -1007,8 +1014,9 @@ function DeleteDialog({ asset, onCancel, onConfirm }) {
       {isRecording ? (
         <p>
           The recording of <strong>“{asset.name}”</strong>
-          {asset.when ? ` from the ${asset.when} session` : ''} will be deleted for good, freeing up {formatBytes(asset.bytes)}. The
-          session and its people stay. This can’t be undone.
+          {asset.when ? ` from the ${asset.when} ${asset.bookingId ? 'call' : 'session'}` : ''} will be deleted for good, freeing
+          up {formatBytes(asset.bytes)}. {asset.bookingId ? 'The booking stays.' : 'The session and its people stay.'} This can’t
+          be undone.
         </p>
       ) : (
         <p>

@@ -9,6 +9,8 @@ import './RecordingPanel.css';
 // ------------------------------------------------------------
 // A session's Zoom recording: the Recording tab of its side panel
 // (SessionDrawer in WebinarDetails.jsx). Only the coach sees it.
+// A 1:1 call's recording uses it too, in the call's box on its booking's
+// side panel (BookingDrawer.jsx), with noun 'call' and compact.
 //
 // Ready:
 //   ┌───────────────────────────────────────────┐
@@ -33,7 +35,9 @@ import './RecordingPanel.css';
 // recording: from recordingOf (data/recordings.js)
 // ended:     the session is over
 // cancelled: the session was cancelled (there's no recording)
-// title:     the webinar's name; day: 'Sat 7 Nov' (or null)
+// title:     the webinar's name (or the call's); day: 'Sat 7 Nov' (or null)
+// noun:      'session' (a webinar's) or 'call' (a 1:1 booking's), for its words
+// compact:   smaller, left-aligned messages, to sit inside a box
 // ------------------------------------------------------------
 
 // 3_510_000 → '58:30', 3_930_000 → '1:05:30'
@@ -58,8 +62,10 @@ function lengthOf(ms) {
 // '7:02 pm', on the coach's own clock
 const timeOf = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 
-export default function RecordingPanel({ recording, ended = true, cancelled = false, title, day }) {
+export default function RecordingPanel({ recording, ended = true, cancelled = false, title, day, noun = 'session', compact = false }) {
   const { status } = recording;
+  const isCall = noun === 'call';
+  const Message = compact ? CompactMessage : FullMessage;
 
   if (status === 'deleted') {
     const day = exactDay(zoned(recording.deletedAt, coachZone()).date);
@@ -78,7 +84,7 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
       <Message
         icon={<VideoOff size={22} />}
         tone="quiet"
-        title="This session was cancelled"
+        title={`This ${noun} was cancelled`}
         text="It didn’t go ahead, so there’s no recording."
       />
     );
@@ -94,8 +100,8 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
         title="Not recorded: your storage was full"
         text={
           ended
-            ? 'Your storage was full when you joined, so this session wasn’t recorded.'
-            : 'Your storage was full when you joined, so this session isn’t being recorded.'
+            ? `Your storage was full when you joined, so this ${noun} wasn’t recorded.`
+            : `Your storage was full when you joined, so this ${noun} isn’t being recorded.`
         }
       />
     );
@@ -106,11 +112,11 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
       <Message
         icon={<VideoOff size={22} />}
         tone="quiet"
-        title="You chose not to record this session"
+        title={`You chose not to record this ${noun}`}
         text={
           ended
-            ? 'You unticked Record this session when you joined, so there’s no recording.'
-            : 'You unticked Record this session when you joined. To record it, leave the meeting, join again and keep Record this session ticked.'
+            ? `You unticked Record this ${noun} when you joined, so there’s no recording.`
+            : `You unticked Record this ${noun} when you joined. To record it, leave the meeting, join again and keep Record this ${noun} ticked.`
         }
       />
     );
@@ -124,8 +130,8 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
         title="Your recording isn't ready yet"
         text={
           status === 'processing'
-            ? 'Zoom can take a few hours, sometimes a few days, to get it ready after the session. Check back here later.'
-            : 'When you join with Join meeting, Record this session is ticked, so it records unless you untick it. Once it’s over, Zoom can take a few hours or days to get the recording ready, so check back here later.'
+            ? `Zoom can take a few hours, sometimes a few days, to get it ready after the ${noun}. Check back here later.`
+            : `When you join with ${isCall ? 'Join call' : 'Join meeting'}, Record this ${noun} is ticked, so it records unless you untick it. Once it’s over, Zoom can take a few hours or days to get the recording ready, so check back here later.`
         }
       />
     );
@@ -158,8 +164,12 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
       <Message
         icon={<VideoOff size={22} />}
         tone="quiet"
-        title="This session wasn't recorded"
-        text="Nobody joined with Join meeting, so nothing was recorded. Next time, join from here and keep Record this session ticked, and the recording will show up in this tab."
+        title={`This ${noun} wasn't recorded`}
+        text={
+          isCall
+            ? 'You didn’t join it with Join call, so nothing was recorded. Next time, join from here and keep Record this call ticked, and the recording will show up here.'
+            : 'Nobody joined with Join meeting, so nothing was recorded. Next time, join from here and keep Record this session ticked, and the recording will show up in this tab.'
+        }
       />
     );
   }
@@ -167,7 +177,7 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
   return <Ready recording={recording} title={title} day={day} />;
 }
 
-function Message({ icon, title, text, tone = '' }) {
+function FullMessage({ icon, title, text, tone = '' }) {
   return (
     <div className="calls__empty rec-panel__message">
       <span className={`calls__empty-icon ${tone ? `rec-panel__icon--${tone}` : ''}`} aria-hidden="true">
@@ -207,6 +217,21 @@ function Ready({ recording, title, day }) {
       <p className="rec-panel__note" aria-live="polite">
         {note && "There's no video file in the prototype yet, so nothing downloads."}
       </p>
+    </div>
+  );
+}
+
+// Inside a box (a call's, on its booking): icon beside the words, left-aligned
+function CompactMessage({ icon, title, text, tone = '' }) {
+  return (
+    <div className="rec-panel__compact">
+      <span className={`rec-panel__compact-icon ${tone ? `rec-panel__icon--${tone}` : ''}`} aria-hidden="true">
+        {icon}
+      </span>
+      <div>
+        <p className="rec-panel__compact-title">{title}</p>
+        <p className="rec-panel__compact-text">{text}</p>
+      </div>
     </div>
   );
 }

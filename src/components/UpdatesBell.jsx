@@ -44,7 +44,8 @@ import './UpdatesBell.css';
 // (onOpenWebinar). Sign-ups for one session on one day are one line
 // (data/signupUpdates.js), which counts once in the badge.
 // A recording line (data/recordingUpdates.js) opens that session on its
-// Recording tab: onOpenWebinar(id, { tab: 'recording' }).
+// Recording tab: onOpenWebinar(id, { tab: 'recording' }); a 1:1 call's
+// recording opens its booking (onOpenBooking).
 // Storage running out (data/storageUpdates.js) is one line while they're
 // almost full or full; it opens Cloud Storage (onOpenStorage).
 // A cancelled session's line (data/cancelUpdates.js) is a record of what
@@ -212,6 +213,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                             close(false);
                             if (u.kind === 'signups' || u.kind === 'cancelled-session' || u.kind === 'rescheduled-session')
                               onOpenWebinar?.(u.webinarId);
+                            else if (u.kind === 'recording' && u.bookingId) onOpenBooking?.(u.bookingId);
                             else if (u.kind === 'recording') onOpenWebinar?.(u.webinarId, { tab: 'recording' });
                             else if (u.kind === 'storage') onOpenStorage?.();
                             else if (u.kind === 'batch-off') onOpenBatch?.(u.batchId, { tab: 'classes' });

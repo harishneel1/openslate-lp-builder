@@ -649,6 +649,31 @@
   background: var(--bk-now);
 }
 
+/* A ready recording (callRecordings.js): opens the booking, where it plays.
+   A button on the Calendar, a plain tag inside the call's own rows. */
+.bk-call__chip--rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-primary-hover);
+  background: var(--color-primary-tint);
+  border: 0;
+  font-family: inherit;
+}
+
+button.bk-call__chip--rec {
+  cursor: pointer;
+}
+
+button.bk-call__chip--rec:hover {
+  filter: brightness(0.96);
+}
+
+button.bk-call__chip--rec:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 /* A declined calendar invite: soft red, with the full story on hover */
 .bk-call__chip--declined {
   display: inline-flex;
