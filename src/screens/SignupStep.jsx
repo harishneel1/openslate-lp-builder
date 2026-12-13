@@ -120,7 +120,7 @@ export default function SignupStep({ answers, made = false, legacy: legacyNow = 
           </div>
 
           <div className="signup__sheet-form" aria-hidden="true">
-            {['Your name', 'Email', 'Phone number'].map((label) => (
+            {['Your name', 'Phone number', 'Email'].map((label) => (
               <span key={label} className="signup__field">
                 <span className="signup__field-label">{label}</span>
                 <span className="signup__field-box" />

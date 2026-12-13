@@ -173,7 +173,7 @@ export const myPageQuestions = [
     // never empty: it starts with the default question). Skipping is "Skip for now".
     required: true,
     question: 'What would you like to know about your clients?',
-    helper: 'Their answers help you prepare before the call. Name, email and phone are already asked.',
+    helper: 'Their answers help you prepare before the call. Name, phone and email are already asked.',
     // The (i) beside the title: examples teach faster than explanations
     info: {
       label: 'Examples of questions to ask',

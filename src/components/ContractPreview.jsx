@@ -40,7 +40,7 @@ import './ContractPreview.css';
 //   the call's confirmation page), so there's only the checkout to show
 // ------------------------------------------------------------
 
-const ALWAYS_ASKED = ['Name', 'Email', 'Phone number'];
+const ALWAYS_ASKED = ['Name', 'Phone number', 'Email']; // the order checkout asks them in
 const HIGHLIGHT_MS = 1400;
 
 const reducedMotion = () =>

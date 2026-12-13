@@ -1,6 +1,6 @@
 // ------------------------------------------------------------
 // Booking questions: what a call asks people on checkout, after
-// their name, email and phone (always asked, not editable here).
+// their name, phone and email (always asked, not editable here).
 // Set per call in Edit service ("Booking questions"), saved on the
 // call's answers as callQuestions:
 //
@@ -11,7 +11,9 @@
 //     choice    pick one, as radio buttons ("Experience: 0–2 / 3–5 / 5+ years")
 //     multi     pick any number, as checkboxes ("Which areas do you want help with?")
 //     dropdown  pick one, from a menu (for longer lists, like a city)
-//     phone     a phone number, with a country code
+//     phone     a phone number, with a country code. No longer offered
+//               (checkout always asks for and verifies their phone, see
+//               VerifiedContact.jsx); questions saved with it still work.
 //   options  used by choice, multi and dropdown (HAS_OPTIONS); [] for the
 //            others. Every option must be filled in (a new one starts
 //            with three boxes).
@@ -25,20 +27,26 @@
 // question reworded or removed later doesn't change old bookings.
 // ------------------------------------------------------------
 
-export const QUESTION_TYPES = [
+// Every type a saved question can have (labels for old ones too)
+export const ALL_QUESTION_TYPES = [
   { id: 'short', label: 'One line', example: 'Short answers, like a number or a name' },
   { id: 'long', label: 'Paragraph', example: 'A few sentences, for open questions' },
   { id: 'choice', label: 'Single choice', example: 'They pick one option' },
   { id: 'multi', label: 'Checkboxes', example: 'They pick as many options as apply' },
   { id: 'dropdown', label: 'Dropdown', example: 'They pick one option from a menu' },
-  { id: 'phone', label: 'Phone number', example: 'A number, with its country code' },
+  { id: 'phone', label: 'Phone number', example: 'Checkout already asks for and verifies their phone number' },
 ];
+
+// The types a creator can pick for a question. Not Phone number: every
+// checkout already asks for their phone and verifies it with a code.
+export const RETIRED_TYPES = ['phone'];
+export const QUESTION_TYPES = ALL_QUESTION_TYPES.filter((t) => !RETIRED_TYPES.includes(t.id));
 
 // The types that are a list of options the creator writes
 export const HAS_OPTIONS = ['choice', 'multi', 'dropdown'];
 export const hasOptions = (type) => HAS_OPTIONS.includes(type);
 
-export const typeLabel = (type) => QUESTION_TYPES.find((t) => t.id === type)?.label ?? 'One line';
+export const typeLabel = (type) => ALL_QUESTION_TYPES.find((t) => t.id === type)?.label ?? 'One line';
 
 export const MAX_QUESTIONS = 10; // past this, checkout starts to feel like a survey
 export const MAX_OPTIONS = 10;
@@ -121,7 +129,7 @@ export function questionsProblem(list) {
 
 // While the section's closed: "Name, email, phone and 3 questions"
 export function questionsSummary(list) {
-  if (list.length === 0) return 'Name, email and phone. No questions.';
+  if (list.length === 0) return 'Name, phone and email. No questions.';
   const count = list.length === 1 ? '1 question' : `${list.length} questions`;
   return `Name, email, phone and ${count}`;
 }

@@ -5,6 +5,7 @@ import {
   MAX_QUESTIONS,
   OPTION_MAX,
   QUESTION_MAX,
+  ALL_QUESTION_TYPES,
   QUESTION_TYPES,
   fieldProblems,
   hasOptions,
@@ -18,7 +19,7 @@ import './QuestionsInput.css';
 // (EditService.jsx), laid out like Calendly's. See callQuestions.js
 // for the questions' shape.
 //
-//   Their details      [🔒 Name, Email, Phone]      always asked, not editable
+//   Their details      [🔒 Name, Phone (verified by SMS), Email]   always asked, not editable
 //   Your questions
 //   │ ⠿ Question 1                          🗑
 //   │ [ What's your current CTC?          ]
@@ -38,7 +39,7 @@ import './QuestionsInput.css';
 // cards: the setup screens' look ("Ask additional questions during
 //   checkout"), on the grey page: each question its own white card, as on
 //   the other setup screens, and no Their details block (the screen's
-//   subheader says name, email and phone are always asked):
+//   subheader says name, phone and email are always asked):
 //
 //   ┌ ⠿ QUESTION 1                               ↑  ↓  🗑 ┐
 //   │ [ What would you like to talk about?                ] │
@@ -153,7 +154,7 @@ export default function QuestionsInput({ value, onChange, note = null, cards = f
           <h3 className="bq__label" id="bq-details">Their details</h3>
           <p className="bq__sub">Always asked, before your questions.</p>
           <div className="bq__fixed" aria-labelledby="bq-details">
-            <span>Name, Email, Phone</span>
+            <span>Name, Phone (verified by SMS), Email</span>
             <Lock size={15} aria-hidden="true" />
           </div>
         </div>
@@ -424,10 +425,15 @@ function Question({ q, n, count, cards, autoFocus, dragging, lifted, dragStyle, 
                     {t.label}
                   </option>
                 ))}
+                {/* An older question that's a Phone number: kept as it is, but
+                    it can't be picked again once changed */}
+                {!QUESTION_TYPES.some((t) => t.id === q.type) && (
+                  <option value={q.type}>{ALL_QUESTION_TYPES.find((t) => t.id === q.type)?.label ?? q.type} (no longer offered)</option>
+                )}
               </select>
               <ChevronDown size={18} className="bq__select-chevron" aria-hidden="true" />
             </div>
-            {!cards && <p className="bq__sub bq__sub--under">{QUESTION_TYPES.find((t) => t.id === q.type)?.example}</p>}
+            {!cards && <p className="bq__sub bq__sub--under">{ALL_QUESTION_TYPES.find((t) => t.id === q.type)?.example}</p>}
           </div>
           {cards && required}
         </div>
