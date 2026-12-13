@@ -36,7 +36,7 @@ import './CallsPage.css';
 //   ┌ Calendar   G harish@…  ● Connected                    [Manage] ┐
 //   └ Days off   26–28 Oct, 2 Nov                         [Manage] ┘
 //   ┌ Your calls 3                                [+ Create a 1:1 call] ┐
-//   │ Discovery call      [Copy link] [Edit] [↗ View live page] [⋯]  │
+//   │ Discovery call      [Copy booking link] [Edit] [↗ View booking page] [⋯]  │
 //   │ Video call · 30 min · Free                                     │
 //   │ Mon–Fri, 9 am – 5 pm                                           │
 //   └ (one full-width row per call, like Calendly's event types)     ┘
@@ -56,7 +56,7 @@ import './CallsPage.css';
 // Each call stands on its own, like a Calendly event: its link is
 // /<account link>/<call> (accountHandle in myPage.js), so it works
 // whether or not they've set up an offerings page, and every card always
-// has Copy link, Edit and View live page.
+// has Copy booking link, Edit and View booking page.
 //
 // Add ?calendar=lost to the address to see the calendar as if Google
 // had stopped letting us in (only when one is connected).
@@ -223,6 +223,7 @@ export default function CallsPage({ openRequest = null, onFocus }) {
         call={call}
         callAnswers={callAnswersOf(answers, call.id)}
         hostName={getMyProfile(answers).creator.name}
+        meetingLink={answers.meetingLink}
         url={offeringUrl(handle, call.id)}
         tab={detailsTab}
         onTab={setDetailsTab}
@@ -349,7 +350,7 @@ export default function CallsPage({ openRequest = null, onFocus }) {
 
 // One call, as a full-width row: what it is on the left (name, details with
 // the price, when it can be booked), what you can do on the right
-// (Copy link · Edit · View live page · ⋯). On a narrow screen the actions go
+// (Copy booking link · Edit · View booking page · ⋯). On a narrow screen the actions go
 // under. Clicking the row anywhere else opens the call's page (onOpen);
 // Edit goes straight to the editor.
 // url: its own link, to share or open
@@ -389,14 +390,14 @@ function CallRow({ call, url, isNew, menuOpen, onMenu, onOpen, onEdit, onDelete 
           type="button"
           className="oh-card__copy"
           onClick={() => copyLink(url)}
-          aria-label={`Copy link to ${call.title}`}
+          aria-label={`Copy booking link for ${call.title}`}
         >
           {copy === 'copied' ? (
             <Check size={16} strokeWidth={3} aria-hidden="true" />
           ) : (
             <Link2 size={16} aria-hidden="true" />
           )}
-          {copy === 'copied' ? 'Copied' : 'Copy link'}
+          {copy === 'copied' ? 'Copied' : 'Copy booking link'}
         </button>
         <button type="button" className="oh__edit oh-card__edit" onClick={onEdit} aria-label={`Edit ${call.title}`}>
           <Pencil size={15} aria-hidden="true" /> Edit
@@ -406,9 +407,9 @@ function CallRow({ call, url, isNew, menuOpen, onMenu, onOpen, onEdit, onDelete 
           href={url}
           target="_blank"
           rel="noopener"
-          aria-label={`View the live page for ${call.title} (opens in a new tab)`}
+          aria-label={`View booking page for ${call.title} (opens in a new tab)`}
         >
-          <ExternalLink size={15} aria-hidden="true" /> View live page
+          <ExternalLink size={15} aria-hidden="true" /> View booking page
         </a>
         <RowMenu
           title={call.title}

@@ -241,7 +241,7 @@ export default function CreateCallFlow({
 //   ┌──────────────────────────────────────────┬────────────┐
 //   │ openslate.app/harishneel/my-call-…       │ Copy link  │
 //   └──────────────────────────────────────────┴────────────┘
-//   [↗ View live page]
+//   [↗ View booking page]
 //   Go to my 1:1 calls →
 //
 // url: its own link, or null when there isn't one yet (Preview only)
@@ -320,7 +320,7 @@ export function CallReady({ callId, title, url, doneLabel, onDone, still = false
           </span>
           <button type="button" className="ready__copy" onClick={() => copyLink(url)}>
             {copy === 'copied' ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-            {copy === 'copied' ? 'Copied' : 'Copy link'}
+            {copy === 'copied' ? 'Copied' : 'Copy booking link'}
           </button>
         </div>
       )}
@@ -339,10 +339,10 @@ export function CallReady({ callId, title, url, doneLabel, onDone, still = false
         href={url ?? bookingSrc}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="View the live booking page (opens in a new tab)"
+        aria-label="View booking page (opens in a new tab)"
       >
         <ExternalLink size={15} aria-hidden="true" />
-        View live page
+        View booking page
       </a>
 
       <button type="button" className="ready__done ready__later" onClick={onDone}>

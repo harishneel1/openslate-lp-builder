@@ -54,7 +54,7 @@ import './CallOverview.css';
 // Who has booked it, without going through the calendar:
 //
 //   [focus bar:  ← All 1:1 calls ]   (App.jsx, from CallsPage: no back here)
-//   Discovery call                     [Copy link] [Edit] [↗ View live page]
+//   Discovery call                     [Copy booking link] [Edit] [↗ View booking page]
 //   Video call · 30 min · ₹999
 //   Mon–Fri, 9 am – 5 pm
 //
@@ -301,7 +301,7 @@ export default function CallOverview({
               ) : (
                 <Link2 size={16} aria-hidden="true" />
               )}
-              {copy === 'copied' ? 'Copied' : 'Copy link'}
+              {copy === 'copied' ? 'Copied' : 'Copy booking link'}
             </button>
             <button type="button" className="oh__edit" onClick={onEdit}>
               <Pencil size={15} aria-hidden="true" /> Edit
@@ -311,9 +311,9 @@ export default function CallOverview({
               href={url}
               target="_blank"
               rel="noopener"
-              aria-label="View live page (opens in a new tab)"
+              aria-label="View booking page (opens in a new tab)"
             >
-              <ExternalLink size={15} aria-hidden="true" /> View live page
+              <ExternalLink size={15} aria-hidden="true" /> View booking page
             </a>
           </div>
         </div>
@@ -678,7 +678,7 @@ function Empty({ filter, hasAny, copy, onCopy }) {
       ) : (
         <Link2 size={16} aria-hidden="true" />
       )}
-      {copy === 'copied' ? 'Copied' : 'Copy link'}
+      {copy === 'copied' ? 'Copied' : 'Copy booking link'}
     </button>
   );
 
