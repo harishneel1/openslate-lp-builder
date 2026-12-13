@@ -15,6 +15,7 @@ import {
 import Drawer from './Drawer';
 import GuestInitials from './GuestInitials';
 import { cancelBooking, rescheduleBooking } from '../data/bookingsStore';
+import { callRoomHref } from '../data/callMeetings';
 import { getMyAvailability } from '../data/mockAvailability';
 import { formatPaid } from '../data/contractPricing';
 import { findSlots, formatTime, zoned } from '../utils/slots';
@@ -584,15 +585,16 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
                 </a>
               ) : booking.meetingLink ? (
                 <div className="bkd__join-row">
-                  <a className="bk-btn bk-btn--primary bkd__join" href={booking.meetingLink} target="_blank" rel="noreferrer">
+                  {/* The booking's Zoom meeting, as its host ("Ready to join?" first); copy gives the guest's link */}
+                  <a className="bk-btn bk-btn--primary bkd__join" href={callRoomHref(booking.id)} target="_blank" rel="noreferrer">
                     <Video size={16} aria-hidden="true" /> Join call
                   </a>
                   <button
                     type="button"
                     className="bk-btn bk-btn--secondary bkd__copy"
                     onClick={copyLink}
-                    aria-label={copied ? 'Link copied' : 'Copy meeting link'}
-                    data-tip={copied ? 'Link copied' : 'Copy meeting link'}
+                    aria-label={copied ? 'Link copied' : `Copy ${name}'s Zoom link`}
+                    data-tip={copied ? 'Link copied' : `Copy ${name}'s Zoom link`}
                     data-tip-align="end"
                   >
                     {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}

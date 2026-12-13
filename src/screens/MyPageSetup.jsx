@@ -11,8 +11,7 @@ import { SHARED_CALL_KEYS, withCallChanges, withoutSetupCall } from '../data/myP
 import { STOREFRONT_SOURCES, withItemOn } from '../data/storefrontItems';
 import { useSetupAnswers } from '../utils/useSetupAnswers';
 
-// Answers the 1:1 calls tab saves (its calls, which are on the page, and
-// the meeting link they share). Having only these doesn't mean they've
+// Answers the 1:1 calls tab saves (its calls, and which are on the page). Having only these doesn't mean they've
 // started setting up their page, so they still get the intro.
 const CALLS_TAB_KEYS = ['addedCalls', 'offPage', 'hiddenOnPage', ...SHARED_CALL_KEYS];
 const hasStartedSetup = (answers) => Object.keys(answers).some((key) => !CALLS_TAB_KEYS.includes(key));

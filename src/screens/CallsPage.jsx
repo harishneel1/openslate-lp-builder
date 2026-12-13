@@ -223,7 +223,6 @@ export default function CallsPage({ openRequest = null, onFocus }) {
         call={call}
         callAnswers={callAnswersOf(answers, call.id)}
         hostName={getMyProfile(answers).creator.name}
-        meetingLink={answers.meetingLink}
         url={offeringUrl(handle, call.id)}
         tab={detailsTab}
         onTab={setDetailsTab}

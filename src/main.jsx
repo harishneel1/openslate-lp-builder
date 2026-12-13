@@ -87,6 +87,7 @@ import { loadSaved } from './utils/storage'
 // ?mock=zoom&webinar=<id> → that webinar's Zoom meeting (a mock room). The meeting button
 //   on the Webinars tab opens it: Join meeting, Start webinar or Live now · Rejoin.
 //   ?mock=zoom&batch=<id> → a live class's meeting (Join as host on the class's page).
+//   ?mock=zoom&booking=<id> → a 1:1 video call's own meeting (Join call on its booking).
 // &today=YYYY-MM-DD on any address → Live classes pretend it's that date (utils/testClock.js).
 // ?mock=refund&webinar=<session id>&person=<person id> → one person's refund (a placeholder
 //   for now). The "Refunded ₹…" badge in a session's Manage people opens it in a new tab.
@@ -169,7 +170,8 @@ function Root() {
     return mine ? <ProfilePage source="mine" /> : <ProfilePage />
   }
   if (mock === 'course-example') return <CourseLandingPage example embed={params.get('embed') === '1'} />
-  if (mock === 'zoom') return <ZoomMeetingPage webinarId={params.get('webinar')} batchId={params.get('batch')} />
+  if (mock === 'zoom')
+    return <ZoomMeetingPage webinarId={params.get('webinar')} batchId={params.get('batch')} bookingId={params.get('booking')} />
   if (mock === 'plans') return <PlansPage />
   if (mock === 'meta-signup') return <MetaSignupMock />
   // One payment's invoice, from Sales → Transactions' Download invoice

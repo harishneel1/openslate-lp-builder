@@ -9,7 +9,7 @@ import { DEFAULT_QUESTIONS, cleanQuestions, questionsOf, questionsProblem, quest
 import { callAnswersOf, newCallId } from '../data/myProfile';
 import { contractEditUrl, createMockService, getService, servicePrice } from '../data/mockServices';
 import { PAGE_DOMAIN, pageUrl } from '../data/myPage';
-import { CALL_DEFAULTS, callAboutOf, callDescriptionOf, callDetailsProblem, newCallAbout, readMeetingLink } from '../data/callDetails';
+import { CALL_DEFAULTS, callAboutOf, callDescriptionOf, callDetailsProblem, newCallAbout } from '../data/callDetails';
 import { DEFAULT_HOURS, loadCallHours, saveCallHours, sameHours } from '../data/availabilityStore';
 import { BOOKING_RULES } from '../data/bookingRules';
 import HoursDrawer from '../components/HoursDrawer';
@@ -35,7 +35,6 @@ const FIELDS = [
   // The reminder emails (callReminders, callReminderEmails) aren't here:
   // they're changed on the call's own page, its Emails tab (CallOverview.jsx).
   // A new call has neither saved, which means both reminders are on.
-  'meetingLink', // shared by all their video calls: saved on the setup answers (see myProfile.js)
 ];
 
 // The call's hours ({ timeZone, weekly, ...booking rules }). Edited here like
@@ -51,7 +50,7 @@ const NEW_FIELDS = EDIT_FIELDS;
 const SECTION_FIELDS = {
   basics: [
     'callTitle', 'callAbout', 'callDescription', 'callDuration', 'callFormat',
-    'callPricing', 'callPrice', 'callComparePrice', 'meetingLink',
+    'callPricing', 'callPrice', 'callComparePrice',
   ],
   questions: ['callQuestions'],
   service: ['serviceId'],
@@ -134,7 +133,6 @@ export default function EditService({
       return (
         <EditCall
           handle={answers.handle}
-          meetingLink={answers.meetingLink}
           words={words}
           onBack={onBack}
           onCreate={onCreate}
@@ -160,7 +158,6 @@ export default function EditService({
       id={serviceId}
       call={call}
       handle={answers.handle}
-      meetingLink={answers.meetingLink}
       words={words}
       onBack={onBack}
       onSave={onSave}
@@ -170,9 +167,8 @@ export default function EditService({
 }
 
 // id/call: the call being edited and its answers. No call: a new one.
-// meetingLink: the link all their video calls share (from the setup answers)
 // words: the back link, Create button and subtitle for where it was opened (FROM)
-function EditCall({ id = null, call = null, handle, meetingLink, words = FROM.offerings, onBack, onSave, onCreate, exitRef = null }) {
+function EditCall({ id = null, call = null, handle, words = FROM.offerings, onBack, onSave, onCreate, exitRef = null }) {
   const isNew = call === null;
 
   // What's saved, with the starting choices filled in, so the form opens unchanged.
@@ -187,7 +183,6 @@ function EditCall({ id = null, call = null, handle, meetingLink, words = FROM.of
         ? {
             ...CALL_DEFAULTS,
             handle,
-            meetingLink,
             serviceId: null,
             callQuestions: structuredClone(DEFAULT_QUESTIONS),
             callHours: structuredClone(DEFAULT_HOURS),
@@ -196,12 +191,11 @@ function EditCall({ id = null, call = null, handle, meetingLink, words = FROM.of
             ...CALL_DEFAULTS,
             ...call,
             handle,
-            meetingLink,
             callDescription: callDescriptionOf(call),
             callQuestions: questionsOf(call),
             callHours: strip(loadCallHours(id)),
           },
-    [isNew, id, call, handle, meetingLink, hoursVersion], // eslint-disable-line react-hooks/exhaustive-deps
+    [isNew, id, call, handle, hoursVersion], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const edit = useEditDraft(saved, isNew ? NEW_FIELDS : EDIT_FIELDS);
   const { handleChange } = edit;
@@ -547,9 +541,8 @@ function priceLabel(draft) {
 // "Career clarity call · 60 min · Video call · ₹1,500"
 function basicsSummary(draft) {
   const name = String(draft.callTitle ?? '').trim() || 'No name yet';
-  // "Video call on Zoom" once there's a link we can name
-  const provider = readMeetingLink(draft.meetingLink).provider;
-  const format = draft.callFormat === 'phone' ? 'Phone call' : provider ? `Video call on ${provider}` : 'Video call';
+  // Every video call is on Zoom (callMeetings.js)
+  const format = draft.callFormat === 'phone' ? 'Phone call' : 'Video call on Zoom';
   const price =
     draft.callPricing === 'free'
       ? 'Free'

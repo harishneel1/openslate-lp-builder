@@ -1,5 +1,5 @@
 import { SETUP_CHANGED_EVENT, SETUP_STORAGE_KEY, accountHandle, mockAccount } from './myPage';
-import { CALL_DEFAULTS, aboutParagraphs, callDescriptionOf, readMeetingLink } from './callDetails';
+import { CALL_DEFAULTS, aboutParagraphs, callDescriptionOf } from './callDetails';
 import { askedQuestions, questionsOf } from './callQuestions';
 
 // ------------------------------------------------------------
@@ -63,9 +63,11 @@ export function callAnswersOf(answers, id) {
 }
 
 // Answers that belong to the creator, not to one call, even when they're
-// changed while editing a call: the meeting link every video call uses.
-// These always save on the setup answers, so changing one changes it for every call.
-export const SHARED_CALL_KEYS = ['meetingLink'];
+// changed while editing a call. These always save on the setup answers, so
+// changing one changes it for every call. None now: the meeting link every
+// video call shared is gone, as each booking gets its own Zoom meeting
+// (callMeetings.js).
+export const SHARED_CALL_KEYS = [];
 
 // Splits changes into the creator's own (shared) and the call's
 function splitShared(changes) {
@@ -172,12 +174,6 @@ export const hasSetupCall = (answers) =>
 export function myCallIds(answers) {
   const ids = addedCallsOf(answers).map((c) => c.id);
   return hasSetupCall(answers) ? [...ids, MY_CALL_ID] : ids;
-}
-
-// The link people use to join their video calls, ready to use, or null
-export function myMeetingLink(answers = loadAnswers()) {
-  const link = readMeetingLink(answers.meetingLink);
-  return link.valid ? link.url : null;
 }
 
 // Whether a call has a services page to go back to. Their calls work on

@@ -3,6 +3,7 @@ import { CalendarCheck, ChevronLeft, ChevronRight, Phone, Video, XCircle } from 
 import BookingDrawer from '../components/BookingDrawer';
 import GuestInitials from '../components/GuestInitials';
 import { loadBookings, onBookingsChange } from '../data/bookingsStore';
+import { callRoomHref } from '../data/callMeetings';
 import { ConfirmChip } from '../components/ConfirmStatus';
 import { onConfirmInputsChange } from '../data/whatsappConfirm';
 import { loadAnswers, myCallIds } from '../data/myProfile';
@@ -276,7 +277,8 @@ function NextCall({ booking, today, now, onOpen }) {
         <Phone size={16} aria-hidden="true" /> Call
       </a>
     ) : booking.meetingLink ? (
-      <a className="bk-btn bk-btn--primary" href={booking.meetingLink} target="_blank" rel="noreferrer">
+      // The booking's Zoom meeting, as its host ("Ready to join?" first)
+      <a className="bk-btn bk-btn--primary" href={callRoomHref(booking.id)} target="_blank" rel="noreferrer">
         <Video size={16} aria-hidden="true" /> Join call
       </a>
     ) : null;
@@ -531,7 +533,7 @@ function HourGrid({ day, onOpen }) {
               {b.state === 'live' && <span className="bk-call__chip bk-call__chip--live">Now</span>}
               {b.state === 'ended' && <span className="bk-call__chip">Ended</span>}
               {joinable && (
-                <a className="bk-btn bk-btn--primary bk-call__join" href={b.meetingLink} target="_blank" rel="noreferrer">
+                <a className="bk-btn bk-btn--primary bk-call__join" href={callRoomHref(b.id)} target="_blank" rel="noreferrer">
                   <Video size={15} aria-hidden="true" /> Join
                 </a>
               )}

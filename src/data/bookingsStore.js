@@ -21,9 +21,10 @@
 //     currency: what paid is in, 'INR' | 'USD' | 'EUR' (missing on
 //           older bookings: INR). Someone abroad pays the call's
 //           contract's price in their currency (callContracts.js),
-//     meetingLink: the creator's link when it was booked (what the
-//                  confirmation email sent), DEFAULT_MEETING_LINK when they
-//                  had none, or null for a phone call,
+//     meetingLink: the guest's link to the booking's own Zoom meeting
+//                  (callMeetings.js), or null for a phone call. Older
+//                  bookings saved another room's link: describeBooking
+//                  reads the Zoom one for them too,
 //     status: 'booked' | 'cancelled',
 //     cancelledAt, cancelMessage, cancelledBy   once cancelled
 //     rescheduledAt, previousStart, rescheduledBy once moved
@@ -40,12 +41,10 @@
 // Bookings page, the sidebar's count) refresh. Other tabs hear it
 // through the browser's own storage event (see onBookingsChange).
 // ------------------------------------------------------------
+import { callJoinLink } from './callMeetings';
 
 const KEY = 'pagebuilder:mock-bookings';
 
-// Every video call has a Google Meet link. Until each call has its own,
-// bookings use this one (new bookings save it; older ones read it).
-export const DEFAULT_MEETING_LINK = 'https://meet.google.com/abc-defg-hij';
 export const BOOKINGS_CHANGED_EVENT = 'pagebuilder:bookings-changed';
 
 export function loadBookings() {
@@ -93,7 +92,7 @@ export function onBookingsChange(callback) {
   };
 }
 
-// Saves a booking. meetingLink: the creator's link, for a video call.
+// Saves a booking. A video call gets its own Zoom meeting (callMeetings.js).
 // Returns the booking, or null if it couldn't be saved.
 export function createBooking({
   serviceId,
@@ -107,11 +106,11 @@ export function createBooking({
   topic = '',
   paid = null,
   currency = 'INR',
-  meetingLink = null,
 }) {
   const startMs = Date.parse(start);
+  const id = `bk_${startMs.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   const booking = {
-    id: `bk_${startMs.toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+    id,
     serviceId,
     title,
     start: new Date(startMs).toISOString(),
@@ -122,7 +121,7 @@ export function createBooking({
     ...(Array.isArray(answers) ? { answers } : { topic: String(topic ?? '').trim() }),
     paid: Number.isFinite(paid) ? paid : null,
     currency: currency || 'INR',
-    meetingLink: format === 'video' ? meetingLink || DEFAULT_MEETING_LINK : null,
+    meetingLink: format === 'video' ? callJoinLink(id) : null,
     status: 'booked',
     createdAt: new Date().toISOString(),
   };

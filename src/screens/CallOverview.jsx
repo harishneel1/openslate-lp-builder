@@ -23,7 +23,8 @@ import { onConfirmInputsChange } from '../data/whatsappConfirm';
 import HoursTip from '../components/HoursTip';
 import { useCalendar } from '../components/CalendarConnect';
 import { useCopy } from './OfferingsHome';
-import { DEFAULT_MEETING_LINK, loadBookings, onBookingsChange } from '../data/bookingsStore';
+import { loadBookings, onBookingsChange } from '../data/bookingsStore';
+import { SAMPLE_CALL_LINK, callRoomHref } from '../data/callMeetings';
 import {
   coachZone,
   longDay,
@@ -38,7 +39,6 @@ import { loadCallHours } from '../data/availabilityStore';
 import { CALL_REMINDERS, callReminderById, emailTextOf, remindersOf, withEmailText, withReminderOn } from '../data/callReminders';
 import { callActivity } from '../data/callActivity';
 import { activityByDay } from '../data/sessionActivity';
-import { readMeetingLink } from '../data/callDetails';
 import { weekSummary } from '../utils/weeklyHours';
 import { todayIn } from '../utils/slots';
 import './OfferingsHome.css'; // panels and buttons, as on the 1:1 calls list
@@ -89,7 +89,6 @@ import './CallOverview.css';
 // call: the call as the 1:1 calls list shows it (buildProfileJson's service)
 // callAnswers: the call's own answers (its reminder switches and words, length)
 // hostName: the coach's name, for the email preview
-// meetingLink: their video link as saved, for the email preview
 // url: its booking link
 // tab: 'bookings' | 'emails' (Reminders, on Email) | 'whatsapp' (Reminders, on
 //      WhatsApp) | 'activity'; onTab(tab)
@@ -134,7 +133,6 @@ export default function CallOverview({
   call,
   callAnswers,
   hostName,
-  meetingLink,
   url,
   tab = 'bookings',
   onTab,
@@ -249,7 +247,6 @@ export default function CallOverview({
   };
 
   if (emailOpen) {
-    const link = readMeetingLink(meetingLink);
     return (
       <CallReminderEditor
         reminderId={emailOpen}
@@ -258,7 +255,6 @@ export default function CallOverview({
           title: call.title,
           durationMins: callAnswers?.callDuration,
           timeZone: loadCallHours(call.id).timeZone,
-          meetingLink: link.valid ? link.url : null,
         }}
         hostName={hostName}
         onApply={(text) => {
@@ -404,11 +400,8 @@ export default function CallOverview({
                 kind="call"
                 offering={`call:${call.id}`}
                 offeringName={call.title}
-                // Their meeting link, or the stand-in bookings get when none is set
-                links={{
-                  callId: call.id,
-                  meetingLink: readMeetingLink(meetingLink).valid ? readMeetingLink(meetingLink).url : DEFAULT_MEETING_LINK,
-                }}
+                // A sample Zoom link: each booking gets its own meeting
+                links={{ callId: call.id, meetingLink: SAMPLE_CALL_LINK }}
               />
             ) : (
               <CallEmails
@@ -566,11 +559,12 @@ function JoinAction({ booking, small = false }) {
       </a>
     ) : null;
   }
-  return booking.meetingLink ? (
-    <a className={`bk-btn bk-btn--primary ${size}`} href={booking.meetingLink} target="_blank" rel="noreferrer">
+  // The booking's Zoom meeting, as its host ("Ready to join?" first)
+  return (
+    <a className={`bk-btn bk-btn--primary ${size}`} href={callRoomHref(booking.id)} target="_blank" rel="noreferrer">
       <Video size={16} aria-hidden="true" /> Join call
     </a>
-  ) : null;
+  );
 }
 
 // ------------------------------------------------------------

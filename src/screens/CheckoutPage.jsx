@@ -5,7 +5,7 @@ import { matchZone } from '../data/timeZones';
 import { COUNTRY_CODES, GSTIN, HOLD_SECONDS, INDIAN_STATES, PAYMENT_METHODS, breakdown, money } from '../data/checkoutRules';
 import '../styles/storeTheme.css';
 import './CheckoutPage.css';
-import { getMyProfile, isMyCall, myMeetingLink, profileHrefFor } from '../data/myProfile';
+import { getMyProfile, isMyCall, profileHrefFor } from '../data/myProfile';
 import { canTakePayments } from '../data/payouts';
 import { createBooking } from '../data/bookingsStore';
 import { ANSWER_MAX, EXAMPLE_QUESTIONS, answersFor, checkAnswers, emptyAnswer } from '../data/callQuestions';
@@ -460,7 +460,6 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
             answers: answersFor(questions, replies), // the call's questions as asked, with their answers
             paid: price.isFree ? 0 : sums.total,
             currency,
-            meetingLink: myMeetingLink(),
           });
           // Couldn't save it (browser storage blocked): the mock carries on without it
           if (made) params.set('booking', made.id);

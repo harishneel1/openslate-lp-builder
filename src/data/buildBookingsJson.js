@@ -2,7 +2,8 @@ import { addDays, formatTime, todayIn, weekdayOf, zoned } from '../utils/slots';
 import { shortTime, timeLabel } from '../utils/weeklyHours';
 import { loadCallHours, loadDaysOff } from './availabilityStore';
 import { getMyProfile, MY_CALL_ID } from './myProfile';
-import { DEFAULT_MEETING_LINK, isActive } from './bookingsStore';
+import { isActive } from './bookingsStore';
+import { callJoinLink } from './callMeetings';
 import { inviteOf } from './inviteStatus';
 import { confirmOf } from './whatsappConfirm';
 import { zoneOptions } from './timeZones';
@@ -125,8 +126,9 @@ export function describeBooking(booking, zone, now) {
   const { date, mins } = onClock(booking.start, zone);
   return {
     ...booking,
-    // Video calls always have a link to join (older bookings saved none)
-    meetingLink: booking.format === 'phone' ? null : booking.meetingLink || DEFAULT_MEETING_LINK,
+    // A video call's own Zoom meeting, for the guest. Read from its id, so
+    // older bookings (saved with another room's link, or none) get one too.
+    meetingLink: booking.format === 'phone' ? null : callJoinLink(booking.id),
     date,
     from: mins,
     to: mins + Math.round((end - start) / MIN),

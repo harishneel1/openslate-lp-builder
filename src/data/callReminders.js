@@ -1,7 +1,7 @@
 import { fillIn, withoutEmptyParagraphs } from './reminders';
 import { addDays, formatTime, toInstant, todayIn, zoned } from '../utils/slots';
 import { dayLabels } from './buildBookingsJson';
-import { DEFAULT_MEETING_LINK } from './bookingsStore';
+import { SAMPLE_CALL_LINK } from './callMeetings';
 
 // ------------------------------------------------------------
 // A 1:1 call's reminder emails: three of them, to the person who booked.
@@ -388,10 +388,10 @@ export function buildReminderEmail(id, booking, hostName, fallbackZone, text = n
 // A made-up booking of a call, for the editor's preview and a test email:
 // Rohan (the student in the editor's examples), tomorrow at 4:00 pm on the
 // call's own clock.
-//   call: { title, durationMins, timeZone, meetingLink }
+//   call: { title, durationMins, timeZone }
 export const SAMPLE_GUEST = { name: 'Rohan Mehta', email: 'rohan@example.com', phone: '+91 98765 43210' };
 
-export function sampleBooking({ title, durationMins, timeZone, meetingLink }) {
+export function sampleBooking({ title, durationMins, timeZone }) {
   const zone = timeZone || 'Asia/Kolkata';
   const start = toInstant(addDays(todayIn(zone), 1), '16:00', zone);
   const length = Number(durationMins) || 30;
@@ -403,6 +403,6 @@ export function sampleBooking({ title, durationMins, timeZone, meetingLink }) {
     format: 'video',
     guest: SAMPLE_GUEST,
     guestTimeZone: zone,
-    meetingLink: meetingLink || DEFAULT_MEETING_LINK, // none set yet: the stand-in, as bookings get
+    meetingLink: SAMPLE_CALL_LINK, // each real booking gets its own Zoom meeting (callMeetings.js)
   };
 }

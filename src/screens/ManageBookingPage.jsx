@@ -92,7 +92,7 @@ function makeSample(serviceId) {
   const { service, durationMins } = buildBookingJson({ serviceId: id });
   const timeZone = getMyAvailability(id).schedule?.timeZone || 'Asia/Kolkata';
   return {
-    ...sampleBooking({ title: service?.title, durationMins, timeZone, meetingLink: null }),
+    ...sampleBooking({ title: service?.title, durationMins, timeZone }),
     id: SAMPLE_BOOKING_ID,
     serviceId: id,
     guest: { name: 'Priya Sharma', email: 'priya@example.com', phone: '+91 98765 43210' },

@@ -22,6 +22,10 @@ import {
 } from '../data/cloudStorage';
 import { isCancelled, webinarEnd, webinarStart, webinarWhen, zoomMeetingId } from '../data/webinar';
 import { classDay, classTime, dayOn, getBatch, nextClasses } from '../data/batches';
+import { getBooking, isActive } from '../data/bookingsStore';
+import { callMeetingId } from '../data/callMeetings';
+import { coachZone, exactDay } from '../data/buildBookingsJson';
+import { formatTime, zoned } from '../utils/slots';
 import { funnelName } from '../utils/funnelName';
 import { initials } from '../utils/initials';
 import { loadSaved } from '../utils/storage';
@@ -91,14 +95,41 @@ import './ZoomMeetingPage.css';
 // Batches have one meeting for all their classes. No recording for
 // classes in this round.
 //
-// webinarId: the saved webinar's id; or batchId: the batch's
+// A 1:1 video call opens here too, from Join call on its booking (the
+// Bookings page, its side panel, or the call's own page): the booking's
+// own Zoom meeting (data/callMeetings.js). It asks "Ready to join?" like
+// a webinar, with Record this call ticked, and its recording is kept
+// under the booking's id (data/recordings.js), as a session's is under
+// the webinar's. Only the coach sees it; the guest never gets it from us.
+// A cancelled booking's meeting is closed, as a cancelled session's is.
+//
+// webinarId: the saved webinar's id; or batchId: the batch's; or
+// bookingId: the 1:1 booking's
 // ------------------------------------------------------------
 
 // The meeting, whichever it's for:
-//   { kind: 'webinar' | 'batch', id, name, start, end (ms, or null),
-//     whenLine ('Sat 24 Oct, 7:00 pm IST' / 'Tomorrow, 6:30 am'), cancelled }
-// or null when it's gone
-function readMeeting(webinarId, batchId) {
+//   { kind: 'webinar' | 'batch' | 'call', id, name, start, end (ms, or null),
+//     whenLine ('Sat 24 Oct, 7:00 pm IST' / 'Tomorrow, 6:30 am'), cancelled,
+//     guest (a call's guest's first name) }
+// or null when it's gone (or a phone call, which has no meeting)
+function readMeeting(webinarId, batchId, bookingId) {
+  if (bookingId) {
+    const booking = getBooking(bookingId);
+    if (!booking || booking.format === 'phone') return null;
+    const start = Date.parse(booking.start);
+    const zone = coachZone();
+    const guest = String(booking.guest?.name ?? '').trim().split(/\s+/)[0] || 'Your guest';
+    return {
+      kind: 'call',
+      id: booking.id,
+      name: `${booking.title} with ${guest}`,
+      start,
+      end: Date.parse(booking.end),
+      whenLine: `${exactDay(zoned(start, zone).date)}, ${formatTime(start, zone)}`,
+      cancelled: !isActive(booking),
+      guest,
+    };
+  }
   if (batchId) {
     const batch = getBatch(batchId);
     if (!batch) return null;
@@ -144,7 +175,7 @@ function sessionLine(meeting, now) {
   const { start, end } = meeting;
   if (start === null) return { live: false, text: 'No date set' };
   if (now >= start && now < end) return { live: true, text: `Live ${elapsed(now - start)}` };
-  if (now >= end) return { live: false, text: meeting.kind === 'batch' ? 'Class over' : 'Session over' };
+  if (now >= end) return { live: false, text: { batch: 'Class over', call: 'Call over' }[meeting.kind] ?? 'Session over' };
   const mins = Math.ceil((start - now) / 60_000);
   if (mins <= 60) return { live: false, text: `Starts in ${mins} min` };
   return { live: false, text: `Starts ${meeting.whenLine ?? 'later'}` };
@@ -156,19 +187,23 @@ function closeTab() {
   setTimeout(() => window.location.assign(window.location.pathname), 150);
 }
 
-export default function ZoomMeetingPage({ webinarId, batchId = null }) {
-  const [webinar] = useState(() => readMeeting(webinarId, batchId));
+export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId = null }) {
+  const [webinar] = useState(() => readMeeting(webinarId, batchId, bookingId));
   const isClass = webinar?.kind === 'batch';
+  const isCall = webinar?.kind === 'call';
+  // What's recorded, and the id its recording is kept under (recordings.js)
+  const noun = isCall ? 'call' : 'session';
+  const recId = isCall ? bookingId : webinarId;
   const [now, setNow] = useState(() => Date.now());
   const [muted, setMuted] = useState(true);
   const [videoOn, setVideoOn] = useState(false);
   const [listOpen, setListOpen] = useState(false);
-  // Webinars start on "Ready to join?"; classes aren't recorded, so they go
-  // straight in. 'ready' | 'room' | 'left'
-  const [stage, setStage] = useState(() => (webinar?.kind === 'webinar' ? 'ready' : 'room'));
+  // Webinars and calls start on "Ready to join?"; classes aren't recorded,
+  // so they go straight in. 'ready' | 'room' | 'left'
+  const [stage, setStage] = useState(() => (webinar && !isClass ? 'ready' : 'room'));
   const left = stage === 'left';
-  // Record this session: what they chose last time here, ticked the first time
-  const [record, setRecord] = useState(() => recordChoiceOf(webinarId) ?? true);
+  // Record this session (or call): what they chose last time here, ticked the first time
+  const [record, setRecord] = useState(() => recordChoiceOf(recId) ?? true);
   // Whether this time in the room records: their choice, unless storage
   // was full when they joined. Set on Join meeting.
   const [recOn, setRecOn] = useState(false);
@@ -176,8 +211,8 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
   // Recording paused from the toolbar; never paused on joining
   const [paused, setPaused] = useState(false);
   const togglePause = () => {
-    if (paused) resumeRecording(webinarId);
-    else pauseRecording(webinarId);
+    if (paused) resumeRecording(recId);
+    else pauseRecording(recId);
     setPaused((p) => !p);
   };
 
@@ -196,16 +231,16 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
   // tab or going elsewhere stops it.
   useEffect(() => {
     if (!webinar || webinar.cancelled || stage !== 'room' || !recording) return undefined;
-    startSegment(webinarId);
-    const beat = setInterval(() => heartbeat(webinarId), HEARTBEAT_MS);
-    const stop = () => endSegment(webinarId);
+    startSegment(recId);
+    const beat = setInterval(() => heartbeat(recId), HEARTBEAT_MS);
+    const stop = () => endSegment(recId);
     window.addEventListener('pagehide', stop);
     return () => {
       clearInterval(beat);
       window.removeEventListener('pagehide', stop);
       stop();
     };
-  }, [webinar, webinarId, stage, recording]);
+  }, [webinar, recId, stage, recording]);
 
   if (!webinar) {
     return (
@@ -215,10 +250,13 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
           <p className="zm__message-text">
             {batchId
               ? 'Its class may have been deleted. Open it again from Live classes.'
-              : 'Its webinar may have been deleted. Open it again from your Webinars.'}
+              : bookingId
+                ? 'Its booking may have been deleted. Open it again from Bookings.'
+                : 'Its webinar may have been deleted. Open it again from your Webinars.'}
           </p>
           <a className="zm__primary" href={window.location.pathname}>
-            {batchId ? 'Go to Live classes' : 'Go to Webinars'} <ArrowRight size={16} aria-hidden="true" />
+            {batchId ? 'Go to Live classes' : bookingId ? 'Go to Bookings' : 'Go to Webinars'}{' '}
+            <ArrowRight size={16} aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -232,7 +270,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
         <div className="zm__message">
           <h1 className="zm__message-title">This meeting was cancelled</h1>
           <p className="zm__message-text">
-            The session{when ? ` on ${when.line}` : ''} was cancelled, so its meeting is closed and nobody can join.
+            The {noun}{when ? ` on ${when.line}` : ''} was cancelled, so its meeting is closed and nobody can join.
           </p>
           <div className="zm__message-actions">
             <button type="button" className="zm__secondary" onClick={closeTab}>
@@ -245,7 +283,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
   }
 
   const host = mockAccount.name;
-  const meetingId = zoomMeetingId(webinar.id);
+  const meetingId = isCall ? callMeetingId(webinar.id) : zoomMeetingId(webinar.id);
   const session = sessionLine(webinar, now);
   const start = webinar.start;
   const early = start !== null && now < start;
@@ -257,12 +295,13 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
         name={webinar.name}
         when={webinar.whenLine}
         early={early}
+        noun={noun}
         record={record}
         onRecord={setRecord}
         onJoin={({ full }) => {
           // Full: not recorded, and saved as blocked rather than as their
           // choice, so next time the box starts as they'd want it
-          setRecordChoice(webinarId, record && !full, Date.now(), { full: full && record });
+          setRecordChoice(recId, record && !full, Date.now(), { full: full && record });
           setRecOn(record && !full);
           setPaused(false);
           setStage('room');
@@ -278,20 +317,23 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
           <h1 className="zm__message-title">You left the meeting</h1>
           <p className="zm__message-text">
             {session.live
-              ? `Your ${isClass ? 'class' : 'webinar'} is still on. People who joined are waiting for you.`
+              ? isCall
+                ? `Your call is still on. ${webinar.guest} may be waiting for you.`
+                : `Your ${isClass ? 'class' : 'webinar'} is still on. People who joined are waiting for you.`
               : `Meeting ID ${meetingId}. You can come back to it any time.`}
           </p>
           {recording && (
             <p className="zm__message-text zm__message-rec">
-              Recording stopped. Rejoin with Record this session ticked and it carries on; otherwise you'll find it on
-              this session's Recording tab and in Cloud Storage, once Zoom has processed it.
+              {isCall
+                ? "Recording stopped. Rejoin with Record this call ticked and it carries on; otherwise you'll find it on this booking and in Cloud Storage, once Zoom has processed it."
+                : "Recording stopped. Rejoin with Record this session ticked and it carries on; otherwise you'll find it on this session's Recording tab and in Cloud Storage, once Zoom has processed it."}
             </p>
           )}
           {!isClass && !recording && (
-            <p className="zm__message-text zm__message-rec">This session wasn't recorded while you were in.</p>
+            <p className="zm__message-text zm__message-rec">This {noun} wasn't recorded while you were in.</p>
           )}
           <div className="zm__message-actions">
-            {/* A webinar asks about recording again; a class goes straight back in */}
+            {/* A webinar or call asks about recording again; a class goes straight back in */}
             <button type="button" className="zm__primary" onClick={() => setStage(isClass ? 'room' : 'ready')}>
               Rejoin
             </button>
@@ -341,8 +383,12 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
 
       {early && when && (
         <p className="zm__notice">
-          Your {isClass ? 'class' : 'webinar'} starts at {when.line.split(', ').at(-1)}.{' '}
-          {isClass ? 'Members can get in from 15 minutes before.' : 'People who signed up can get in from 15 minutes before.'}{' '}
+          Your {isClass ? 'class' : isCall ? 'call' : 'webinar'} starts at {when.line.split(', ').at(-1)}.{' '}
+          {isClass
+            ? 'Members can get in from 15 minutes before.'
+            : isCall
+              ? `${webinar.guest} can get in from 15 minutes before.`
+              : 'People who signed up can get in from 15 minutes before.'}{' '}
           Use the time to check your mic and camera.
         </p>
       )}
@@ -385,7 +431,9 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
                 {muted ? <MicOff size={15} aria-label="Muted" /> : <Mic size={15} aria-label="Unmuted" />}
               </li>
             </ul>
-            <p className="zm__panel-note">{isClass ? 'Members' : 'People who signed up'} show here as they join.</p>
+            <p className="zm__panel-note">
+              {isCall ? `${webinar.guest} shows here when they join.` : `${isClass ? 'Members' : 'People who signed up'} show here as they join.`}
+            </p>
           </aside>
         )}
       </main>
@@ -434,12 +482,13 @@ export default function ZoomMeetingPage({ webinarId, batchId = null }) {
 }
 
 // ---------- Ready to join? ----------
-// The one question before a webinar's room: record it or not. Ticked by
+// The one question before a webinar's (or a call's) room: record it or not. Ticked by
 // default. Under it, how full their free storage is, since a recording
 // counts toward it, and what an hour takes, so they can judge.
 // The storage figures are read once, when the screen opens.
 // onJoin({ full }): full says the box was locked because storage is full
-function JoinScreen({ name, when, early, record, onRecord, onJoin }) {
+// noun: 'session' or 'call', for its words
+function JoinScreen({ name, when, early, noun = 'session', record, onRecord, onJoin }) {
   const [usage] = useState(() => {
     const { funnels } = loadSaved();
     const webinars = (Array.isArray(funnels) ? funnels : []).filter((f) => f?.type === 'webinar');
@@ -472,7 +521,7 @@ function JoinScreen({ name, when, early, record, onRecord, onJoin }) {
               {ticked && <Check size={14} strokeWidth={3} />}
               {full && <Lock size={12} strokeWidth={2.5} />}
             </span>
-            <span className="zm-join__label">Record this session</span>
+            <span className="zm-join__label">Record this {noun}</span>
           </label>
 
           <div className="zm-join__storage" id="zm-join-storage">
@@ -482,7 +531,7 @@ function JoinScreen({ name, when, early, record, onRecord, onJoin }) {
               <p className="zm-join__line">
                 {ticked
                   ? 'Recordings use your free storage.'
-                  : 'This session won’t be recorded. To change that later, leave and join again.'}
+                  : `This ${noun} won’t be recorded. To change that later, leave and join again.`}
               </p>
             )}
             <div

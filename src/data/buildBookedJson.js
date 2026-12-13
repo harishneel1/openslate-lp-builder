@@ -2,7 +2,7 @@ import { buildProfileJson } from './buildProfileJson';
 import { getMockProfile } from './mockProfile';
 import { getMyProfile, isMyCall } from './myProfile';
 import { getBooking } from './bookingsStore';
-import { readMeetingLink } from './callDetails';
+import { callJoinLink } from './callMeetings';
 import { zoneOptions } from './timeZones';
 import { formatTime, zoned } from '../utils/slots';
 
@@ -15,15 +15,6 @@ import { formatTime, zoned } from '../utils/slots';
 //
 // Returns null when the call or the time can't be found.
 // ------------------------------------------------------------
-
-// A made-up but stable meeting code for the mock, e.g. 'kqm-rbtw-zpa'
-function mockMeetingCode(seed) {
-  let h = 0;
-  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const letters = 'abcdefghijkmnopqrstuvwxyz';
-  const pick = (n) => Array.from({ length: n }, (_, i) => letters[(h >>> (i * 2 + n)) % letters.length]).join('');
-  return `${pick(3)}-${pick(4)}-${pick(3)}`;
-}
 
 export function buildBookedJson({ serviceId, time, timeZone, profileState, bookingId = null }) {
   const mine = isMyCall(serviceId);
@@ -43,14 +34,11 @@ export function buildBookedJson({ serviceId, time, timeZone, profileState, booki
 
   const { name, firstName = name.split(' ')[0], initials, photo } = page.creator;
 
-  // Their own call: the link saved with the booking (their meeting link).
-  // Meera's demo calls: a made-up Meet link, as before.
+  // A video call's own Zoom meeting: the saved booking's, or, for Meera's
+  // demo calls, one made up from the call and its time
   const saved = mine ? getBooking(bookingId) : null;
-  const meetingLink = mine
-    ? (saved?.meetingLink ?? null)
-    : format === 'phone'
-      ? null
-      : `https://meet.google.com/${mockMeetingCode(`${serviceId}${ms}`)}`;
+  const meetingLink =
+    format === 'phone' ? null : mine ? (saved ? callJoinLink(saved.id) : null) : callJoinLink(`${serviceId}${ms}`);
 
   return {
     id: saved?.id ?? `booking-${serviceId}-${ms}`,
@@ -58,7 +46,7 @@ export function buildBookedJson({ serviceId, time, timeZone, profileState, booki
     service,
     format, // 'video' | 'phone'
     meetingLink, // null: a phone call (or, for a booking made before links were needed, none saved)
-    meetingProvider: meetingLink ? readMeetingLink(meetingLink).provider : null, // 'Zoom', ... or null
+    meetingProvider: meetingLink ? 'Zoom' : null, // every video call is on Zoom
     start: ms,
     end,
     weekday: part({ weekday: 'long' }),

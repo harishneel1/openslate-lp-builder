@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import InboxPreview from './InboxPreview';
 import { CALL_REMINDERS, buildReminderEmail, sendTime } from '../data/callReminders';
-import { DEFAULT_MEETING_LINK } from '../data/bookingsStore';
+import { SAMPLE_CALL_LINK } from '../data/callMeetings';
 import { loadCallHours } from '../data/availabilityStore';
-import { MY_CALL_ID, callAnswersOf, getMyProfile, loadAnswers, myCallIds, myMeetingLink } from '../data/myProfile';
+import { MY_CALL_ID, callAnswersOf, getMyProfile, loadAnswers, myCallIds } from '../data/myProfile';
 import { CALL_DEFAULTS } from '../data/callDetails';
 import { addDays, toInstant, todayIn } from '../utils/slots';
 import './ReminderPreview.css';
@@ -29,10 +29,10 @@ import './ReminderPreview.css';
 // call, so there's no Done: ✕ and Escape close it. A click outside
 // doesn't, so it isn't lost by a stray click.
 //
-// call: { title, durationMins, timeZone, meetingLink } as they are now:
+// call: { title, durationMins, timeZone } as they are now:
 //   from the call editor's draft, so an unsaved new name already shows
-//   (callForPreview builds it from saved answers). A missing link shows
-//   the stand-in one, as bookings get.
+//   (callForPreview builds it from saved answers). The join link is a
+//   sample Zoom one: each booking gets its own (callMeetings.js).
 // hostName: the coach's name; their saved one if left out
 // startWith: which email opens first ('dayBefore' or 'hourBefore')
 // onClose(): ✕ or Escape
@@ -41,7 +41,7 @@ import './ReminderPreview.css';
 const SAMPLE_GUEST = { name: 'Rohan Mehta', email: 'rohan@example.com', phone: '+91 98765 43210' };
 
 // A made-up booking of this call, so the email reads as it will
-function sampleBooking({ title, durationMins, timeZone, meetingLink }) {
+function sampleBooking({ title, durationMins, timeZone }) {
   const zone = timeZone || 'Asia/Kolkata';
   const start = toInstant(addDays(todayIn(zone), 1), '16:00', zone);
   const length = Number(durationMins) || CALL_DEFAULTS.callDuration;
@@ -53,7 +53,7 @@ function sampleBooking({ title, durationMins, timeZone, meetingLink }) {
     format: 'video', // every call is a video call (myProfile.js callService)
     guest: SAMPLE_GUEST,
     guestTimeZone: zone,
-    meetingLink: meetingLink || DEFAULT_MEETING_LINK,
+    meetingLink: SAMPLE_CALL_LINK,
   };
 }
 
@@ -64,7 +64,6 @@ export function callForPreview(answers, callId) {
     title: call.callTitle,
     durationMins: call.callDuration,
     timeZone: loadCallHours(callId).timeZone,
-    meetingLink: myMeetingLink(answers),
   };
 }
 

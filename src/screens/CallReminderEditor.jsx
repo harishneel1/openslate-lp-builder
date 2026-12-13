@@ -43,7 +43,7 @@ import './CallReminderEditor.css';
 //
 // reminderId: 'booked' (the confirmation) | 'dayBefore' | 'hourBefore' | 'fiveBefore'
 // value: the words to start from: { subject, body } (the call's draft)
-// call: { title, durationMins, timeZone, meetingLink } as in the draft,
+// call: { title, durationMins, timeZone } as in the draft,
 //       for the preview
 // hostName: the coach's name, for the preview
 // onApply({ subject, body }): the button (applyLabel)
