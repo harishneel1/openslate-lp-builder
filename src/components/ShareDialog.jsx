@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Check, Copy, MessageCircle, X } from 'lucide-react';
+import { Check, Copy, Mail, X } from 'lucide-react';
 import { useCopy } from '../screens/OfferingsHome';
 import { whatsappShareHref } from '../utils/whatsapp';
 import './ShareDialog.css';
@@ -19,18 +19,44 @@ import './ShareDialog.css';
 //
 //   [ localhost:5173/fix-the-vasthu-mistakes | Copy ]
 //
-// Only WhatsApp for now. APPS is the one place to add more (Telegram,
-// Email…): each takes the message and returns its link.
+// WhatsApp and Email. By default each opens its own picker (WhatsApp's
+// chats, a blank email); a 1:1 call sends straight to its one student.
 //
 // heading: the pop-up's title ('Share webinar')
 // name: what's being shared; meta: one line under it (date · price), optional
 // url: the link to share; message: the text the apps get (with the link in it)
+// note: a line under the link, optional ('No login needed to join.')
+// whatsapp: a ready wa.me link to one person, optional (else WhatsApp's picker)
+// email: { to, bcc, subject }, optional; null hides Email (nobody to send to)
 // onClose()
 // ------------------------------------------------------------
 
-const APPS = [{ id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, href: whatsappShareHref }];
+// WhatsApp's mark (Tabler's brand-whatsapp, MIT), white on its green circle
+function WhatsAppGlyph({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9l-5.05 .9" />
+      <path d="M9 10a.5 .5 0 0 0 1 0V9a.5 .5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0-1h-1a.5 .5 0 0 0 0 1" />
+    </svg>
+  );
+}
 
-export default function ShareDialog({ heading = 'Share', name, meta = null, url, message, onClose }) {
+const MailGlyph = ({ size = 26 }) => <Mail size={size} aria-hidden="true" />;
+
+function mailtoHref({ to = '', bcc = [], subject = '' } = {}, message) {
+  const query = [
+    bcc.length > 0 && `bcc=${encodeURIComponent(bcc.join(','))}`,
+    subject && `subject=${encodeURIComponent(subject)}`,
+    `body=${encodeURIComponent(String(message ?? ''))}`,
+  ].filter(Boolean);
+  return `mailto:${encodeURIComponent(to).replace(/%40/g, '@')}?${query.join('&')}`;
+}
+
+export default function ShareDialog({ heading = 'Share', name, meta = null, url, message, note = null, whatsapp = null, email, onClose }) {
+  const apps = [
+    { id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppGlyph, href: whatsapp ?? whatsappShareHref(message), external: true },
+    email !== null && { id: 'email', label: 'Email', icon: MailGlyph, href: mailtoHref({ subject: name, ...email }, message) },
+  ].filter(Boolean);
   const ref = useRef(null);
   const [copy, copyLink] = useCopy();
   const copied = copy === 'copied';
@@ -68,14 +94,13 @@ export default function ShareDialog({ heading = 'Share', name, meta = null, url,
       </div>
 
       <ul className="share-dialog__apps" aria-label="Share to">
-        {APPS.map(({ id, label, icon: Icon, href }) => (
+        {apps.map(({ id, label, icon: Icon, href, external }) => (
           <li key={id}>
             <a
               className={`share-dialog__app share-dialog__app--${id}`}
-              href={href(message)}
-              target="_blank"
-              rel="noopener"
-              aria-label={`Share on ${label} (opens in a new tab)`}
+              href={href}
+              {...(external ? { target: '_blank', rel: 'noopener' } : {})}
+              aria-label={external ? `Share on ${label} (opens in a new tab)` : `Share by ${label}`}
             >
               <span className="share-dialog__app-icon" aria-hidden="true">
                 <Icon size={26} />
@@ -86,7 +111,7 @@ export default function ShareDialog({ heading = 'Share', name, meta = null, url,
         ))}
       </ul>
 
-      <div className="share-dialog__link" role="group" aria-label="Landing page link">
+      <div className="share-dialog__link" role="group" aria-label="Link">
         <span className="share-dialog__url" title={url}>
           {shown}
         </span>
@@ -101,6 +126,7 @@ export default function ShareDialog({ heading = 'Share', name, meta = null, url,
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
+      {note && <p className="share-dialog__note">{note}</p>}
       <span className="share-dialog__sr" aria-live="polite">
         {copied && 'Link copied'}
       </span>

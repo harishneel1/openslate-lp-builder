@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarClock, CalendarX, Check, ChevronRight, Download, Link2, MessageCircle, Pencil, Plus, Search, Users, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, CalendarClock, CalendarX, Check, ChevronRight, Download, MessageCircle, Pencil, Plus, Search, Send, Users, X } from 'lucide-react';
 import RowMenu from '../components/RowMenu';
+import ShareDialog from '../components/ShareDialog';
 import PrototypeControls from '../components/PrototypeControls';
 import GuestInitials from '../components/GuestInitials';
 import ScheduleClassDialog from '../components/ScheduleClassDialog';
@@ -19,7 +20,6 @@ import ClassEmails from './ClassEmails';
 import { classReminderById, saveReminderOn } from '../data/classReminders';
 import { classOffDefaults } from '../data/whatsappMessages';
 import { appNow, onTestDateChange } from '../utils/testClock';
-import { copyText } from '../utils/copyText';
 import './OfferingsHome.css';
 import './CallOverview.css'; // the same head and tabs as a 1:1 call's page
 import './BookingsPage.css'; // initials (.bk-face)
@@ -33,10 +33,11 @@ import './BatchOverview.css';
 //
 //   [focus bar:  ← All classes ]   (App.jsx, from LiveClassesPage)
 //   Morning Yoga                              ┌──────────────────────┐
-//   [🔗 Copy Zoom link]                       │  the class's picture │
+//                                             │  the class's picture │
 //   ┌ 📅 Tue 24 Nov, 6:00–7:00 pm IST      ┐  │  (or the orange      │
 //   │ · Starts tomorrow                    │  │   cover with its     │
-//   │ Change time · Cancel  [Join as host] │  │   name)              │
+//   │ Change time · Cancel                 │
+//   │      [Share with students] [Join as host] │  │   name)              │
 //   └──────────────────────────────────────┘  │   [✎ Edit class]     │
 //                                             └──────────────────────┘
 //
@@ -141,6 +142,7 @@ export default function BatchOverview({
   classNotice = null,
 }) {
   const [version, setVersion] = useState(0); // bumped when students change
+  const headRef = usePictureBesideIntro();
   const [now, setNow] = useState(appNow);
   const [menuFor, setMenuFor] = useState(null); // the row whose ⋯ is open
   // Classes is the first tab: anything else from before (Members) opens it.
@@ -194,6 +196,14 @@ export default function BatchOverview({
     const ok = cancelClass(batch, c.id, { email: 0, whatsapp: 0 }, appNow());
     setScheduled(ok ? `The class on ${classDay(c.date, null)} is cancelled. No one was notified.` : 'That couldn’t be saved. Try again.');
   };
+  // Share with students: the Share pop-up (as webinars), for one class.
+  // The link is the class's one Zoom link, the same for every class; the
+  // coach just shares it from the class they have in mind.
+  const [sharing, setSharing] = useState(null);
+  const share = (c) => {
+    setMenuFor(null);
+    setSharing(c);
+  };
   const change = (c) => {
     setMenuFor(null);
     setScheduled(null);
@@ -210,12 +220,11 @@ export default function BatchOverview({
 
   return (
     <div className="oh cov bov">
-      {/* As a webinar's page: name, Copy Zoom link and the next class on
+      {/* As a webinar's page: name and the next class on
           the left; the class's picture, with Edit class, on the right */}
-      <header className="wd__head bov__head">
+      <header className="wd__head bov__head" ref={headRef}>
         <div className="wd__intro">
           <h1 className="wd__title">{batch.title}</h1>
-          <CopyZoomLink batch={batch} />
           <NextClassCard
             batch={batch}
             c={nextOn}
@@ -224,6 +233,7 @@ export default function BatchOverview({
             onSchedule={() => setScheduling({ c: null })}
             onChange={() => nextOn && change(nextOn)}
             onCancel={() => nextOn && cancel(nextOn)}
+            onShare={() => nextOn && share(nextOn)}
           />
         </div>
         <ClassPicture batch={batch} onEdit={onEdit} />
@@ -342,12 +352,29 @@ export default function BatchOverview({
                 onMenu={setMenuFor}
                 onChange={change}
                 onCancel={cancel}
+                onShare={share}
               />
             )}
           </div>
         )}
       </section>
 
+      {sharing && (
+        <ShareDialog
+          heading="Share with students"
+          name={batch.title}
+          meta={`${classDay(sharing.date, null)}, ${classTimeRange(sharing, batch)} ${zoneShort(batch.timeZone)}`}
+          url={`${window.location.origin}${classStudentHref(batch.id)}`}
+          message={`Here's the link to join ${batch.title} on ${classDay(sharing.date, null)}, ${classTimeRange(sharing, batch)} ${zoneShort(batch.timeZone)}:\n${window.location.origin}${classStudentHref(batch.id)}\n\nNo login needed, just open it a minute before.`}
+          note="Students join from this link. No login needed."
+          email={
+            students.some((p) => p.email)
+              ? { bcc: students.map((p) => p.email).filter(Boolean), subject: `Your link to join: ${batch.title}` }
+              : { subject: `Your link to join: ${batch.title}` }
+          }
+          onClose={() => setSharing(null)}
+        />
+      )}
       {cancelling && (
         <CancelClassDialog
           batch={batch}
@@ -545,44 +572,26 @@ function StudentRow({ student: s, showContracts }) {
   );
 }
 
-// ---------- Copy Zoom link: under the title, as a webinar's Copy link ----------
-// The class's one Zoom room (the same every class), for coaches who also
-// post it in their own groups: the students' way in (JoinMeetingPage),
-// never the host's. One click; "✓ Copied" for a moment.
-function CopyZoomLink({ batch }) {
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const copy = async () => {
-    const ok = await copyText(`${window.location.origin}${classStudentHref(batch.id)}`);
-    setFailed(!ok);
-    if (!ok) return;
-    setCopied(true);
-    window.clearTimeout(copy.t);
-    copy.t = window.setTimeout(() => setCopied(false), 3000);
-  };
-  return (
-    <div className="wd__actions">
-      <div className="wd__actions-row">
-        <button
-          type="button"
-          className={`wd__act wd__act--quiet ${copied ? 'wd__act--done' : ''}`}
-          onClick={copy}
-          aria-label={copied ? 'Zoom link copied' : 'Copy the class’s Zoom link'}
-        >
-          {copied ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
-          {copied ? 'Copied' : 'Copy Zoom link'}
-        </button>
-      </div>
-      <span className="oh__sr-only" aria-live="polite">
-        {copied && 'Zoom link copied'}
-      </span>
-      {failed && (
-        <p className="oh__copy-error wd__copy-error" role="alert">
-          Couldn’t copy. Use Join as host and copy the address from the browser.
-        </p>
-      )}
-    </div>
-  );
+// The picture is as tall as the left column (title + next class) and as
+// wide as 16:9 makes it, so the left column takes the rest of the row and
+// the next class's card ends a small gap from the picture. A longer title
+// that wraps makes the left column, and so the picture, taller.
+function usePictureBesideIntro() {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const head = ref.current;
+    const intro = head?.querySelector('.wd__intro');
+    if (!intro) return undefined;
+    const fit = () => {
+      const h = intro.getBoundingClientRect().height;
+      head.style.setProperty('--bov-pic-w', `${Math.round((h * 16) / 9)}px`);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(intro);
+    return () => ro.disconnect();
+  }, []);
+  return ref;
 }
 
 // ---------- The class's picture, with Edit class ----------
@@ -611,7 +620,7 @@ function ClassPicture({ batch, onEdit }) {
 // with Change time and Cancel this class (until it starts) and Join as
 // host, the one filled orange button on the page. Nothing coming up: a
 // quiet white card with + Schedule class.
-function NextClassCard({ batch, c, now, today, onSchedule, onChange, onCancel }) {
+function NextClassCard({ batch, c, now, today, onSchedule, onChange, onCancel, onShare }) {
   if (!c) {
     return (
       <section className="wd__next wd__next--none" aria-labelledby="bov-next-title">
@@ -639,17 +648,8 @@ function NextClassCard({ batch, c, now, today, onSchedule, onChange, onCancel })
           </span>
           <StartsIn c={c} now={now} batch={batch} />
         </div>
+        {/* Join as host first, then Share with students, then the links */}
         <span className="bov__next-actions">
-          {!live && (
-            <>
-              <button type="button" className="bov__link-btn" onClick={onChange}>
-                Change time
-              </button>
-              <button type="button" className="bov__link-btn" onClick={onCancel}>
-                Cancel this class
-              </button>
-            </>
-          )}
           <a
             className={`oh__add wb-row__start bov__start-class`}
             href={classMeetingHref(batch.id)}
@@ -660,6 +660,20 @@ function NextClassCard({ batch, c, now, today, onSchedule, onChange, onCancel })
             {state !== 'later' && <span className="wb-row__pulse" aria-hidden="true" />}
             Join as host
           </a>
+          {/* For them: their link (the Share pop-up); for you: Join as host */}
+          <button type="button" className="bov__share-btn" onClick={onShare}>
+            <Send size={16} aria-hidden="true" /> Share with students
+          </button>
+          {!live && (
+            <span className="bov__next-links">
+              <button type="button" className="bov__link-btn" onClick={onChange}>
+                Change time
+              </button>
+              <button type="button" className="bov__link-btn" onClick={onCancel}>
+                Cancel this class
+              </button>
+            </span>
+          )}
         </span>
       </div>
     </section>
@@ -708,7 +722,7 @@ const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(
 // Coming up first (soonest at the top), then the ones that are over
 // (latest first). The next one is the light-orange row with the only
 // orange badge. With GROUP_AT or more: Next up, Later · n, Ended · n (folded).
-function ClassesTable({ batch, upcoming, past, next, now, today, menuFor, onMenu, onChange, onCancel }) {
+function ClassesTable({ batch, upcoming, past, next, now, today, menuFor, onMenu, onChange, onCancel, onShare }) {
   const [endedOpen, setEndedOpen] = useState(false);
   const live = next ? classState(next, now) === 'live' : false;
   const later = upcoming.filter((c) => c !== next);
@@ -727,6 +741,7 @@ function ClassesTable({ batch, upcoming, past, next, now, today, menuFor, onMenu
       onMenu={(open) => onMenu(open ? c.id : null)}
       onChange={() => onChange(c)}
       onCancel={() => onCancel(c)}
+      onShare={() => onShare(c)}
     />
   );
 
@@ -789,7 +804,7 @@ function ClassesTable({ batch, upcoming, past, next, now, today, menuFor, onMenu
 
 // One class: its day and time, its status badge, and ⋯ (Change time,
 // Cancel this class) while it's still to come
-function ClassRow({ c, batch, today, now, isNext, past, menuOpen, onMenu, onChange, onCancel }) {
+function ClassRow({ c, batch, today, now, isNext, past, menuOpen, onMenu, onChange, onCancel, onShare }) {
   const cancelled = c.off?.kind === 'cancelled';
   const live = !cancelled && classState(c, now) === 'live';
   const label = cancelled ? 'Cancelled' : live ? 'Live now' : past ? 'Ended' : isNext ? 'Next up' : 'Scheduled';
@@ -810,15 +825,16 @@ function ClassRow({ c, batch, today, now, isNext, past, menuOpen, onMenu, onChan
           {cancelled && c.off.told?.email > 0 && <span className="bov-ct__told">{plural(c.off.told.email, 'student')} notified</span>}
         </span>
         <span className="bov-ct__menu">
-          {!past && !cancelled && !live && (
+          {!past && !cancelled && (
             <RowMenu
               title={`${day} class`}
               open={menuOpen}
               onOpenChange={onMenu}
               items={[
-                { label: 'Change time', icon: CalendarClock, onSelect: onChange },
-                { label: 'Cancel this class', icon: CalendarX, danger: true, onSelect: onCancel },
-              ]}
+                { label: 'Share with students', icon: Send, onSelect: onShare },
+                !live && { label: 'Change time', icon: CalendarClock, onSelect: onChange },
+                !live && { label: 'Cancel this class', icon: CalendarX, danger: true, onSelect: onCancel },
+              ].filter(Boolean)}
             />
           )}
         </span>

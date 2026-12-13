@@ -576,13 +576,14 @@
 }
 
 /* ---------- Header: as a webinar's (WebinarDetails.css .wd__head) ----------
-   Both columns start at the top. The left one is packed: title, Copy
-   Zoom link, then the card right under it (not pushed to the bottom, as
-   a webinar's is). The picture keeps its own 16:9 shape.
+   Both columns start at the top. The left one is the title, then the
+   next class's card, which grows to end level with the picture. The picture keeps its own 16:9 shape.
    One column on narrow screens, as a webinar's (max-width: 860px). */
 .bov__head {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); /* 60 / 40: the picture about as tall as the left column */
-  align-items: start;
+  /* The left column takes what the picture leaves, a 24px gutter between */
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  column-gap: 24px;
 }
 
 .bov__head .wd__intro {
@@ -593,13 +594,64 @@
   margin-top: 4px;
 }
 
+/* Share with students: white, beside the orange Join as host */
+.bov__share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid #e2e2e4;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.bov__share-btn:hover {
+  border-color: #c9c9ce;
+}
+
+.bov__share-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .bov-pic {
+  /* As tall as the left column (title + next class), never more: its own
+     height doesn't count (contain), so a longer title that wraps makes it
+     taller, and a short one smaller. Its width is 16:9 of that height,
+     measured in BatchOverview.jsx (usePictureBesideIntro). */
+  contain: size;
+  width: var(--bov-pic-w, 300px);
+  height: 100%;
   min-height: 0;
 }
 
+/* One column (as a webinar's): the picture under the card, at 16:9 */
+@media (max-width: 860px) {
+  .bov__head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bov-pic {
+    contain: none;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+  }
+
+  .bov-pic .bov-pic__view {
+    flex: none;
+    aspect-ratio: 16 / 9;
+  }
+}
+
 .bov-pic__view {
-  flex: none;
-  aspect-ratio: 16 / 9;
+  flex: 1;
 }
 
 .bov-pic__view .cvr {
@@ -864,4 +916,23 @@
 /* Link contracts: the list sits flat in the pop-up, without the dropdown shadow */
 .cpk__panel.bov-cc__pick {
   box-shadow: none;
+}
+
+
+/* The next class's actions, from the left: Join as host, Share with
+   students, then Change time and Cancel this class */
+.bov__head .bov__next-actions {
+  justify-content: flex-start;
+  gap: 10px 16px;
+}
+
+.bov__head .bov__next-actions .bov__share-btn {
+  margin-right: 4px;
+}
+
+/* Change time and Cancel this class stay together when the row wraps */
+.bov__next-links {
+  display: inline-flex;
+  gap: 16px;
+  white-space: nowrap;
 }

@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
-  Copy,
   HelpCircle,
   Info,
   Mail,
@@ -15,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Drawer from './Drawer';
+import ShareDialog from './ShareDialog';
 import GuestInitials from './GuestInitials';
 import { cancelBooking, rescheduleBooking } from '../data/bookingsStore';
 import { callRoomHref } from '../data/callMeetings';
@@ -146,27 +145,8 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
   const [view, setView] = useState('details');
   const [message, setMessage] = useState('');
   const [error, setError] = useState(null);
-  const [copied, setCopied] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
-  const shareRef = useRef(null);
-  // Share with student's menu closes on a click outside it, or Escape
-  useEffect(() => {
-    if (!shareOpen) return undefined;
-    const away = (e) => {
-      if (!shareRef.current?.contains(e.target)) setShareOpen(false);
-    };
-    const esc = (e) => {
-      if (e.key === 'Escape') setShareOpen(false);
-    };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [shareOpen]);
-  const copyTimer = useRef(null);
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  // Share with student: the Share pop-up (as webinars), with the student's own link
+  const [sharing, setSharing] = useState(false);
 
   // Where focus goes when the panel opens or switches view. Runs after the
   // Drawer has opened (a child's effects run first), so it wins over the
@@ -212,17 +192,7 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
   const soon = startsIn(Date.parse(booking.start), now);
   const whatsapp = whatsappHref(booking.guest?.phone, whatsappMessage(booking, zone, name));
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(booking.meetingLink);
-      setCopied(true);
-      setShareOpen(false);
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked: the link is on screen to copy by hand
-    }
-  };
+
 
   const show = (next) => {
     setView(next);
@@ -545,7 +515,23 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
     </div>
   );
 
+  const shareDialog = sharing && booking.meetingLink && (
+    <ShareDialog
+      heading={`Share with ${name}`}
+      name={booking.title}
+      meta={`${exactDay(booking.date)}, ${booking.time}`}
+      url={booking.meetingLink}
+      message={joinMessage(booking, zone, name)}
+      note="Their own link to join. No login needed."
+      whatsapp={whatsappHref(booking.guest?.phone, joinMessage(booking, zone, name))}
+      email={booking.guest?.email ? { to: booking.guest.email, subject: `Your link to join: ${booking.title}` } : null}
+      onClose={() => setSharing(false)}
+    />
+  );
+
   return (
+    <>
+    {shareDialog}
     <Drawer
       title={booking.guest?.name || 'Guest'}
       media={<GuestInitials name={booking.guest?.name} size="lg" />}
@@ -633,59 +619,9 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
                   </a>
                   {/* For the student: their own way in, no login. They already
                       have it from the booking and reminders; this is to send it again. */}
-                  <div className="bkd__share" ref={shareRef}>
-                    <button
-                      type="button"
-                      className="bk-btn bk-btn--secondary bkd__share-btn"
-                      onClick={() => setShareOpen((o) => !o)}
-                      aria-expanded={shareOpen}
-                      aria-haspopup="menu"
-                    >
-                      {copied ? (
-                        <>
-                          <Check size={16} aria-hidden="true" /> Link copied
-                        </>
-                      ) : (
-                        <>
-                          <Send size={16} aria-hidden="true" /> Share with student
-                          <ChevronDown size={16} aria-hidden="true" className="bkd__share-chevron" />
-                        </>
-                      )}
-                    </button>
-                    {shareOpen && (
-                      <div className="bkd__share-menu" role="menu">
-                        <p className="bkd__share-note">The student joins from this link. No login needed.</p>
-                        <button type="button" role="menuitem" className="bkd__share-item" onClick={copyLink}>
-                          <Copy size={16} aria-hidden="true" /> Copy link
-                        </button>
-                        {whatsappHref(booking.guest?.phone) && (
-                          <a
-                            role="menuitem"
-                            className="bkd__share-item"
-                            href={whatsappHref(booking.guest.phone, joinMessage(booking, zone, name))}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={() => setShareOpen(false)}
-                          >
-                            <WhatsAppIcon size={16} /> Send on WhatsApp
-                          </a>
-                        )}
-                        {booking.guest?.email && (
-                          <a
-                            role="menuitem"
-                            className="bkd__share-item"
-                            href={`mailto:${booking.guest.email}?subject=${encodeURIComponent(`Your link to join: ${booking.title}`)}&body=${encodeURIComponent(joinMessage(booking, zone, name))}`}
-                            onClick={() => setShareOpen(false)}
-                          >
-                            <Mail size={16} aria-hidden="true" /> Send by email
-                          </a>
-                        )}
-                      </div>
-                    )}
-                    <span className="bkd__sr" aria-live="polite">
-                      {copied ? 'Link copied' : ''}
-                    </span>
-                  </div>
+                  <button type="button" className="bk-btn bk-btn--secondary bkd__share-btn" onClick={() => setSharing(true)}>
+                    <Send size={16} aria-hidden="true" /> Share with student
+                  </button>
                 </>
               ) : null)}
 
@@ -883,6 +819,7 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
       )}
       </div>
     </Drawer>
+    </>
   );
 }
 

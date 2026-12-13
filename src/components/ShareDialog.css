@@ -111,6 +111,10 @@
   background: #25d366;
 }
 
+.share-dialog__app--email .share-dialog__app-icon {
+  background: #5b6b7f;
+}
+
 .share-dialog__app:hover .share-dialog__app-icon {
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
@@ -174,6 +178,12 @@
 .share-dialog__close:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.share-dialog__note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 .share-dialog__error {
