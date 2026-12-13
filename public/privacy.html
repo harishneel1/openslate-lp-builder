@@ -122,12 +122,19 @@
   .contact-card { padding: 20px 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
   .contact-card b { display: block; margin-bottom: 8px; color: var(--ink); }
   .contact-card p { margin: 0; font-size: 15px; line-height: 1.65; }
+  .contact-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 48px; }
+  .contact-option { display: flex; align-items: flex-start; gap: 12px; padding: 18px; color: var(--ink); text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 6px 20px rgba(20,20,20,.05); transition: transform .2s, box-shadow .2s; }
+  .contact-option:hover { color: var(--ink); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(20,20,20,.08); }
+  .co-ic { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+  .contact-option b { display: block; font-size: 16px; }
+  .contact-option small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+  .contact-option em { display: block; margin-top: 6px; font-size: 13px; font-style: normal; color: var(--muted); }
   .legal-foot { margin-top: 72px; padding-top: 0; }
   .legal-foot .final-word { margin-top: 24px; }
   @media (max-width: 700px) {
     .legal { padding-top: 24px; }
     .toc ol { columns: 1; }
-    .contact-grid { grid-template-columns: 1fr; }
+    .contact-grid, .contact-options { grid-template-columns: 1fr; }
     .prose h2 { font-size: 22px; }
     .prose td:first-child { width: auto; }
   }
@@ -366,8 +373,8 @@
         </div>
         <nav class="foot-links" aria-label="Footer">
           <div><b>Product</b><a href="/#how">What you can run</a><a href="/#book">Book a call</a><a href="/login">Log in</a></div>
-          <div><b>Company</b><a href="#">About</a><a href="#">Contact</a><a href="#">Careers</a></div>
-          <div><b>Legal</b><a href="/privacy" aria-current="page">Privacy Policy</a><a href="#">Terms of Use</a><a href="#">Refund Policy</a></div>
+          <div><b>Company</b><a href="#">About</a><a href="/contact.html">Contact</a><a href="#">Careers</a></div>
+          <div><b>Legal</b><a href="/privacy.html" aria-current="page">Privacy Policy</a><a href="/terms.html">Terms of Use</a><a href="/refunds.html">Refund Policy</a></div>
         </nav>
       </div>
       <div class="foot-bot">

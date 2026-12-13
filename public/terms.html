@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of Use | OpenSlate</title>
+<meta name="description" content="The terms for using OpenSlate, for Coaches and Learners: plans, fees, payouts, refunds, content rules and liability.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Change the accent here: logo dot, "wellness teachers", the "With OpenSlate" label */
+  :root { --accent: #c2560c; --accent-2: #f2a65a; --accent-3: #e86a8a; --ink: #141414; --body: #55555b; --muted: #6b6b6b; --bg: #fbfaf8; --line: #ececec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font-family: Poppins, system-ui, sans-serif;
+    /* sunrise glow behind the headline, fading out before the photos */
+    background:
+      radial-gradient(ellipse 680px 420px at 50% 8%, rgba(242,166,90,.30), transparent 70%),
+      radial-gradient(ellipse 520px 360px at 22% 30%, rgba(232,106,138,.10), transparent 70%),
+      radial-gradient(ellipse 560px 380px at 80% 26%, rgba(255,205,130,.20), transparent 70%),
+      linear-gradient(180deg, #fdf3ea 0, var(--bg) 820px) no-repeat,
+      var(--bg);
+    background-repeat: no-repeat; background-attachment: scroll; }
+  /* fine paper grain over the whole page, never blocks clicks */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .22; mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .32 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  a { color: var(--ink); } a:hover { color: #b4520c; }
+
+  /* Logo: a slate tile, then open·slate. On hover the dot stretches into a line joining the words */
+  .os-mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .os-mark:hover { color: var(--ink); }
+  .os-word { display: inline-flex; align-items: center; font-size: 25px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; }
+  .os-dot { display: inline-block; width: 7px; height: 7px; margin: 0 3px; border-radius: 999px; position: relative; top: -1px;
+    background-image: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 35%, var(--accent-3) 65%, var(--accent) 100%);
+    background-size: 300% 100%; background-position: 0% 50%;
+    transition: width .5s cubic-bezier(.2,.8,.2,1), margin .5s cubic-bezier(.2,.8,.2,1), background-position .9s ease, box-shadow .5s ease; }
+  .os-mark:hover .os-dot { width: 30px; margin: 0 6px; background-position: 100% 50%; box-shadow: 0 2px 10px rgba(194,86,12,.35); }
+  .os-tile { transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+  .os-mark:hover .os-tile { transform: rotate(-6deg); }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
+  header { padding-top: 20px; padding-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .nav { display: flex; align-items: center; gap: 8px; }
+  .nav a { padding: 12px 18px; font-size: 15px; font-weight: 500; text-decoration: none; border-radius: 999px; }
+  .btn-dark { color: #fff !important; background: var(--ink); font-weight: 600 !important; }
+  .btn-dark:hover { background: #333; }
+  .eyebrow { margin: 0; padding: 8px 14px; font-size: 14px; font-weight: 500; color: #b4520c; background: #fdf1e7; border-radius: 999px; }
+  @media (max-width: 760px) {
+    header { flex-wrap: nowrap; }
+    .nav { gap: 2px; }
+    .nav a { padding: 10px 12px; font-size: 14px; white-space: nowrap; }
+    .os-word { font-size: 19px; }
+    .nav a:not(.btn-dark) { padding: 10px 8px; }
+    .ticks li + li { border-left: 0; border-top: 1px solid var(--line); padding-left: 6px; }
+  }
+  /* ---------- Final call + footer ---------- */
+  .final { position: relative; overflow: hidden; margin-top: 24px; padding: 96px 28px 0; color: #fff; background: radial-gradient(ellipse 60% 70% at 85% 20%, rgba(242,140,60,.45), transparent 60%), radial-gradient(ellipse 50% 60% at 0% 100%, rgba(232,106,138,.18), transparent 60%), linear-gradient(180deg, #2a1a12, #1a110c 70%); }
+  .final-in { position: relative; z-index: 1; max-width: 1144px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; }
+  .final h2 { margin: 0 0 20px; font-size: clamp(38px, 5vw, 66px); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; }
+  .final h2 span { background: linear-gradient(90deg, #f2a65a, #ffcf8a 50%, #f08aa5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .final-copy p { margin: 0 0 32px; max-width: 560px; font-size: 18.5px; line-height: 1.6; color: #e6d6cb; }
+  .final-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+  .final-ctas a { display: inline-flex; align-items: center; gap: 10px; padding: 17px 30px; font-size: 16.5px; font-weight: 600; text-decoration: none; border-radius: 999px; transition: transform .2s, box-shadow .2s; }
+  .f-primary { color: #1a110c !important; background: linear-gradient(90deg, #f2a65a, #ffcf8a); box-shadow: 0 14px 34px rgba(242,140,60,.35); }
+  .f-primary:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(242,140,60,.45); }
+  .f-ghost { color: #fff !important; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.22); }
+  .f-ghost:hover { background: rgba(255,255,255,.12); }
+  .final-ticks { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 14.5px; color: #e6d6cb; }
+  .final-ticks li { display: flex; align-items: center; gap: 8px; }
+  .final-pic { position: relative; height: 460px; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.45), 0 0 120px rgba(242,140,60,.25); }
+  .final-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 30%; filter: saturate(1.1); }
+  .final-word { position: relative; z-index: 0; margin: 40px 0 -2vw; text-align: center; font-size: min(18vw, 280px); font-weight: 700; letter-spacing: -0.06em; line-height: .9; color: transparent; background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.01)); -webkit-background-clip: text; background-clip: text; user-select: none; }
+  .foot { position: relative; z-index: 1; max-width: 1144px; margin: 0 auto; padding: 48px 0 32px; border-top: 1px solid rgba(255,255,255,.1); }
+  .foot-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px; margin-bottom: 40px; }
+  .os-mark-light, .os-mark-light:hover { color: #fff; }
+  .foot-brand p { margin: 14px 0 0; font-size: 14.5px; color: #bfaea2; }
+  .foot-links { display: flex; gap: 64px; }
+  .foot-links div { display: flex; flex-direction: column; gap: 12px; }
+  .foot-links b { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #8f7d71; }
+  .foot-links a { font-size: 15px; color: #f1e6de; text-decoration: none; }
+  .foot-links a:hover { color: #f2a65a; }
+  .foot-bot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.08); font-size: 13.5px; color: #8f7d71; }
+  .foot-legal { font-weight: 600; color: #d8c8bc; }
+  .foot-social { display: flex; gap: 10px; }
+  .foot-social a { display: grid; place-items: center; width: 38px; height: 38px; color: #f1e6de; background: rgba(255,255,255,.06); border-radius: 12px; }
+  .foot-social a:hover { color: #1a110c; background: #f2a65a; }
+  @media (max-width: 900px) {
+    .final { padding: 64px 20px 0; }
+    .final-in { grid-template-columns: 1fr; gap: 36px; }
+    .final-pic { height: 340px; order: -1; }
+    .foot-links { gap: 32px; flex-wrap: wrap; }
+  }
+
+  /* ---------- Legal pages ---------- */
+  .legal { max-width: 820px; padding-top: 48px; padding-bottom: 24px; }
+  .legal-head { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 36px; }
+  .legal-head h1 { margin: 0; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; font-weight: 700; letter-spacing: -0.035em; }
+  .legal-date { margin: 0; font-size: 15px; color: var(--muted); }
+  .toc { margin-bottom: 48px; padding: 22px 26px; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 6px 20px rgba(20,20,20,.05); }
+  .toc b { display: block; margin-bottom: 10px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .toc ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 32px; font-size: 14.5px; line-height: 1.9; }
+  .toc a { text-decoration: none; color: var(--ink); }
+  .toc a:hover { color: var(--accent); }
+  .prose { font-size: 16px; line-height: 1.75; color: var(--body); }
+  .prose section { scroll-margin-top: 24px; padding-bottom: 12px; }
+  .prose h2 { margin: 44px 0 14px; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .prose section:first-child h2 { margin-top: 0; }
+  .prose h3 { margin: 28px 0 8px; font-size: 18px; font-weight: 600; color: var(--ink); }
+  .prose p { margin: 0 0 14px; }
+  .prose ul { margin: 0 0 16px; padding-left: 22px; }
+  .prose li { margin-bottom: 8px; }
+  .prose li::marker { color: var(--accent); }
+  .prose strong { color: var(--ink); font-weight: 600; }
+  .prose a { color: var(--accent); text-underline-offset: 3px; }
+  .table-wrap { margin: 8px 0 20px; overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+  .prose table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.6; }
+  .prose th { padding: 12px 16px; text-align: left; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: #faf6f2; border-bottom: 1px solid var(--line); }
+  .prose td { padding: 14px 16px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .prose tr:last-child td { border-bottom: 0; }
+  .prose td:first-child { width: 32%; font-weight: 600; color: var(--ink); }
+  .callout { padding: 16px 20px; color: var(--ink); background: #fdf1e7; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; }
+  .contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+  .contact-card { padding: 20px 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+  .contact-card b { display: block; margin-bottom: 8px; color: var(--ink); }
+  .contact-card p { margin: 0; font-size: 15px; line-height: 1.65; }
+  .contact-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 48px; }
+  .contact-option { display: flex; align-items: flex-start; gap: 12px; padding: 18px; color: var(--ink); text-decoration: none; background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 6px 20px rgba(20,20,20,.05); transition: transform .2s, box-shadow .2s; }
+  .contact-option:hover { color: var(--ink); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(20,20,20,.08); }
+  .co-ic { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+  .contact-option b { display: block; font-size: 16px; }
+  .contact-option small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+  .contact-option em { display: block; margin-top: 6px; font-size: 13px; font-style: normal; color: var(--muted); }
+  .legal-foot { margin-top: 72px; padding-top: 0; }
+  .legal-foot .final-word { margin-top: 24px; }
+  @media (max-width: 700px) {
+    .legal { padding-top: 24px; }
+    .toc ol { columns: 1; }
+    .contact-grid, .contact-options { grid-template-columns: 1fr; }
+    .prose h2 { font-size: 22px; }
+    .prose td:first-child { width: auto; }
+  }
+</style>
+</head>
+<body>
+  <header class="wrap">
+    <a href="/" class="os-mark" aria-label="OpenSlate home">
+      <svg class="os-tile" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#141414"/><circle cx="15" cy="18" r="7" fill="none" stroke="#fff" stroke-width="3.2"/><circle cx="24.5" cy="9.5" r="3.6" style="fill: var(--accent)"/></svg>
+      <span class="os-word"><span>open</span><span class="os-dot" aria-hidden="true"></span><span>slate</span></span>
+    </a>
+    <nav class="nav" aria-label="Account">
+      <a href="/login">Log in</a>
+      <a href="/#book" class="btn-dark">Book a call</a>
+    </nav>
+  </header>
+
+  <main class="wrap legal">
+    <div class="legal-head">
+      <p class="eyebrow">Legal</p>
+      <h1>Terms of Use</h1>
+      <p class="legal-date">Effective date: 13 December 2026</p>
+    </div>
+
+    <nav class="toc" aria-label="On this page">
+      <b>On this page</b>
+      <ol>
+        <li><a href="#about">About these terms</a></li>
+        <li><a href="#accounts">Accounts and eligibility</a></li>
+        <li><a href="#plans">Plans and fees</a></li>
+        <li><a href="#payments">Payments and payouts</a></li>
+        <li><a href="#invoices">Invoices and taxes</a></li>
+        <li><a href="#refunds">Refunds</a></li>
+        <li><a href="#coach-rules">Coach responsibilities and content rules</a></li>
+        <li><a href="#learners">For Learners</a></li>
+        <li><a href="#ownership">Content ownership</a></li>
+        <li><a href="#branding">Branding and custom domains</a></li>
+        <li><a href="#third-party">Third-party services</a></li>
+        <li><a href="#termination">Suspension and termination</a></li>
+        <li><a href="#liability">Disclaimers, liability and indemnity</a></li>
+        <li><a href="#law">Law, disputes, changes and contact</a></li>
+      </ol>
+    </nav>
+
+    <article class="prose">
+      <section id="about">
+        <h2>1. About these terms</h2>
+        <p>These Terms of Use ("<strong>Terms</strong>") govern your use of OpenSlate, including openslate.ai, app.openslate.ai and every Coach site that runs on OpenSlate. OpenSlate is operated by <strong>NucleusHQ Tech (India) Private Limited</strong> ("<strong>OpenSlate</strong>", "<strong>we</strong>", "<strong>us</strong>"), a company registered in India (CIN U62011TZ2023PTC029871) at 35/1, 35/2, K G Layout, K K Pudur, Sanganoor, Kuppakonanpudur, Coimbatore North, Coimbatore 641038, Tamil Nadu.</p>
+        <p>OpenSlate lets coaches, teachers and creators ("<strong>Coaches</strong>") run webinars, live batches, courses, communities and one-on-one sessions, and get paid. People who buy from or attend sessions with a Coach are "<strong>Learners</strong>".</p>
+        <p>By creating an account, buying from a Coach, or otherwise using OpenSlate, you agree to these Terms and to our <a href="/privacy.html">Privacy Policy</a>. If you don't agree, don't use OpenSlate.</p>
+      </section>
+
+      <section id="accounts">
+        <h2>2. Accounts and eligibility</h2>
+        <ul>
+          <li>You must be at least 18 years old and able to enter a binding contract under Indian law to use OpenSlate.</li>
+          <li><strong>Coaches</strong> must give accurate details when signing up, including the business and KYC documents we ask for, and keep them up to date. If you sign up on behalf of a business, you confirm you are authorised to bind it to these Terms.</li>
+          <li><strong>Learners</strong> usually don't need an OpenSlate account. If you log in to access a course, these Terms apply to that login.</li>
+          <li>You are responsible for keeping your login details safe and for everything done through your account. Tell us at <a href="mailto:harish@openslate.ai">harish@openslate.ai</a> straight away if you think someone else has accessed it.</li>
+        </ul>
+      </section>
+
+      <section id="plans">
+        <h2>3. Plans and fees</h2>
+        <p>OpenSlate offers a free plan and paid plans billed monthly or yearly. The features, plan price and platform fee for each plan are shown on our pricing page.</p>
+        <ul>
+          <li><strong>Platform fee:</strong> on every sale a Coach makes through OpenSlate, we keep a platform fee of 10% of the sale amount on the free plan, and 7.5% or 5% on paid plans, depending on the plan.</li>
+          <li><strong>Payment processing charges:</strong> Razorpay's charges for processing each payment are deducted in addition to the platform fee.</li>
+          <li><strong>Plan fees:</strong> paid plans are billed in advance for the monthly or yearly period chosen. Billing, renewal, cancellation and any refund terms for plan fees are as shown on the pricing page when you buy.</li>
+          <li><strong>Taxes:</strong> all fees exclude GST, which is added where it applies.</li>
+          <li><strong>Changes:</strong> we may change plan prices or platform fees. We'll tell Coaches at least 30 days before a change takes effect. A change in plan price applies from your next billing period.</li>
+        </ul>
+      </section>
+
+      <section id="payments">
+        <h2>4. Payments and payouts</h2>
+        <ul>
+          <li><strong>How payments work:</strong> Learners pay through Razorpay. Payments are collected through OpenSlate's Razorpay account using Razorpay Route, and OpenSlate receives the money as the Coach's collection agent. A Learner's payment counts as paid to the Coach once Razorpay confirms it.</li>
+          <li><strong>Payouts:</strong> we transfer each sale to the Coach's linked bank account after deducting the platform fee, Razorpay's charges and any taxes we must withhold. Payouts usually reach Coaches within 3 to 4 working days of the sale. Bank holidays, Razorpay delays and KYC checks can make this longer.</li>
+          <li><strong>KYC:</strong> payouts start only after the Coach completes Razorpay's KYC and links a bank account in their own or their business's name.</li>
+          <li><strong>Holds:</strong> we may hold a payout while we look into suspected fraud, a high number of refunds or chargebacks, a breach of these Terms, or a legal or regulatory request.</li>
+          <li><strong>Chargebacks and refunds:</strong> if a Learner's payment is refunded or reversed by their bank, the amount, and any related charges, comes out of the Coach's balance or future payouts. If the balance isn't enough, the Coach must repay us on request.</li>
+          <li><strong>Mistakes:</strong> if we pay a Coach too much by mistake, we may recover it from future payouts.</li>
+        </ul>
+      </section>
+
+      <section id="invoices">
+        <h2>5. Invoices and taxes</h2>
+        <ul>
+          <li><strong>The Coach is the seller.</strong> When a Learner buys from a Coach, the contract of sale is between the Learner and the Coach. OpenSlate is not the seller.</li>
+          <li><strong>Learner invoices:</strong> OpenSlate automatically generates and emails an invoice to the Learner on the Coach's behalf, in the Coach's name and using the business and GST details the Coach gives us. Coaches must keep these details accurate.</li>
+          <li><strong>Coach's taxes:</strong> each Coach is responsible for registering for, charging and paying any GST and income tax on their own sales, and for filing their own returns.</li>
+          <li><strong>OpenSlate's fees:</strong> OpenSlate issues its own tax invoice to the Coach for the platform fee and any plan fee, with GST added.</li>
+          <li><strong>Tax we must collect:</strong> as an e-commerce operator, OpenSlate collects GST TCS under section 52 of the CGST Act and deducts income-tax TDS under section 194-O of the Income-tax Act on Coaches' sales, at the rates the law sets. These amounts are deducted from payouts, paid to the government, and reported against the Coach's GSTIN and PAN, so Coaches can claim credit for them. We provide the statements and certificates the law requires.</li>
+        </ul>
+      </section>
+
+      <section id="refunds">
+        <h2>6. Refunds</h2>
+        <ul>
+          <li>Each Coach sets their own refund terms for what they sell, and must show them to Learners before purchase.</li>
+          <li>Coaches decide whether to approve a Learner's refund request. OpenSlate processes approved refunds through Razorpay on the Coach's instruction.</li>
+          <li>Refunded amounts come out of the Coach's balance or future payouts, as described in <a href="#payments">section 4</a>. Razorpay's processing charges on the original payment may not be returned.</li>
+          <li>OpenSlate may issue a refund without the Coach's approval where the law, Razorpay or a bank requires it, or where a Coach has not delivered what was sold.</li>
+        </ul>
+        <p>More detail is in our <a href="/refunds.html">Refund Policy</a>.</p>
+      </section>
+
+      <section id="coach-rules">
+        <h2>7. Coach responsibilities and content rules</h2>
+        <p>Coaches are responsible for what they teach and sell on OpenSlate. Each Coach must:</p>
+        <ul>
+          <li>Deliver what they sell, as described, on the dates promised.</li>
+          <li>Describe their programmes honestly, including price, duration, what is included and their refund terms.</li>
+          <li>Have the rights to everything they upload, including videos, music, images and course material.</li>
+          <li>Follow the law, including consumer protection, data protection and advertising rules, and use Learner data only as our <a href="/privacy.html">Privacy Policy</a> and the law allow.</li>
+        </ul>
+        <p>Coaches must not use OpenSlate to sell or share content that:</p>
+        <ul>
+          <li>Is illegal, fraudulent, or a pyramid, chain or get-rich-quick scheme.</li>
+          <li>Infringes anyone's copyright, trademark or other rights, including pirated courses.</li>
+          <li>Is sexually explicit, hateful, harassing, violent or harmful to children.</li>
+          <li>Promotes weapons, drugs, gambling or other regulated goods without the licences the law requires.</li>
+          <li>Contains malware or tries to break into or overload OpenSlate.</li>
+        </ul>
+        <p class="callout"><strong>Health and wellness.</strong> Many Coaches teach yoga, meditation, fitness, nutrition and similar practices. Coaches must not claim that their programmes diagnose, treat, cure or prevent any disease or medical condition, or tell Learners to stop medical treatment. Coaches who give health-related guidance must have any qualifications the law requires and must tell Learners to consult a doctor before starting a physical or dietary programme. OpenSlate does not check Coaches' qualifications or the accuracy of their content.</p>
+      </section>
+
+      <section id="learners">
+        <h2>8. For Learners</h2>
+        <ul>
+          <li>When you buy a course, webinar seat, batch or session, you are buying from the Coach, not from OpenSlate. The Coach is responsible for delivering it and for its content and quality.</li>
+          <li>Wellness programmes are for general education and well-being. They are not medical advice. Talk to a doctor before starting any physical or dietary programme, especially if you have a health condition, are pregnant or are injured. You take part at your own risk.</li>
+          <li>Access to what you buy is for your personal use only. Don't share your login, or copy, record or resell a Coach's content.</li>
+          <li>For questions about a purchase or a refund, contact the Coach first. If you can't resolve it, email <a href="mailto:harish@openslate.ai">harish@openslate.ai</a>.</li>
+        </ul>
+      </section>
+
+      <section id="ownership">
+        <h2>9. Content ownership</h2>
+        <ul>
+          <li><strong>Coaches own their content.</strong> Everything a Coach uploads or creates on OpenSlate stays theirs.</li>
+          <li><strong>Licence to OpenSlate:</strong> Coaches give OpenSlate a non-exclusive, worldwide, royalty-free licence to host, store, copy, process, display and deliver their content, only as needed to run OpenSlate and provide the Coach's programmes to Learners. This licence ends when the content is deleted, except for copies we must keep by law or that remain in backups for a limited time.</li>
+          <li><strong>OpenSlate owns the platform.</strong> The OpenSlate software, design, name and logo belong to us. You may not copy, reverse engineer or resell OpenSlate, or use our name or logo without our written permission.</li>
+          <li><strong>AI-drafted content:</strong> content that OpenSlate's AI features draft for a Coach belongs to the Coach. The Coach should review it before publishing and is responsible for it.</li>
+          <li><strong>Copyright complaints:</strong> if you believe content on OpenSlate infringes your rights, email <a href="mailto:harish@openslate.ai">harish@openslate.ai</a> with details. We may remove the content and tell the Coach.</li>
+        </ul>
+      </section>
+
+      <section id="branding">
+        <h2>10. Branding and custom domains</h2>
+        <ul>
+          <li>On paid plans, Coaches can use their own logo, theme and domain, and remove OpenSlate branding from their site. On the free plan, Coach sites may show OpenSlate branding.</li>
+          <li>Coaches who connect their own domain must own it or have the right to use it, and are responsible for keeping it registered and its settings correct.</li>
+          <li>Even on a white-label site, OpenSlate's Terms and Privacy Policy still apply, and payment pages, receipts and some messages may name OpenSlate or NucleusHQ Tech (India) Private Limited, as Razorpay and the law require.</li>
+          <li>We will only show a Coach's name, logo or content as an example on our website or in our marketing with the Coach's permission.</li>
+        </ul>
+      </section>
+
+      <section id="third-party">
+        <h2>11. Third-party services</h2>
+        <p>OpenSlate works with other companies' services, including Razorpay (payments), Zoom (live sessions), Google (Calendar and Meet), AiSensy and WhatsApp (messages), and SendGrid (email). Using those features may also mean agreeing to those companies' own terms. We are not responsible for outages, changes or errors in services we don't control, but we will work to limit the impact on you.</p>
+      </section>
+
+      <section id="termination">
+        <h2>12. Suspension and termination</h2>
+        <ul>
+          <li><strong>By you:</strong> Coaches can stop using OpenSlate and delete their account at any time from their settings. Deleted accounts can be restored for 30 days, then are permanently deleted, as described in our <a href="/privacy.html">Privacy Policy</a>.</li>
+          <li><strong>By us:</strong> we may suspend or close an account, remove content, or hold payouts if a Coach breaks these Terms, puts Learners or OpenSlate at risk, receives a high number of valid complaints or chargebacks, or if the law requires it. Where we can, we'll warn you first and give you a chance to fix the problem.</li>
+          <li><strong>What happens after:</strong> money owed to a Coach for delivered sales is paid out, minus refunds, chargebacks, fees and amounts owed to us. Before closing an account, Coaches should arrange how Learners who already paid will get what they bought, or refund them. Sections 4 to 6, 9, 13 and 14 continue to apply after an account closes.</li>
+        </ul>
+      </section>
+
+      <section id="liability">
+        <h2>13. Disclaimers, liability and indemnity</h2>
+        <ul>
+          <li><strong>Disclaimer:</strong> OpenSlate is provided "as is" and "as available". We work to keep it running and secure, but we don't promise it will be uninterrupted, error-free, or that it will bring Coaches a particular number of Learners or amount of income.</li>
+          <li><strong>Limit on our liability:</strong> to the extent the law allows, OpenSlate is not liable for indirect or consequential losses, such as lost profits, lost data or lost business. Our total liability to a Coach for all claims relating to OpenSlate is limited to the plan fees and platform fees that Coach paid us in the 12 months before the claim. Our total liability to a Learner is limited to the amount the Learner paid for the purchase the claim relates to.</li>
+          <li><strong>Nothing excluded by law:</strong> nothing in these Terms limits liability that cannot be limited under Indian law, such as liability for fraud.</li>
+          <li><strong>Indemnity:</strong> Coaches agree to compensate OpenSlate for claims, losses, fines and reasonable legal costs that arise from their content, their programmes, their dealings with Learners, their taxes, or their breach of these Terms or the law.</li>
+        </ul>
+      </section>
+
+      <section id="law">
+        <h2>14. Law, disputes, changes and contact</h2>
+        <ul>
+          <li><strong>Governing law:</strong> these Terms are governed by the laws of India.</li>
+          <li><strong>Disputes:</strong> if you have a complaint, email us first and we'll try to resolve it within 30 days. If we can't, the courts in Coimbatore, Tamil Nadu have exclusive jurisdiction. This does not take away any right a Learner has as a consumer to go to a consumer commission.</li>
+          <li><strong>Changes:</strong> we may update these Terms. We'll post the new version here with a new effective date and tell Coaches by email or in the app at least 15 days before significant changes take effect. Continuing to use OpenSlate after that means you accept the new Terms.</li>
+          <li><strong>General:</strong> if any part of these Terms can't be enforced, the rest still applies. Not enforcing a right straight away doesn't mean we give it up. Coaches may not transfer their account or these Terms without our permission.</li>
+        </ul>
+        <div class="contact-grid">
+          <div class="contact-card">
+            <b>Grievance Officer</b>
+            <p>Harish B<br>NucleusHQ Tech (India) Private Limited<br><a href="mailto:harish@openslate.ai">harish@openslate.ai</a></p>
+          </div>
+          <div class="contact-card">
+            <b>Contact us</b>
+            <p>NucleusHQ Tech (India) Private Limited<br>35/1, 35/2, K G Layout, K K Pudur, Sanganoor, Kuppakonanpudur, Coimbatore North, Coimbatore 641038, Tamil Nadu, India<br><a href="mailto:harish@openslate.ai">harish@openslate.ai</a></p>
+          </div>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <section class="final legal-foot">
+    <div class="final-word" aria-hidden="true">openslate</div>
+
+    <footer class="foot">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <a href="/" class="os-mark os-mark-light" aria-label="OpenSlate home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#fff"/><circle cx="15" cy="18" r="7" fill="none" stroke="#141414" stroke-width="3.2"/><circle cx="24.5" cy="9.5" r="3.6" style="fill: var(--accent)"/></svg><span class="os-word"><span>open</span><span class="os-dot" aria-hidden="true"></span><span>slate</span></span></a>
+          <p>The all-in-one platform for wellness teachers.</p>
+        </div>
+        <nav class="foot-links" aria-label="Footer">
+          <div><b>Product</b><a href="/#how">What you can run</a><a href="/#book">Book a call</a><a href="/login">Log in</a></div>
+          <div><b>Company</b><a href="#">About</a><a href="/contact.html">Contact</a><a href="#">Careers</a></div>
+          <div><b>Legal</b><a href="/privacy.html">Privacy Policy</a><a href="/terms.html" aria-current="page">Terms of Use</a><a href="/refunds.html">Refund Policy</a></div>
+        </nav>
+      </div>
+      <div class="foot-bot">
+        <span>© 2026 OpenSlate. A product of <b class="foot-legal">NucleusHQ Tech (India) Private Limited</b>.</span>
+        <span class="foot-social">
+          <a href="#" aria-label="Instagram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>
+          <a href="#" aria-label="YouTube"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M22 8.2a3 3 0 0 0-2.1-2.1C18 5.6 12 5.6 12 5.6s-6 0-7.9.5A3 3 0 0 0 2 8.2 31 31 0 0 0 1.6 12 31 31 0 0 0 2 15.8a3 3 0 0 0 2.1 2.1c1.9.5 7.9.5 7.9.5s6 0 7.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .4-3.8 31 31 0 0 0-.4-3.8zM10 15V9l5.2 3z"/></svg></a>
+          <a href="#" aria-label="LinkedIn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6V21h-4v-5.2c0-1.2 0-2.9-1.8-2.9s-2 1.4-2 2.8V21h-4z"/></svg></a>
+        </span>
+      </div>
+    </footer>
+  </section>
+</body>
+</html>
