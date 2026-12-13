@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Clock, Globe, Lock } from 'lucide-react';
 import { lengthLabel, webinarPrice, webinarWhen } from '../../data/webinar';
 import { mockAccount } from '../../data/myPage';
-import { COUNTRY_CODES } from '../../data/checkoutRules';
 import { initials } from '../../utils/initials';
 import { linkedContractMoney, moneyExact } from '../../data/contractCheckout';
 import { contractOf } from '../../data/mockServices';
@@ -12,6 +11,9 @@ import { QuestionField } from '../../screens/CheckoutPage';
 import { useStudentBrand } from '../../data/branding';
 import { recordCouponUse } from '../../data/coupons';
 import CouponBox from '../CouponBox';
+import VerifiedContact, { EMPTY_CONTACT, checkContact, contactNote, contactPhone, contactReady } from '../VerifiedContact';
+import CheckoutTestControls from '../CheckoutTestControls';
+import { linkBuyer } from '../../data/buyerIdentity';
 import '../../styles/storeTheme.css';
 import '../../screens/CheckoutPage.css'; // the same look as every OpenSlate checkout
 import './SignupDesign.css';
@@ -41,22 +43,13 @@ import './SignupDesign.css';
 // as before.
 // ------------------------------------------------------------
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-// The details as typed → an error per field, or {} when they're fine
-function checkDetails({ name, email, phone }) {
-  const errors = {};
-  if (!name.trim()) errors.name = 'Enter your name.';
-  if (!EMAIL.test(email.trim())) errors.email = 'Enter an email like name@gmail.com.';
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length < 7 || digits.length > 15) errors.phone = 'Enter your phone number.';
-  return errors;
-}
-
 export default function SignupDesign({ answers, contract: rawContract = null, onRegister = null }) {
   const brand = useStudentBrand();
   const live = Boolean(onRegister);
-  const [form, setForm] = useState({ name: '', email: '', code: COUNTRY_CODES[0]?.code ?? '+91', phone: '' });
+  // Their details: phone first, with a code by SMS, then name and email
+  // (VerifiedContact.jsx). A preview shows every field at once.
+  const [contact, setContact] = useState(EMPTY_CONTACT);
+  const ready = !live || contactReady(contact);
   const [errors, setErrors] = useState({});
   const [replies, setReplies] = useState({}); // answers to the contract's questions, by question id
   const contract = rawContract ? contractOf(rawContract) : null;
@@ -76,16 +69,13 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
     if (errors[`q-${id}`]) setErrors((x) => ({ ...x, [`q-${id}`]: undefined }));
   };
   const [sending, setSending] = useState(false);
-  const set = (field) => (e) => {
-    setForm((f) => ({ ...f, [field]: e.target.value }));
-    if (errors[field]) setErrors((x) => ({ ...x, [field]: undefined }));
-  };
+  const fixed = (field) => setErrors((x) => ({ ...x, [field]: undefined }));
 
   const submit = (e) => {
     e.preventDefault();
-    if (!live || sending) return;
+    if (!live || sending || !ready) return;
     const answerErrors = Object.fromEntries(Object.entries(checkAnswers(questions, replies)).map(([id, e]) => [`q-${id}`, e]));
-    const found = { ...checkDetails(form), ...answerErrors };
+    const found = Object.fromEntries(Object.entries({ ...checkContact(contact), ...answerErrors }).filter(([, m]) => m));
     setErrors(found);
     if (Object.keys(found).length > 0) {
       const first = Object.keys(found)[0];
@@ -94,9 +84,9 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
     }
     setSending(true);
     const ok = onRegister({
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: `${form.code} ${form.phone.trim()}`,
+      name: contact.name.trim(),
+      email: contact.email.trim(),
+      phone: contactPhone(contact),
       answers: answersFor(questions, replies),
       // From its contract when it has one (its currency and GST); else rupees
       ...(deal ? { amount: deal.free ? 0 : deal.total, currency: deal.currency } : {}),
@@ -104,16 +94,13 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
     if (ok === false) {
       setSending(false);
       setErrors({ form: 'We couldn’t save your details. Please try again.' });
-    } else if (coupon) {
-      recordCouponUse(coupon.code);
+    } else {
+      if (coupon) recordCouponUse(coupon.code);
+      // This number is theirs now, with this email
+      linkBuyer(contact.code, contact.phone, { name: contact.name, email: contact.email });
     }
   };
 
-  // Ties an input to its hint and error, for screen readers
-  const describe = (id, hint) => ({
-    'aria-invalid': errors[id] ? true : undefined,
-    'aria-describedby': [hint && `su-${id}-hint`, errors[id] && `su-${id}-error`].filter(Boolean).join(' ') || undefined,
-  });
   const title = String(answers.headline ?? '').trim() || 'Webinar';
   const about = String(answers.subheadline ?? '').trim();
   const when = webinarWhen(answers);
@@ -197,58 +184,24 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
             <h2 id="su-details" className="co__box-title">
               Your details
             </h2>
-            <SignupField id="su-name" label="Name" error={errors.name}>
-              <input
-                id="su-name"
-                className="co-input"
-                type="text"
-                autoComplete={live ? 'name' : 'off'}
-                value={form.name}
-                onChange={set('name')}
-                {...describe('name')}
-              />
-            </SignupField>
-            <SignupField id="su-email" label="Email" hint="We'll send the joining link here." error={errors.email}>
-              <input
-                id="su-email"
-                className="co-input"
-                type="email"
-                autoComplete={live ? 'email' : 'off'}
-                value={form.email}
-                onChange={set('email')}
-                {...describe('email', true)}
-              />
-            </SignupField>
-            <SignupField id="su-phone" label="Phone number" error={errors.phone}>
-              <div className="co-phone">
-                <select className="co-input co-select co-phone__code" aria-label="Country code" value={form.code} onChange={set('code')}>
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.code} value={c.code} title={c.name}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  id="su-phone"
-                  className="co-input"
-                  type="tel"
-                  autoComplete={live ? 'tel-national' : 'off'}
-                  inputMode="tel"
-                  value={form.phone}
-                  onChange={set('phone')}
-                  {...describe('phone')}
-                />
-              </div>
-            </SignupField>
+            <VerifiedContact
+              prefix="su"
+              contact={contact}
+              setContact={setContact}
+              errors={errors}
+              onFix={fixed}
+              emailHint="We'll send the joining link here."
+              preview={!live}
+            />
 
             {/* The contract's checkout form: its own questions, after their details */}
-            {questions.map((q) => (
+            {ready && questions.map((q) => (
               <QuestionField key={q.id} q={q} value={replies[q.id] ?? emptyAnswer(q)} error={errors[`q-${q.id}`]} onChange={reply(q.id)} />
             ))}
           </div>
 
           {/* Coupon: only on a paid webinar with a contract (its price comes from there) */}
-          {deal && !deal.free && <CouponBox contractId={contract.id} currency={deal.currency} coupon={coupon} onChange={setCoupon} />}
+          {ready && deal && !deal.free && <CouponBox contractId={contract.id} currency={deal.currency} coupon={coupon} onChange={setCoupon} />}
 
           <div className="co__box">
             <h2 className="co__box-title">Summary</h2>
@@ -287,9 +240,10 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
             </dl>
 
             {/* A preview: the button shows, but does nothing */}
-            <button type="submit" className="co__pay-btn" disabled={!live || sending}>
+            <button type="submit" className="co__pay-btn" disabled={!live || sending || !ready}>
               {button}
             </button>
+            {!ready && <p className="vc__pay-note">{contactNote(contact)}</p>}
             {errors.form && (
               <p className="co-field__error" role="alert">
                 {errors.form}
@@ -304,29 +258,11 @@ export default function SignupDesign({ answers, contract: rawContract = null, on
           </div>
         </form>
       </div>
-    </div>
-  );
-}
-
-function SignupField({ id, label, hint, error, children }) {
-  return (
-    <div className="co-field">
-      <label className="co-field__label" htmlFor={id}>
-        {label}
-        <span className="co-field__req" aria-hidden="true">
-          {' '}*
-        </span>
-      </label>
-      {hint && (
-        <p className="co-field__hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      )}
-      {children}
-      {error && (
-        <p className="co-field__error" id={`${id}-error`} role="alert">
-          {error}
-        </p>
+      {/* On the live page only: test numbers for each case (not in the product) */}
+      {live && (
+        <div className="co__proto-wrap">
+          <CheckoutTestControls setContact={setContact} />
+        </div>
       )}
     </div>
   );

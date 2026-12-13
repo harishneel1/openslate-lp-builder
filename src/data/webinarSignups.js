@@ -20,7 +20,8 @@
 //     reminders, no cancellation or reschedule email, no cancel refund.
 //     Nobody is emailed about the removal: the coach tells them.
 //
-// The same email registering twice for one webinar counts once: the
+// The same phone (else, with no phone, the same email) registering twice
+// for one webinar counts once: the
 // second time just returns the first. Someone the coach removed can
 // register again: that's a new sign-up (there's no undo for a removal).
 // ------------------------------------------------------------
@@ -47,6 +48,7 @@ function saveAll(list) {
   }
 }
 
+const last10 = (v) => String(v ?? '').replace(/\D/g, '').slice(-10);
 const sameEmail = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
 // Everyone who registered for this webinar, newest first
@@ -67,7 +69,9 @@ export const attendingOf = (webinarId) => peopleOf(webinarId).filter((p) => !isR
 // Saves one registration. Returns the person, or null if it couldn't be saved.
 export function addSignup({ webinarId, name, email, phone, amount = 0, currency = 'INR', answers = [] }) {
   const all = loadAll();
-  const existing = all.find((p) => p.webinarId === webinarId && !isRemoved(p) && sameEmail(p.email, email));
+  // The same person: the same phone (who they are), else the same email
+  const samePerson = (p) => (last10(phone).length === 10 ? last10(p.phone) === last10(phone) : sameEmail(p.email, email));
+  const existing = all.find((p) => p.webinarId === webinarId && !isRemoved(p) && samePerson(p));
   if (existing) return existing;
   const person = {
     id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,

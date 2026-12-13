@@ -1,0 +1,176 @@
+/* "Your details" on every checkout (VerifiedContact.jsx): the phone and
+   its code first, then name and email. Uses the checkout's own fields
+   (CheckoutPage.css); only what's new is here. */
+
+.vc {
+  display: contents;
+}
+
+/* [+91] [98765 00001] [Send code] */
+.vc__phone .co-input:not(.co-phone__code) {
+  min-width: 0;
+}
+
+.vc__send,
+.vc__verify {
+  flex: none;
+  padding: 0 18px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--pf-accent);
+  color: var(--pf-accent-on);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vc__send:hover,
+.vc__verify:hover {
+  background: var(--pf-accent-hover);
+}
+
+/* +91 98765 00001  ✓ Verified  Change */
+.vc__number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  background: var(--pf-page);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+}
+
+.vc__number-text {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vc__verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-success, #15803d);
+}
+
+.vc__change {
+  margin-left: auto;
+}
+
+/* The six boxes, a little smaller than on the sign-in card */
+.vc__code .ssi__code {
+  max-width: 360px;
+  gap: 8px;
+}
+
+.vc__code .ssi__digit {
+  height: 50px;
+  font-size: 20px;
+  border-radius: var(--radius-sm);
+}
+
+.vc__code-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 4px;
+}
+
+.vc__resend {
+  font-size: 14px;
+  color: var(--pf-muted);
+}
+
+/* A known number's email: shown, not editable */
+.vc__locked {
+  position: relative;
+}
+
+.vc__locked-input,
+.vc__locked-input:hover,
+.vc__locked-input:focus {
+  padding-right: 36px;
+  background: var(--pf-page);
+  color: var(--pf-muted);
+  border-color: var(--pf-line);
+  cursor: default;
+}
+
+.vc__lock {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--pf-muted);
+}
+
+.vc__note {
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+
+.vc__continue {
+  width: 100%;
+  margin-top: 4px;
+  padding: 12px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--pf-accent);
+  color: var(--pf-accent-on);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.vc__continue:hover {
+  background: var(--pf-accent-hover);
+}
+
+.vc__send:focus-visible,
+.vc__verify:focus-visible,
+.vc__continue:focus-visible {
+  outline: 2px solid var(--pf-accent-ink);
+  outline-offset: 2px;
+}
+
+/* Under Pay, until their number is verified */
+.vc__pay-note {
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: var(--pf-muted);
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .vc__phone {
+    flex-wrap: wrap;
+  }
+
+  .vc__send {
+    width: 100%;
+  }
+}
+
+/* ---------- Prototype controls under a checkout (CheckoutTestControls.jsx) ---------- */
+.co__proto-wrap {
+  max-width: 1080px;
+  margin: -40px auto 0;
+  padding: 0 var(--co-gutter) 48px;
+}
+
+.co__proto {
+  margin-top: 0;
+}
+
+.co__proto-list {
+  display: grid;
+  gap: 2px;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.co__proto-plain {
+  padding-top: 7px;
+}

@@ -7,16 +7,19 @@ import {
   moneyExact,
 } from '../data/contractCheckout';
 import { saveContractSignup } from '../data/contractSignupsStore';
-import { COUNTRY_CODES, GSTIN, GST_RATE, INDIAN_STATES, PAYMENT_METHODS } from '../data/checkoutRules';
+import { GSTIN, GST_RATE, INDIAN_STATES, PAYMENT_METHODS } from '../data/checkoutRules';
 import { answersFor, askedQuestions, checkAnswers, emptyAnswer } from '../data/callQuestions';
 import { formatMoney } from '../data/contractPricing';
 import LinkedText from '../components/LinkedText';
-import { Field, QuestionField, checkDetails, describe } from './CheckoutPage';
+import { Field, QuestionField, describe } from './CheckoutPage';
 import '../styles/storeTheme.css';
 import './CheckoutPage.css';
 import './ContractCheckoutPage.css';
 import { BrandBar } from '../components/BrandMark';
 import CouponBox from '../components/CouponBox';
+import VerifiedContact, { EMPTY_CONTACT, checkContact, contactNote, contactPhone, contactReady } from '../components/VerifiedContact';
+import CheckoutTestControls from '../components/CheckoutTestControls';
+import { linkBuyer } from '../data/buyerIdentity';
 import { recordCouponUse } from '../data/coupons';
 
 // ------------------------------------------------------------
@@ -26,8 +29,10 @@ import { recordCouponUse } from '../data/coupons';
 //
 //   left   title, the coach, price, then the cover, then the full
 //          description (links clickable)
-//   right  their details (name, email, phone, then the contract's
-//          questions), coupon, business GST details, the summary and Pay
+//   right  their details (phone first, with a code by SMS, then name and
+//          email: VerifiedContact.jsx), then the contract's questions,
+//          coupon and business GST details; the summary and Pay
+//          (Pay only once their number is verified)
 //
 // Everything comes from the contract (contractCheckout.js):
 //   price     the one for where they are (India INR, Europe EUR, else USD),
@@ -113,7 +118,8 @@ function CheckoutForm({ page, fail }) {
     .map((p) => p.trim())
     .filter(Boolean);
 
-  const [form, setForm] = useState({ name: '', email: '', code: '+91', phone: '' });
+  const [contact, setContact] = useState(EMPTY_CONTACT); // phone, code by SMS, name, email (VerifiedContact)
+  const ready = contactReady(contact);
   const [replies, setReplies] = useState({});
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -135,11 +141,7 @@ function CheckoutForm({ page, fail }) {
   const nothingToPay = !free && sums.total === 0;
   const takesGstDetails = Boolean(sums?.gst) && !nothingToPay;
 
-  const set = (key) => (e) => {
-    const { value } = e.target;
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors((errs) => ({ ...errs, [key]: null }));
-  };
+  const fixed = (key) => setErrors((errs) => ({ ...errs, [key]: null }));
   const reply = (id) => (value) => {
     setReplies((r) => ({ ...r, [id]: value }));
     if (errors[`q-${id}`]) setErrors((errs) => ({ ...errs, [`q-${id}`]: null }));
@@ -163,9 +165,9 @@ function CheckoutForm({ page, fail }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !ready) return;
     const answerErrors = Object.fromEntries(Object.entries(checkAnswers(questions, replies)).map(([id, m]) => [`q-${id}`, m]));
-    const found = { ...checkDetails(form), ...answerErrors };
+    const found = { ...checkContact(contact), ...answerErrors };
     setErrors(found);
     const first = Object.keys(found).find((k) => found[k]);
     if (first) {
@@ -187,9 +189,9 @@ function CheckoutForm({ page, fail }) {
         const record = saveContractSignup({
           contractId: contract.id,
           contractTitle: contract.title,
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: `${form.code} ${form.phone.trim()}`,
+          name: contact.name.trim(),
+          email: contact.email.trim(),
+          phone: contactPhone(contact),
           answers: answersFor(questions, replies),
           free,
           currency,
@@ -201,6 +203,8 @@ function CheckoutForm({ page, fail }) {
           gstDetails: takesGstDetails ? gstDetails : null,
         });
         if (record && coupon) recordCouponUse(coupon.code);
+        // This number is theirs now, with this email
+        linkBuyer(contact.code, contact.phone, { name: contact.name, email: contact.email });
         // Couldn't save it (browser storage blocked): the mock carries on without it
         window.location.assign(contractDonePath(contract.id, record?.id));
       },
@@ -273,28 +277,16 @@ function CheckoutForm({ page, fail }) {
               Your details
             </h2>
 
-            <Field id="co-name" label="Name" required error={errors.name}>
-              <input id="co-name" className="co-input" type="text" autoComplete="name" value={form.name} onChange={set('name')} {...describe('co-name', false, errors.name)} />
-            </Field>
+            <VerifiedContact
+              prefix="co"
+              contact={contact}
+              setContact={setContact}
+              errors={errors}
+              onFix={fixed}
+              emailHint="We’ll send your receipt and access details here."
+            />
 
-            <Field id="co-email" label="Email" required hint="We’ll send your receipt and access details here." error={errors.email}>
-              <input id="co-email" className="co-input" type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} {...describe('co-email', true, errors.email)} />
-            </Field>
-
-            <Field id="co-phone" label="Phone number" required error={errors.phone}>
-              <div className="co-phone">
-                <select className="co-input co-select co-phone__code" aria-label="Country code" value={form.code} onChange={set('code')}>
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.code} value={c.code} title={c.name}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-                <input id="co-phone" className="co-input" type="tel" autoComplete="tel-national" inputMode="tel" value={form.phone} onChange={set('phone')} {...describe('co-phone', false, errors.phone)} />
-              </div>
-            </Field>
-
-            {questions.length > 0 && (
+            {ready && questions.length > 0 && (
               <div className="co__questions">
                 {questions.map((q) => (
                   <QuestionField key={q.id} q={q} value={replies[q.id] ?? emptyAnswer(q)} error={errors[`q-${q.id}`]} onChange={reply(q.id)} />
@@ -304,10 +296,10 @@ function CheckoutForm({ page, fail }) {
           </div>
 
           {/* ---------- Coupon: closed until they need it ---------- */}
-          {!free && <CouponBox contractId={contract.id} currency={currency} coupon={coupon} onChange={setCoupon} />}
+          {ready && !free && <CouponBox contractId={contract.id} currency={currency} coupon={coupon} onChange={setCoupon} />}
 
           {/* ---------- Business GST details: only where there's GST ---------- */}
-          {takesGstDetails && (
+          {ready && takesGstDetails && (
             <div className="co__box co__box--tight">
               {gstDetails && !gstOpen ? (
                 <div className="co__gst-saved">
@@ -475,9 +467,10 @@ function CheckoutForm({ page, fail }) {
               </div>
             )}
 
-            <button type="submit" className="co__pay-btn" disabled={busy}>
+            <button type="submit" className="co__pay-btn" disabled={busy || !ready}>
               {busy ? (free || nothingToPay ? 'Registering…' : 'Processing payment…') : payLabel}
             </button>
+            {!ready && <p className="vc__pay-note">{contactNote(contact)}</p>}
             {!free && !nothingToPay && (
               <div className="co__trust">
                 <p className="co__secure">
@@ -495,6 +488,9 @@ function CheckoutForm({ page, fail }) {
             )}
           </div>
         </form>
+      </div>
+      <div className="co__proto-wrap">
+        <CheckoutTestControls setContact={setContact} />
       </div>
     </div>
   );

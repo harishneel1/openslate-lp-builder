@@ -16,6 +16,9 @@ import { formatMoney } from '../data/contractPricing';
 import { contractIdOfCall } from '../data/callContracts';
 import { recordCouponUse } from '../data/coupons';
 import CouponBox from '../components/CouponBox';
+import VerifiedContact, { EMPTY_CONTACT, checkContact, contactNote, contactPhone, contactReady } from '../components/VerifiedContact';
+import CheckoutTestControls from '../components/CheckoutTestControls';
+import { linkBuyer } from '../data/buyerIdentity';
 
 // ------------------------------------------------------------
 // Mock checkout, laid out like the product's real checkout:
@@ -30,6 +33,9 @@ import CouponBox from '../components/CouponBox';
 //   &taken=1   the time was taken before they got here
 //   &hold=20   hold for 20 seconds instead of 10 minutes, to see it run out
 //   &fail=1    the first payment attempt fails, to see the try-again state
+// Their details: phone first, with a code by SMS, then name and email
+// (VerifiedContact.jsx). The questions, coupon, GST and Pay come after.
+// Prototype controls under the page give test numbers for each case.
 // Paying goes to ?mock=booked (the confirmation page). For the creator's
 // own calls it first checks the time is still free and saves the booking
 // (bookingsStore.js), with the link people use to join their video calls.
@@ -44,21 +50,6 @@ import CouponBox from '../components/CouponBox';
 // ------------------------------------------------------------
 
 const ICONS = { clock: Clock, phone: Phone, video: Video };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Each check returns the message to show, or null if the field is fine
-export function checkDetails(form) {
-  const digits = form.phone.replace(/\D/g, '');
-  return {
-    name: form.name.trim() ? null : 'Enter your name',
-    email: !form.email.trim()
-      ? 'Enter your email address'
-      : EMAIL.test(form.email.trim())
-        ? null
-        : 'Enter an email address like name@example.com',
-    phone: !digits ? 'Enter your phone number' : digits.length < 6 || digits.length > 15 ? 'Enter a valid phone number' : null,
-  };
-}
 
 // required: a red asterisk after the label; optional: "(optional)" after it
 export function Field({ id, label, hint, error, required, optional, children }) {
@@ -260,7 +251,10 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
   const { status, creator, service, slot } = page;
   const questions = exampleQuestions ? EXAMPLE_QUESTIONS : (page.questions ?? []);
 
-  const [form, setForm] = useState({ name: '', email: '', code: '+91', phone: '' });
+  const [contact, setContact] = useState(EMPTY_CONTACT); // phone, code by SMS, name, email (VerifiedContact)
+  // The creator's previews show every field at once; a buyer goes step by step
+  const showAll = previewing || draft || exampleQuestions;
+  const ready = showAll || contactReady(contact);
   const [replies, setReplies] = useState({}); // their answers to the call's questions, by question id
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -295,11 +289,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
     document.title = service ? `Book ${service.title} with ${creator.name}` : creator.name;
   }, [service, creator.name]);
 
-  const set = (key) => (e) => {
-    const { value } = e.target;
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors((errs) => ({ ...errs, [key]: null })); // fixed: the message goes
-  };
+  const fixed = (key) => setErrors((errs) => ({ ...errs, [key]: null })); // fixed: the message goes
 
   // An answer to one of the call's questions
   const reply = (id) => (value) => {
@@ -406,10 +396,10 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
 
   const submit = (e) => {
     e.preventDefault();
-    if (busy || previewing) return;
+    if (busy || previewing || !ready) return;
     // Their details, then the questions, in the order they're on the page
     const answerErrors = Object.fromEntries(Object.entries(checkAnswers(questions, replies)).map(([id, e]) => [`q-${id}`, e]));
-    const found = { ...checkDetails(form), ...answerErrors };
+    const found = { ...checkContact(contact), ...answerErrors };
     setErrors(found);
     const first = Object.keys(found).find((k) => found[k]);
     if (first) {
@@ -425,9 +415,9 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
       service: service.id,
       time: slot.start,
       tz: zone,
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: `${form.code} ${form.phone.trim()}`,
+      name: contact.name.trim(),
+      email: contact.email.trim(),
+      phone: contactPhone(contact),
     });
     if (!price.isFree) {
       params.set('paid', String(sums.total));
@@ -465,7 +455,7 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
             start: slot.start,
             durationMins: call.durationMins,
             format: call.format,
-            guest: { name: form.name.trim(), email: form.email.trim(), phone: `${form.code} ${form.phone.trim()}` },
+            guest: { name: contact.name.trim(), email: contact.email.trim(), phone: contactPhone(contact) },
             guestTimeZone: zone, // the clock they picked the time on
             answers: answersFor(questions, replies), // the call's questions as asked, with their answers
             paid: price.isFree ? 0 : sums.total,
@@ -476,6 +466,8 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
           if (made) params.set('booking', made.id);
         }
         if (coupon && !previewing) recordCouponUse(coupon.code);
+        // This number is theirs now, with this email
+        linkBuyer(contact.code, contact.phone, { name: contact.name, email: contact.email });
         window.location.assign(`?${params}`);
       },
       price.isFree || nothingToPay ? 700 : 1500,
@@ -576,30 +568,19 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
           <div className="co__box">
             <h2 id="co-details" className="co__box-title">Your details</h2>
 
-            <Field id="co-name" label="Name" required error={errors.name}>
-              <input id="co-name" className="co-input" type="text" autoComplete="name" value={form.name} onChange={set('name')} {...describe('co-name', false, errors.name)} />
-            </Field>
-
-            <Field id="co-email" label="Email" required hint="We'll send the joining link here." error={errors.email}>
-              <input id="co-email" className="co-input" type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} {...describe('co-email', true, errors.email)} />
-            </Field>
-
-            <Field id="co-phone" label="Phone number" required error={errors.phone}>
-              <div className="co-phone">
-                <select className="co-input co-select co-phone__code" aria-label="Country code" value={form.code} onChange={set('code')}>
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.code} value={c.code} title={c.name}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-                <input id="co-phone" className="co-input" type="tel" autoComplete="tel-national" inputMode="tel" value={form.phone} onChange={set('phone')} {...describe('co-phone', false, errors.phone)} />
-              </div>
-            </Field>
+            <VerifiedContact
+              prefix="co"
+              contact={contact}
+              setContact={setContact}
+              errors={errors}
+              onFix={fixed}
+              emailHint="We'll send the joining link here."
+              preview={showAll}
+            />
 
             {/* The call's booking questions, as the creator set them. One box
                 around them, so the questions step's preview can point at them. */}
-            {questions.length > 0 && (
+            {ready && questions.length > 0 && (
               <div className="co__questions">
                 {questions.map((q) => (
                   <QuestionField key={q.id} q={q} value={replies[q.id] ?? emptyAnswer(q)} error={errors[`q-${q.id}`]} onChange={reply(q.id)} />
@@ -609,12 +590,12 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
           </div>
 
           {/* ---------- Coupon: closed until they need it ---------- */}
-          {!price.isFree && (
+          {ready && !price.isFree && (
             <CouponBox contractId={isMyCall(service.id) ? contractIdOfCall(service.id) : null} currency={currency} coupon={coupon} onChange={setCoupon} />
           )}
 
           {/* ---------- Business GST details: closed until they need it ---------- */}
-          {!price.isFree && (
+          {ready && !price.isFree && (
             <div className="co__box co__box--tight">
               {gst && !gstOpen ? (
                 <div className="co__gst-saved">
@@ -744,9 +725,10 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
               </div>
             )}
 
-            <button type="submit" className="co__pay-btn" disabled={busy || previewing}>
+            <button type="submit" className="co__pay-btn" disabled={busy || previewing || !ready}>
               {busy ? (price.isFree || nothingToPay ? 'Booking…' : 'Processing payment…') : payLabel}
             </button>
+            {!ready && <p className="vc__pay-note">{contactNote(contact)}</p>}
             {!price.isFree && !nothingToPay && (
               <div className="co__trust">
                 <p className="co__secure">
@@ -765,6 +747,11 @@ export default function CheckoutPage({ serviceId, time, state, slots, timeZone, 
           </div>
         </form>
       </div>
+      {!showAll && (
+        <div className="co__proto-wrap">
+          <CheckoutTestControls setContact={setContact} hold={hold} showHold={Boolean(slot)} />
+        </div>
+      )}
     </div>
   );
 }
