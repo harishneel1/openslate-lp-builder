@@ -1,4 +1,4 @@
-import { meetingHref, webinarEnd, webinarStart, webinarWhen } from './webinar';
+import { studentMeetingHref, webinarEnd, webinarStart, webinarWhen } from './webinar';
 
 // ------------------------------------------------------------
 // A webinar's automatic emails: the seven of them, when each goes out,
@@ -366,7 +366,8 @@ export function fieldValues(webinar, person, hostName) {
     webinar_title: String(webinar.answers.headline ?? 'Your webinar').trim(),
     date: when ? `${when.weekday} ${when.day} ${when.month}` : 'the day',
     time: when ? when.line.split(', ').slice(1).join(', ') : '', // "7:00 pm IST"
-    join_link: `${origin}${pathname}${meetingHref(webinar.id)}`,
+    // Their own way in (JoinMeetingPage), never the coach's room
+    join_link: `${origin}${studentMeetingHref(webinar.id, person?.id)}`,
     your_name: String(hostName ?? '').trim() || 'Your host',
   };
 }

@@ -16,6 +16,7 @@ import BookedPage from './screens/BookedPage.jsx'
 import ManageBookingPage from './screens/ManageBookingPage.jsx'
 import PageNotFound from './screens/PageNotFound.jsx'
 import ZoomMeetingPage from './screens/ZoomMeetingPage.jsx'
+import JoinMeetingPage from './screens/JoinMeetingPage.jsx'
 import RefundDetailsPage from './screens/RefundDetailsPage.jsx'
 import PlansPage from './screens/PlansPage.jsx'
 import InvoicePage from './screens/InvoicePage.jsx'
@@ -88,6 +89,8 @@ import { loadSaved } from './utils/storage'
 //   on the Webinars tab opens it: Join meeting, Start webinar or Live now · Rejoin.
 //   ?mock=zoom&batch=<id> → a live class's meeting (Join as host on the class's page).
 //   ?mock=zoom&booking=<id> → a 1:1 video call's own meeting (Join call on its booking).
+// /join/call/<booking id>, /join/webinar/<session id>?person=<id>, /join/class/<batch id>?name=<name>
+//   → the students' way into those meetings (JoinMeetingPage): no login, a name is enough.
 // &today=YYYY-MM-DD on any address → Live classes pretend it's that date (utils/testClock.js).
 // ?mock=refund&webinar=<session id>&person=<person id> → one person's refund (a placeholder
 //   for now). The "Refunded ₹…" badge in a session's Manage people opens it in a new tab.
@@ -125,6 +128,11 @@ const courseLanding = readCourseLandingPath(window.location.pathname)
 const teamJoin = readJoinPath(window.location.pathname)
 
 function Root() {
+  // A student's way into a meeting (no login): /join/call/<booking>,
+  // /join/webinar/<session>?person=<id>, /join/class/<batch>?name=<name>
+  if (segments[0] === 'join' && segments.length === 3) {
+    return <JoinMeetingPage kind={segments[1]} id={decodeURIComponent(segments[2])} params={params} />
+  }
   if (segments.length === 1 && handle === 'dashboard') return <CoachGate />
   if (segments.length === 1 && handle === 'login') return <CoachGate login />
   if (segments.length === 1 && segments[0] === SIGNUP_PATH) return <CoachSignup />

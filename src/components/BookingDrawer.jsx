@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   HelpCircle,
   Info,
   Mail,
   Phone,
+  Send,
   Video,
   Wallet,
   XCircle,
@@ -105,6 +107,17 @@ function whatsappMessage(booking, zone, guestName) {
   return `${hi}, about our ${booking.title} on ${when}.`;
 }
 
+// The note that goes with the student's link, on WhatsApp or email:
+// 'Hi Priya, this is Harish. Here's the link to join our Discovery call
+// on Monday 14 December at 9:15 am: <link>' (in the student's own time)
+function joinMessage(booking, zone, guestName) {
+  const me = firstName(getMyProfile().creator.name || mockAccount.name);
+  const clock = matchZone(booking.guestTimeZone) ?? zone;
+  const ms = Date.parse(booking.start);
+  const when = `${exactDay(zoned(ms, clock).date)} at ${formatTime(ms, clock)}`;
+  return `Hi ${guestName}, this is ${me}. Here's the link to join our ${booking.title} on ${when}:\n${booking.meetingLink}\n\nNo login needed, just open it a minute before.`;
+}
+
 // WhatsApp's mark as a line icon (Tabler's brand-whatsapp, MIT), on the same
 // 24px grid and 2px stroke as lucide, so it sits evenly beside Mail and Phone
 function WhatsAppIcon({ size = 18 }) {
@@ -134,6 +147,24 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
   const [message, setMessage] = useState('');
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const shareRef = useRef(null);
+  // Share with student's menu closes on a click outside it, or Escape
+  useEffect(() => {
+    if (!shareOpen) return undefined;
+    const away = (e) => {
+      if (!shareRef.current?.contains(e.target)) setShareOpen(false);
+    };
+    const esc = (e) => {
+      if (e.key === 'Escape') setShareOpen(false);
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [shareOpen]);
   const copyTimer = useRef(null);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
 
@@ -173,12 +204,10 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
   const isPhoneCall = booking.format === 'phone';
   const open = booking.state !== 'ended' && booking.state !== 'cancelled';
   // A video call's recording (recordings.js, under the booking's id). Shown
-  // once the call is over, or earlier while it's recording or being got
-  // ready (joined early, or ended before its end time). Only the coach sees it.
+  // only once it's ready to watch: no "recording now" or "getting it ready"
+  // in between, and nothing for a call that wasn't recorded. Only the coach sees it.
   const recording = isPhoneCall || booking.state === 'cancelled' ? null : recordingOf(booking.id, now);
-  const showRecording =
-    recording !== null &&
-    (booking.state === 'ended' || ['recording', 'paused', 'processing', 'ready', 'deleted'].includes(recording.status));
+  const showRecording = recording?.status === 'ready';
   const theirTime = guestTime(booking, zone, today);
   const soon = startsIn(Date.parse(booking.start), now);
   const whatsapp = whatsappHref(booking.guest?.phone, whatsappMessage(booking, zone, name));
@@ -187,6 +216,7 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
     try {
       await navigator.clipboard.writeText(booking.meetingLink);
       setCopied(true);
+      setShareOpen(false);
       clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -596,25 +626,67 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
                   <Phone size={16} aria-hidden="true" /> Call {booking.guest?.phone}
                 </a>
               ) : booking.meetingLink ? (
-                <div className="bkd__join-row">
-                  {/* The booking's Zoom meeting, as its host ("Ready to join?" first); copy gives the guest's link */}
+                <>
+                  {/* For you: the booking's Zoom meeting, as its host ("Ready to join?" first) */}
                   <a className="bk-btn bk-btn--primary bkd__join" href={callRoomHref(booking.id)} target="_blank" rel="noreferrer">
                     <Video size={16} aria-hidden="true" /> Join call
                   </a>
-                  <button
-                    type="button"
-                    className="bk-btn bk-btn--secondary bkd__copy"
-                    onClick={copyLink}
-                    aria-label={copied ? 'Link copied' : `Copy ${name}'s Zoom link`}
-                    data-tip={copied ? 'Link copied' : `Copy ${name}'s Zoom link`}
-                    data-tip-align="end"
-                  >
-                    {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
-                  </button>
-                  <span className="bkd__sr" aria-live="polite">
-                    {copied ? 'Link copied' : ''}
-                  </span>
-                </div>
+                  {/* For the student: their own way in, no login. They already
+                      have it from the booking and reminders; this is to send it again. */}
+                  <div className="bkd__share" ref={shareRef}>
+                    <button
+                      type="button"
+                      className="bk-btn bk-btn--secondary bkd__share-btn"
+                      onClick={() => setShareOpen((o) => !o)}
+                      aria-expanded={shareOpen}
+                      aria-haspopup="menu"
+                    >
+                      {copied ? (
+                        <>
+                          <Check size={16} aria-hidden="true" /> Link copied
+                        </>
+                      ) : (
+                        <>
+                          <Send size={16} aria-hidden="true" /> Share with student
+                          <ChevronDown size={16} aria-hidden="true" className="bkd__share-chevron" />
+                        </>
+                      )}
+                    </button>
+                    {shareOpen && (
+                      <div className="bkd__share-menu" role="menu">
+                        <p className="bkd__share-note">The student joins from this link. No login needed.</p>
+                        <button type="button" role="menuitem" className="bkd__share-item" onClick={copyLink}>
+                          <Copy size={16} aria-hidden="true" /> Copy link
+                        </button>
+                        {whatsappHref(booking.guest?.phone) && (
+                          <a
+                            role="menuitem"
+                            className="bkd__share-item"
+                            href={whatsappHref(booking.guest.phone, joinMessage(booking, zone, name))}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => setShareOpen(false)}
+                          >
+                            <WhatsAppIcon size={16} /> Send on WhatsApp
+                          </a>
+                        )}
+                        {booking.guest?.email && (
+                          <a
+                            role="menuitem"
+                            className="bkd__share-item"
+                            href={`mailto:${booking.guest.email}?subject=${encodeURIComponent(`Your link to join: ${booking.title}`)}&body=${encodeURIComponent(joinMessage(booking, zone, name))}`}
+                            onClick={() => setShareOpen(false)}
+                          >
+                            <Mail size={16} aria-hidden="true" /> Send by email
+                          </a>
+                        )}
+                      </div>
+                    )}
+                    <span className="bkd__sr" aria-live="polite">
+                      {copied ? 'Link copied' : ''}
+                    </span>
+                  </div>
+                </>
               ) : null)}
 
             {/* The recording, in the call's own box: there's only one call here, so no tab */}

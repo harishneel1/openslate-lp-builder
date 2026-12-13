@@ -71,7 +71,7 @@
 }
 
 .bkd__contact:focus-visible,
-.bkd__copy:focus-visible {
+.bkd__share-item:focus-visible {
   outline: 2px solid var(--bk-orange-strong);
   outline-offset: 2px;
 }
@@ -276,23 +276,61 @@
   margin-top: 18px;
 }
 
-/* Join, with Copy meeting link as a small square beside it */
-.bkd__join-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 18px;
+/* Under Join (yours): Share with student, the student's own link */
+.bkd__share {
+  position: relative;
+  margin-top: 8px;
 }
 
-.bkd__join-row .bkd__join {
-  flex: 1;
-  width: auto;
-  margin-top: 0;
-}
-
-.bkd__copy {
-  width: 44px;
+.bkd__share-btn {
+  width: 100%;
   min-height: 44px;
-  padding: 0;
+}
+
+.bkd__share-chevron {
+  margin-left: 2px;
+  color: var(--bk-ink-2);
+}
+
+.bkd__share-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 5;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--bk-line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
+}
+
+.bkd__share-note {
+  padding: 8px 10px 6px;
+  font-size: 13px;
+  color: var(--bk-ink-2);
+}
+
+.bkd__share-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--bk-ink);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bkd__share-item:hover,
+.bkd__share-item:focus-visible {
+  background: #f4f4f5;
 }
 
 .bkd__sr {

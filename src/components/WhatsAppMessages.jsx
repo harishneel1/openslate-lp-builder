@@ -481,17 +481,18 @@ export function AutoReplyPhone({ sender, values, contactNumber }) {
 
 // Where a button really goes, for the coach to open:
 //   manage, change   the booking page, in sample mode (never a real booking)
-//   join     a call's meeting link, a webinar's room, or a class's
+//   join     a call's, webinar's or class's student join page
 //   details  a webinar's thank-you page
 //   links: { meetingLink, callId } for a call, { webinarId } for a webinar
 function hrefFor(kind, button, links = {}) {
-  if (kind === 'class') return `?mock=zoom&batch=${encodeURIComponent(links.batchId ?? '')}`;
+  // Join is the student's way in (JoinMeetingPage), as the message's reader gets it
+  if (kind === 'class') return `/join/class/${encodeURIComponent(links.batchId ?? '')}`;
   if (kind === 'call') {
     if (button === 'join') return links.meetingLink;
     return `?mock=manage&booking=sample&service=${encodeURIComponent(links.callId ?? '')}`;
   }
   const id = encodeURIComponent(links.webinarId ?? '');
-  return button === 'join' ? `?mock=zoom&webinar=${id}` : `?preview=${id}&page=thank-you`;
+  return button === 'join' ? `/join/webinar/${id}` : `?preview=${id}&page=thank-you`;
 }
 
 // The phone, with an orange pill beside it for each note, on a line to the

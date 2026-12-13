@@ -8,7 +8,7 @@ import CancelClassDialog from '../components/CancelClassDialog';
 import CoverArt from '../components/CoverArt';
 import { previewOf } from '../data/imagePreviews';
 import { ContractsTab, LinkContractsDialog } from './ClassContracts';
-import { cancelClass, classDay, classMeetingHref, classState, classTimeRange, dayOn, nextClasses, pastClasses } from '../data/batches';
+import { cancelClass, classDay, classMeetingHref, classState, classStudentHref, classTimeRange, dayOn, nextClasses, pastClasses } from '../data/batches';
 import { zoneShort } from '../components/BatchFields';
 import { onStudentsChange, studentsCsv, studentsOf } from '../data/classStudents';
 import { whatsappHref } from '../utils/whatsapp';
@@ -547,12 +547,13 @@ function StudentRow({ student: s, showContracts }) {
 
 // ---------- Copy Zoom link: under the title, as a webinar's Copy link ----------
 // The class's one Zoom room (the same every class), for coaches who also
-// post it in their own groups. One click; "✓ Copied" for a moment.
+// post it in their own groups: the students' way in (JoinMeetingPage),
+// never the host's. One click; "✓ Copied" for a moment.
 function CopyZoomLink({ batch }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const copy = async () => {
-    const ok = await copyText(`${window.location.origin}${classMeetingHref(batch.id)}`);
+    const ok = await copyText(`${window.location.origin}${classStudentHref(batch.id)}`);
     setFailed(!ok);
     if (!ok) return;
     setCopied(true);

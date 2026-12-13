@@ -414,6 +414,11 @@ export function zoomMeetingId(webinarId) {
 // Where the coach's meeting button goes (opens in a new tab)
 export const meetingHref = (webinarId) => `?mock=zoom&webinar=${encodeURIComponent(webinarId)}`;
 
+// A person's way into the session's meeting, as an attendee (JoinMeetingPage):
+// '/join/webinar/<id>?person=<id>'. The person fills in their name there.
+export const studentMeetingHref = (webinarId, personId = null) =>
+  `/join/webinar/${encodeURIComponent(webinarId)}${personId ? `?person=${encodeURIComponent(personId)}` : ''}`;
+
 // What the meeting button says, for a webinar that's coming up:
 //   'join'  more than 15 minutes away: "Join meeting" (check the room early)
 //   'start' from 15 minutes before: "Start webinar"

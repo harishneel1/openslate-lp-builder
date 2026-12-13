@@ -1,0 +1,304 @@
+/* The students' join page (JoinMeetingPage), in Zoom's own look: the
+   Meeting SDK draws these screens in the real product, so the prototype
+   matches them. Nothing of ours here: no orange, no Poppins. Colours and
+   the room itself come from ZoomMeetingPage.css (.zm). */
+
+.jz {
+  font-family: Lato, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  background: #1a1a1a;
+}
+
+/* Zoom's top strip: wordmark on the left, Leave on the right once joined */
+.jz__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+}
+
+/* ---------- Join preview ---------- */
+.jz__preview {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 32px, 560px);
+  margin: 24px auto 48px;
+}
+
+.jz__topic {
+  margin-bottom: 16px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+}
+
+.jz__video {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.jz__video--on {
+  background: linear-gradient(160deg, #3a3f47, #23262b);
+}
+
+/* Camera off: Zoom shows the name, big, in the middle */
+.jz__video-name {
+  max-width: 90%;
+  font-size: clamp(22px, 4vw, 34px);
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.jz__video-note {
+  max-width: 32ch;
+  padding: 0 16px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--zm-muted);
+}
+
+/* Mute / Start Video, under the preview */
+.jz__av {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 14px 0 20px;
+}
+
+.jz__av-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 84px;
+  font-size: 12px;
+  color: var(--zm-text);
+  background: none;
+  border: 0;
+}
+
+.jz__av-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: #333;
+  border-radius: 50%;
+}
+
+.jz__av-btn:hover .jz__av-icon {
+  background: #3d3d3d;
+}
+
+.jz__av-btn--off .jz__av-icon {
+  color: #ff4d4f;
+}
+
+.jz__label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--zm-muted);
+}
+
+.jz__input {
+  height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 15px;
+  color: #fff;
+  background: #2b2b2b;
+  border: 1px solid #444;
+  border-radius: 8px;
+}
+
+.jz__input:focus {
+  outline: none;
+  border-color: var(--zm-blue);
+  box-shadow: 0 0 0 1px var(--zm-blue);
+}
+
+.jz__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--zm-muted);
+  cursor: pointer;
+}
+
+.jz__remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--zm-blue);
+}
+
+.jz__join {
+  height: 44px;
+  margin-top: 20px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--zm-blue);
+  border: 0;
+  border-radius: 8px;
+}
+
+.jz__join:hover:not(:disabled) {
+  background: var(--zm-blue-hover);
+}
+
+.jz__join:disabled {
+  color: #8a8a8a;
+  background: #333;
+  cursor: not-allowed;
+}
+
+.jz__legal {
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--zm-muted);
+}
+
+.jz__link {
+  color: #4d9dff;
+}
+
+/* ---------- Waiting for the host, waiting room, left ---------- */
+.jz__wait {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 16px 96px;
+  text-align: center;
+}
+
+.jz__wait-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.jz__wait-topic {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--zm-text);
+}
+
+.jz__wait-when {
+  font-size: 14px;
+  color: var(--zm-muted);
+}
+
+.jz__test {
+  margin-top: 20px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #333;
+  border: 1px solid #4a4a4a;
+  border-radius: 8px;
+}
+
+.jz__test:hover {
+  background: #3d3d3d;
+}
+
+.jz__rejoin {
+  min-width: 160px;
+  padding: 0 24px;
+}
+
+/* ---------- Zoom's dialog: invalid link, cancelled, ended ---------- */
+.jz__dialog {
+  width: min(100% - 32px, 400px);
+  margin: 18vh auto 0;
+  padding: 24px;
+  color: #232333;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+}
+
+.jz__dialog-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.jz__dialog-text {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #545463;
+}
+
+.jz__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.jz__ok {
+  min-width: 80px;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--zm-blue);
+  border: 0;
+  border-radius: 8px;
+}
+
+.jz__ok:hover {
+  background: var(--zm-blue-hover);
+}
+
+/* Participants title in the student's room */
+.jm__panel-title {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--zm-line);
+}
+
+/* Leave on the waiting screens: quiet, as Zoom has it */
+.jz__top-leave {
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--zm-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.jz__top-leave:hover {
+  color: #fff;
+  background: #2d2d2d;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 600px) {
+  .jz__preview {
+    margin-top: 8px;
+  }
+
+  .jz__topic {
+    font-size: 18px;
+  }
+
+  .jz__wait-title {
+    font-size: 20px;
+  }
+}

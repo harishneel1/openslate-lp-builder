@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Check, Circle, Lock, Mic, MicOff, Pause, PhoneOff, Users, Video, VideoOff, X } from 'lucide-react';
-import { funnelTypes } from '../data/funnelTypes';
+import { AlertTriangle, ArrowRight, Check, ChevronUp, Circle, Lock, MessageSquare, Mic, MicOff, Pause, Users, Video, VideoOff, X } from 'lucide-react';
 import { mockAccount } from '../data/myPage';
 import {
   HEARTBEAT_MS,
@@ -20,16 +19,25 @@ import {
   formatBytes,
   usageOf,
 } from '../data/cloudStorage';
-import { isCancelled, webinarEnd, webinarStart, webinarWhen, zoomMeetingId } from '../data/webinar';
-import { classDay, classTime, dayOn, getBatch, nextClasses } from '../data/batches';
-import { getBooking, isActive } from '../data/bookingsStore';
+import { zoomMeetingId } from '../data/webinar';
 import { callMeetingId } from '../data/callMeetings';
-import { coachZone, exactDay } from '../data/buildBookingsJson';
-import { formatTime, zoned } from '../utils/slots';
-import { funnelName } from '../utils/funnelName';
+import { readMeeting } from '../data/meetings';
+import { clearChat } from '../data/meetingChat';
+import MeetingChat, { useChatUnread } from './MeetingChat';
+import {
+  HEARTBEAT_MS as PRESENCE_BEAT,
+  admit,
+  admitAll,
+  endForAll,
+  hostHere,
+  hostLeft,
+  onPresenceChange,
+  presenceOf,
+} from '../data/meetingPresence';
 import { initials } from '../utils/initials';
 import { loadSaved } from '../utils/storage';
 import './ZoomMeetingPage.css';
+import './JoinMeetingPage.css'; // Zoom's preview look, shared with the students' join page
 
 // ------------------------------------------------------------
 // A stand-in for the webinar's Zoom meeting, at ?mock=zoom&webinar=<id>
@@ -107,60 +115,6 @@ import './ZoomMeetingPage.css';
 // bookingId: the 1:1 booking's
 // ------------------------------------------------------------
 
-// The meeting, whichever it's for:
-//   { kind: 'webinar' | 'batch' | 'call', id, name, start, end (ms, or null),
-//     whenLine ('Sat 24 Oct, 7:00 pm IST' / 'Tomorrow, 6:30 am'), cancelled,
-//     guest (a call's guest's first name) }
-// or null when it's gone (or a phone call, which has no meeting)
-function readMeeting(webinarId, batchId, bookingId) {
-  if (bookingId) {
-    const booking = getBooking(bookingId);
-    if (!booking || booking.format === 'phone') return null;
-    const start = Date.parse(booking.start);
-    const zone = coachZone();
-    const guest = String(booking.guest?.name ?? '').trim().split(/\s+/)[0] || 'Your guest';
-    return {
-      kind: 'call',
-      id: booking.id,
-      name: `${booking.title} with ${guest}`,
-      start,
-      end: Date.parse(booking.end),
-      whenLine: `${exactDay(zoned(start, zone).date)}, ${formatTime(start, zone)}`,
-      cancelled: !isActive(booking),
-      guest,
-    };
-  }
-  if (batchId) {
-    const batch = getBatch(batchId);
-    if (!batch) return null;
-    const now = Date.now();
-    const c = nextClasses(batch, now, 1)[0] ?? null;
-    return {
-      kind: 'batch',
-      id: batch.id,
-      name: batch.title,
-      start: c?.start ?? null,
-      end: c?.end ?? null,
-      whenLine: c ? `${classDay(c.date, dayOn(now, batch))}, ${classTime(c, batch)}` : null,
-      cancelled: false,
-    };
-  }
-  const { funnels } = loadSaved();
-  const f = Array.isArray(funnels) ? funnels.find((item) => item?.id === webinarId) : null;
-  if (!f) return null;
-  const type = funnelTypes.find((t) => t.id === f.type);
-  const answers = f.answers && typeof f.answers === 'object' && !Array.isArray(f.answers) ? f.answers : {};
-  return {
-    kind: 'webinar',
-    id: webinarId,
-    name: funnelName({ answers }, type),
-    start: webinarStart(answers),
-    end: webinarStart(answers) === null ? null : webinarEnd(answers),
-    whenLine: webinarWhen(answers)?.line ?? null,
-    cancelled: isCancelled(f),
-  };
-}
-
 // 754 s → '12:34', 3_754 s → '1:02:34'
 function elapsed(ms) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -197,7 +151,14 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
   const [now, setNow] = useState(() => Date.now());
   const [muted, setMuted] = useState(true);
   const [videoOn, setVideoOn] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
+  // The side panel: 'people' (Participants), 'chat' or none, one at a time as in Zoom
+  const [panel, setPanel] = useState(null);
+  const listOpen = panel === 'people';
+  const chatOpen = panel === 'chat';
+  const togglePanel = (name) => setPanel((p) => (p === name ? null : name));
+  // End: Zoom's two choices; endedAll says which they took
+  const [endOpen, setEndOpen] = useState(false);
+  const [endedAll, setEndedAll] = useState(false);
   // Webinars and calls start on "Ready to join?"; classes aren't recorded,
   // so they go straight in. 'ready' | 'room' | 'left'
   const [stage, setStage] = useState(() => (webinar && !isClass ? 'ready' : 'room'));
@@ -241,6 +202,31 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
       stop();
     };
   }, [webinar, recId, stage, recording]);
+
+  // Who's here: the coach is the host while in the room, and students
+  // (their own join page, JoinMeetingPage) show up as they join. A
+  // webinar's people wait in the waiting room until they're admitted.
+  const presenceKey = webinar?.presenceKey ?? null;
+  const [, setPresenceTick] = useState(0);
+  useEffect(() => onPresenceChange(() => setPresenceTick((n) => n + 1)), []);
+  useEffect(() => {
+    if (!webinar || webinar.cancelled || stage !== 'room') return undefined;
+    hostHere(presenceKey);
+    const beat = setInterval(() => hostHere(presenceKey), PRESENCE_BEAT);
+    const gone = () => hostLeft(presenceKey);
+    window.addEventListener('pagehide', gone);
+    return () => {
+      clearInterval(beat);
+      window.removeEventListener('pagehide', gone);
+      gone();
+    };
+  }, [webinar, presenceKey, stage]);
+  const presence = presenceKey ? presenceOf(presenceKey, now) : { hostIn: false, waiting: [], inRoom: [] };
+  const { waiting, inRoom } = presence;
+
+  // The coach in the chat: the host, by their account name
+  const chatMe = { id: 'host', name: mockAccount.name, host: true };
+  const unread = useChatUnread(stage === 'room' ? presenceKey : null, chatMe, chatOpen);
 
   if (!webinar) {
     return (
@@ -314,9 +300,11 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
     return (
       <div className="zm zm--center">
         <div className="zm__message">
-          <h1 className="zm__message-title">You left the meeting</h1>
+          <h1 className="zm__message-title">{endedAll ? 'You ended the meeting for everyone' : 'You left the meeting'}</h1>
           <p className="zm__message-text">
-            {session.live
+            {endedAll
+              ? `Everyone was taken out. Meeting ID ${meetingId}: start it again with Rejoin.`
+              : session.live
               ? isCall
                 ? `Your call is still on. ${webinar.guest} may be waiting for you.`
                 : `Your ${isClass ? 'class' : 'webinar'} is still on. People who joined are waiting for you.`
@@ -334,7 +322,14 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
           )}
           <div className="zm__message-actions">
             {/* A webinar or call asks about recording again; a class goes straight back in */}
-            <button type="button" className="zm__primary" onClick={() => setStage(isClass ? 'room' : 'ready')}>
+            <button
+              type="button"
+              className="zm__primary"
+              onClick={() => {
+                setEndedAll(false);
+                setStage(isClass ? 'room' : 'ready');
+              }}
+            >
               Rejoin
             </button>
             <button type="button" className="zm__secondary" onClick={closeTab}>
@@ -393,8 +388,24 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
         </p>
       )}
 
+      {/* Someone's in the waiting room (webinars): as Zoom tells the host */}
+      {waiting.length > 0 && !listOpen && (
+        <div className="zm__alert" role="status">
+          <span>
+            <strong>{waiting[0].name}</strong>
+            {waiting.length > 1 ? ` and ${waiting.length - 1} more` : ''} entered the waiting room.
+          </span>
+          <button type="button" className="zm__admit" onClick={() => admit(presenceKey, waiting[0].id)}>
+            Admit
+          </button>
+          <button type="button" className="zm__secondary zm__alert-more" onClick={() => setPanel('people')}>
+            See waiting room
+          </button>
+        </div>
+      )}
+
       <main className="zm__body">
-        <section className="zm__stage" aria-label="Video">
+        <section className={inRoom.length > 0 ? 'zm__stage zm__stage--grid' : 'zm__stage'} aria-label="Video">
           <div className={videoOn ? 'zm__tile zm__tile--video' : 'zm__tile'}>
             {videoOn ? (
               <p className="zm__tile-note">Your camera would show here. The prototype doesn’t use it.</p>
@@ -408,18 +419,54 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
               {host} (Host, me)
             </span>
           </div>
+          {/* Students in the meeting, cameras off in the mock */}
+          {inRoom.map((p) => (
+            <div key={p.id} className="zm__tile">
+              <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
+                {initials(p.name)}
+              </span>
+              <span className="zm__nameplate">{p.name}</span>
+            </div>
+          ))}
         </section>
 
         {listOpen && (
           <aside className="zm__panel" aria-labelledby="zm-panel-title">
             <div className="zm__panel-head">
               <h2 className="zm__panel-title" id="zm-panel-title">
-                Participants (1)
+                Participants ({1 + inRoom.length})
               </h2>
-              <button type="button" className="zm__icon" onClick={() => setListOpen(false)} aria-label="Close participants">
+              <button type="button" className="zm__icon" onClick={() => setPanel(null)} aria-label="Close participants">
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+            {/* A webinar's waiting room: people wait here until admitted */}
+            {waiting.length > 0 && (
+              <div className="zm__waiting">
+                <div className="zm__waiting-head">
+                  <h3 className="zm__waiting-title">Waiting room ({waiting.length})</h3>
+                  {waiting.length > 1 && (
+                    <button type="button" className="zm__admit" onClick={() => admitAll(presenceKey)}>
+                      Admit all
+                    </button>
+                  )}
+                </div>
+                <ul className="zm__people">
+                  {waiting.map((p) => (
+                    <li key={p.id} className="zm__person">
+                      <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
+                        {initials(p.name)}
+                      </span>
+                      <span className="zm__person-name">{p.name}</span>
+                      <button type="button" className="zm__admit" onClick={() => admit(presenceKey, p.id)}>
+                        Admit
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <h3 className="zm__waiting-title zm__in-title">In the meeting ({1 + inRoom.length})</h3>
             <ul className="zm__people">
               <li className="zm__person">
                 <span className="zm__person-avatar" aria-hidden="true">
@@ -430,11 +477,27 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                 </span>
                 {muted ? <MicOff size={15} aria-label="Muted" /> : <Mic size={15} aria-label="Unmuted" />}
               </li>
+              {inRoom.map((p) => (
+                <li key={p.id} className="zm__person">
+                  <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
+                    {initials(p.name)}
+                  </span>
+                  <span className="zm__person-name">{p.name}</span>
+                </li>
+              ))}
             </ul>
-            <p className="zm__panel-note">
-              {isCall ? `${webinar.guest} shows here when they join.` : `${isClass ? 'Members' : 'People who signed up'} show here as they join.`}
-            </p>
+            {inRoom.length === 0 && (
+              <p className="zm__panel-note">
+                {isCall
+                  ? `${webinar.guest} shows here when they join.`
+                  : `${isClass ? 'Members' : 'People who signed up'} show here as they join.`}
+              </p>
+            )}
           </aside>
+        )}
+
+        {chatOpen && presenceKey && (
+          <MeetingChat chatKey={presenceKey} me={chatMe} hostName={host} onClose={() => setPanel(null)} />
         )}
       </main>
 
@@ -444,12 +507,14 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
             icon={muted ? MicOff : Mic}
             label={muted ? 'Unmute' : 'Mute'}
             off={muted}
+            menu
             onClick={() => setMuted((m) => !m)}
           />
           <ToolButton
             icon={videoOn ? Video : VideoOff}
-            label={videoOn ? 'Stop video' : 'Start video'}
+            label={videoOn ? 'Stop Video' : 'Start Video'}
             off={!videoOn}
+            menu
             onClick={() => setVideoOn((v) => !v)}
           />
         </div>
@@ -466,15 +531,47 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
           <ToolButton
             icon={Users}
             label="Participants"
-            count={1}
+            count={1 + inRoom.length}
             pressed={listOpen}
-            onClick={() => setListOpen((o) => !o)}
+            onClick={() => togglePanel('people')}
           />
+          <ToolButton icon={MessageSquare} label="Chat" badge={unread} pressed={chatOpen} onClick={() => togglePanel('chat')} />
         </div>
         <div className="zm__tools-group zm__tools-group--end">
-          <button type="button" className="zm__end" onClick={() => setStage('left')}>
-            <PhoneOff size={16} aria-hidden="true" /> End
+          <button type="button" className="zm__end" onClick={() => setEndOpen((o) => !o)} aria-expanded={endOpen}>
+            End
           </button>
+          {/* Zoom asks the host which they mean */}
+          {endOpen && (
+            <div className="zm__end-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="zm__end-all"
+                onClick={() => {
+                  setEndOpen(false);
+                  setEndedAll(true);
+                  setStage('left'); // the room's own effects stop the recording and say the host left
+                  endForAll(presenceKey);
+                  clearChat(presenceKey); // live only: the chat ends with the meeting
+                }}
+              >
+                End Meeting for All
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="zm__end-leave"
+                onClick={() => {
+                  setEndOpen(false);
+                  setEndedAll(false);
+                  setStage('left');
+                }}
+              >
+                Leave Meeting
+              </button>
+            </div>
+          )}
         </div>
       </footer>
     </div>
@@ -500,11 +597,21 @@ function JoinScreen({ name, when, early, noun = 'session', record, onRecord, onJ
   const ticked = record && !full;
 
   return (
-    <div className="zm zm--center">
-      <div className="zm-join">
+    <div className="zm jz">
+      {/* Zoom's join preview, as the student's (JoinMeetingPage), with the one question for the host */}
+      <header className="jz__top">
+        <span className="zm__brand">
+          zoom <span className="zm__mock">Mock</span>
+        </span>
+      </header>
+      <div className="zm-join zm-join--zoom">
         <h1 className="zm-join__title">Ready to join?</h1>
         <p className="zm-join__name">{name}</p>
         {when && <p className="zm-join__when">{when}</p>}
+
+        <div className="jz__video zm-join__video">
+          <span className="jz__video-name">{mockAccount.name}</span>
+        </div>
 
         <div
           className={['zm-join__rec', ticked && 'zm-join__rec--on', full && 'zm-join__rec--full'].filter(Boolean).join(' ')}
@@ -578,7 +685,9 @@ function JoinScreen({ name, when, early, noun = 'session', record, onRecord, onJ
 // A toolbar button: icon over a short label, like Zoom's.
 // off: shown with a red slash colour (muted, video off); pressed: a toggle that's open
 // paused: the recording's button while paused, in amber like the top bar
-function ToolButton({ icon: Icon, label, off = false, paused = false, pressed, count, onClick }) {
+// menu: Zoom's small ▲ beside Mic and Video (its settings menu; just the look here)
+// badge: Zoom's red number (unread chat)
+export function ToolButton({ icon: Icon, label, off = false, paused = false, pressed, count, badge = 0, menu = false, onClick }) {
   return (
     <button
       type="button"
@@ -589,6 +698,12 @@ function ToolButton({ icon: Icon, label, off = false, paused = false, pressed, c
       <span className="zm__tool-icon">
         <Icon size={20} aria-hidden="true" />
         {count !== undefined && <span className="zm__tool-count">{count}</span>}
+        {badge > 0 && (
+          <span className="zm__tool-badge" aria-label={`${badge} unread`}>
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+        {menu && <ChevronUp size={12} className="zm__tool-menu" aria-hidden="true" />}
       </span>
       <span className="zm__tool-label">{label}</span>
     </button>

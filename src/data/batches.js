@@ -442,3 +442,8 @@ export function scheduleLine(batch, now = Date.now()) {
 
 // The coach's class meeting (the mock Zoom room), in a new tab
 export const classMeetingHref = (id) => `${window.location.pathname}?mock=zoom&batch=${encodeURIComponent(id)}`;
+
+// A student's way into the batch's meeting, as an attendee (JoinMeetingPage):
+// '/join/class/<id>?name=Priya%20Sharma'. name fills in their name there.
+export const classStudentHref = (id, name = '') =>
+  `/join/class/${encodeURIComponent(id)}${String(name ?? '').trim() ? `?name=${encodeURIComponent(String(name).trim())}` : ''}`;

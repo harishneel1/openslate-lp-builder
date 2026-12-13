@@ -1,4 +1,4 @@
-import { loadBatches, nextClasses } from './batches';
+import { classStudentHref, loadBatches, nextClasses } from './batches';
 import { studentsOf } from './classStudents';
 import { matchOf } from './courseAccess';
 
@@ -17,8 +17,8 @@ import { matchOf } from './courseAccess';
 //   works: from 15 minutes before until it ends) or 'live' (it's on)
 // JOIN_FROM_MS: how early Join opens
 // communityPath: /web/community
-// studentJoinHref(batchId) → the class's Zoom room (the same one the
-//   coach joins), from any page
+// studentJoinHref(batchId, name) → the class's meeting, as an attendee
+//   (JoinMeetingPage), from any page
 // ------------------------------------------------------------
 
 // The Community page's address (main.jsx sends it to AcademyCoursesPage.jsx)
@@ -49,4 +49,4 @@ export function joinState(c, now = Date.now()) {
   return c.start - now <= JOIN_FROM_MS ? 'open' : 'later';
 }
 
-export const studentJoinHref = (batchId) => `/?mock=zoom&batch=${encodeURIComponent(batchId)}`;
+export const studentJoinHref = (batchId, name = '') => classStudentHref(batchId, name);

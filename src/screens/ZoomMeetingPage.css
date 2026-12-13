@@ -292,6 +292,187 @@
   color: var(--zm-muted);
 }
 
+/* ---------- Meeting Chat (MeetingChat.jsx) ---------- */
+.zc {
+  min-height: 0;
+}
+
+.zc__head-tools {
+  display: flex;
+  gap: 2px;
+}
+
+.zc__menu-wrap {
+  position: relative;
+}
+
+.zc__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  width: 220px;
+  padding: 6px 0;
+  background: var(--zm-tile);
+  border: 1px solid var(--zm-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.zc__menu-title {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--zm-muted);
+}
+
+.zc__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--zm-text);
+  text-align: left;
+  background: none;
+  border: 0;
+}
+
+.zc__menu-item:hover {
+  background: var(--zm-line);
+}
+
+.zc__menu-check {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  color: #6b9bff;
+}
+
+.zc__list {
+  flex: 1;
+  min-height: 0;
+  contain: size; /* the panel stays the room's height; long chats scroll */
+  overflow-y: auto;
+  padding: 12px 16px;
+  list-style: none;
+}
+
+.zc__empty {
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--zm-muted);
+  text-align: center;
+}
+
+.zc__msg + .zc__msg {
+  margin-top: 14px;
+}
+
+.zc__msg-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--zm-muted);
+}
+
+/* A message only the host sees, in Zoom's private-message red */
+.zc__msg-who--private::after {
+  content: ' (Direct Message)';
+  color: #ff6b6b;
+}
+
+.zc__msg-time {
+  flex: none;
+}
+
+.zc__msg-text {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.zc__compose {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--zm-line);
+}
+
+.zc__to {
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--zm-muted);
+}
+
+.zc__to-name {
+  padding: 1px 6px;
+  color: var(--zm-text);
+  background: var(--zm-tile);
+  border-radius: 4px;
+}
+
+.zc__box {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  background: var(--zm-bg);
+  border: 1px solid var(--zm-line);
+  border-radius: 8px;
+}
+
+.zc__box:focus-within {
+  border-color: #6b9bff;
+}
+
+.zc__input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--zm-text);
+  background: none;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+
+.zc__input::placeholder {
+  color: var(--zm-muted);
+}
+
+.zc__send {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: #fff;
+  background: var(--zm-blue);
+  border: 0;
+  border-radius: 6px;
+}
+
+.zc__send:disabled {
+  color: var(--zm-muted);
+  background: none;
+  cursor: default;
+}
+
+.zc__setting {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--zm-muted);
+}
+
+.zc__off {
+  padding: 14px 16px;
+  font-size: 13px;
+  color: var(--zm-muted);
+  border-top: 1px solid var(--zm-line);
+}
+
 /* ---------- Toolbar ---------- */
 .zm__tools {
   display: grid;
@@ -346,6 +527,23 @@
   right: -12px;
   font-size: 11px;
   font-weight: 600;
+}
+
+/* Zoom's red unread number on Chat */
+.zm__tool-badge {
+  position: absolute;
+  top: -7px;
+  right: -12px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  color: #fff;
+  text-align: center;
+  background: var(--zm-red);
+  border-radius: 9px;
 }
 
 .zm__tool-label {
@@ -683,6 +881,11 @@
     height: 100%;
   }
 
+  /* The chat takes the whole phone screen, as in Zoom's app */
+  .zm__panel.zc {
+    width: 100%;
+  }
+
   .zm__tool {
     min-width: 0;
   }
@@ -695,5 +898,174 @@
 @media (prefers-reduced-motion: reduce) {
   .zm__live-dot {
     animation: none;
+  }
+}
+/* ---------- Students in the room (meetingPresence.js) ---------- */
+.zm__stage--grid {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-content: center;
+  gap: 12px;
+}
+
+.zm__avatar--guest,
+.zm__person-avatar--guest {
+  background: #2d8cff;
+}
+
+/* The waiting room, in Participants, and the alert over the room */
+.zm__waiting {
+  padding: 8px 0 4px;
+  border-bottom: 1px solid var(--zm-line);
+}
+
+.zm__waiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 12px;
+}
+
+.zm__waiting-title {
+  padding: 8px 16px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zm-muted);
+}
+
+.zm__in-title {
+  padding-top: 12px;
+}
+
+.zm__person-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.zm__admit {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: #0e72ed;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.zm__admit:hover {
+  background: #0b5cbe;
+}
+
+.zm__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--zm-text);
+  background: #262a33;
+  border-bottom: 1px solid var(--zm-line);
+}
+
+.zm__alert-more {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+/* Zoom's small ▲ beside Mic and Video */
+.zm__tool-menu {
+  position: absolute;
+  top: -2px;
+  right: -14px;
+  color: var(--zm-muted);
+}
+
+/* "Ready to join?" in Zoom's preview look: no card, on the page itself */
+.zm-join--zoom {
+  width: min(100% - 32px, 520px);
+  margin: 16px auto 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.zm-join__video {
+  margin: 16px 0 18px;
+}
+
+/* End: Zoom's two choices, over the button */
+.zm__tools-group--end {
+  position: relative;
+}
+
+.zm__end-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  padding: 12px;
+  background: var(--zm-bar);
+  border: 1px solid var(--zm-line);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+  z-index: 5;
+}
+
+.zm__end-all,
+.zm__end-leave {
+  height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 8px;
+}
+
+.zm__end-all {
+  color: #fff;
+  background: var(--zm-red);
+}
+
+.zm__end-all:hover {
+  background: var(--zm-red-hover);
+}
+
+.zm__end-leave {
+  color: var(--zm-text);
+  background: #333;
+}
+
+.zm__end-leave:hover {
+  background: #3d3d3d;
+}
+
+/* ---------- Phones: the toolbar keeps to one line ---------- */
+@media (max-width: 600px) {
+  .zm__tool {
+    min-width: 0;
+    padding: 6px 4px;
+  }
+
+  .zm__tool-label {
+    font-size: 11px;
+  }
+
+  .zm__stage {
+    padding: 12px;
+  }
+
+  .zm__stage--grid {
+    grid-template-columns: 1fr;
+  }
+
+  .zm__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

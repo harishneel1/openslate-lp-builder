@@ -1,0 +1,509 @@
+import { useEffect, useState } from 'react';
+import { Mic, MicOff, Pause, Users, Video, VideoOff } from 'lucide-react';
+import { readMeeting } from '../data/meetings';
+import { HEARTBEAT_MS, guestHere, guestLeft, onPresenceChange, presenceOf } from '../data/meetingPresence';
+import { onRecordingsChange, recordingOf } from '../data/recordings';
+import { getBooking } from '../data/bookingsStore';
+import { isRemoved, peopleOf } from '../data/webinarSignups';
+import { initials } from '../utils/initials';
+import { ToolButton } from './ZoomMeetingPage';
+import './ZoomMeetingPage.css';
+import './JoinMeetingPage.css'; // Zoom's join preview, waiting screens and dialogs
+
+// ------------------------------------------------------------
+// The students' way into a meeting: the link in their emails, WhatsApp,
+// booked page and Community. No login with us and no Zoom account: a
+// name is enough. In the real product this page is ours and the meeting
+// in it is the Zoom Meeting SDK, joined as an attendee (never as host,
+// whatever the link says); here it's a mock beside the coach's room
+// (ZoomMeetingPage), and the two see each other through
+// data/meetingPresence.js.
+//
+//   /join/call/<booking id>                 a 1:1 video call
+//   /join/webinar/<session id>?person=<id>  a webinar session, as that person
+//   /join/class/<batch id>?name=<name>      a batch's live classes
+//
+// 1. Preview (our page, light): what it is and when, who's hosting,
+//    their name (filled in when we know it), mic and camera, Join.
+// 2. Then, in the meeting's own dark view:
+//      the host isn't in yet   "Waiting for the host to start this meeting"
+//      webinar, host in        the waiting room, until the coach admits them
+//      otherwise               the meeting: the host's tile and theirs, and
+//                              Zoom's red "Recording" badge while the coach
+//                              records. No pop-up asking them to agree.
+//    Leave, then Rejoin straight back (no preview again).
+// Cancelled, ended and broken links each say so instead.
+// ------------------------------------------------------------
+
+const ENDED_AFTER_MS = 30 * 60_000; // past its end by this long, with no host: over
+
+// This tab's own id in the meeting, kept while the tab is open
+function tabGuestId(key) {
+  const k = `pagebuilder:guest-id:${key}`;
+  try {
+    const saved = sessionStorage.getItem(k);
+    if (saved) return saved;
+    const made = `g_${Math.random().toString(36).slice(2, 9)}`;
+    sessionStorage.setItem(k, made);
+    return made;
+  } catch {
+    return `g_${Math.random().toString(36).slice(2, 9)}`;
+  }
+}
+
+// The meeting from the address, with what this student needs:
+//   { meeting, title, recId, waitingRoom, knownName, guestId, problem }
+// problem: 'missing' | 'removed' | null
+function readJoin(kind, id, params) {
+  const meeting =
+    kind === 'call'
+      ? readMeeting(null, null, id)
+      : kind === 'webinar'
+        ? readMeeting(id)
+        : kind === 'class'
+          ? readMeeting(null, id)
+          : null;
+  if (!meeting) return { problem: 'missing' };
+
+  let knownName = '';
+  let guestId = null;
+  let problem = null;
+  if (kind === 'call') {
+    knownName = getBooking(id)?.guest?.name ?? '';
+  } else if (kind === 'webinar') {
+    const personId = params.get('person');
+    const person = personId ? peopleOf(id).find((p) => p.id === personId) : null;
+    if (person && isRemoved(person)) problem = 'removed';
+    if (person) {
+      knownName = person.name ?? '';
+      guestId = `p_${person.id}`;
+    }
+  } else {
+    knownName = params.get('name') ?? '';
+  }
+
+  return {
+    meeting,
+    // A call is with the coach, from the student's side
+    title: kind === 'call' ? `${getBooking(id)?.title ?? 'Your call'} with ${meeting.hostName}` : meeting.name,
+    recId: kind === 'class' ? null : meeting.id,
+    waitingRoom: kind === 'webinar',
+    knownName: knownName.trim(),
+    guestId: guestId ?? tabGuestId(meeting.presenceKey),
+    problem,
+  };
+}
+
+export default function JoinMeetingPage({ kind, id, params }) {
+  const [join] = useState(() => readJoin(kind, id, params));
+  const { meeting } = join;
+  const key = meeting?.presenceKey ?? null;
+  const [now, setNow] = useState(() => Date.now());
+  const [name, setName] = useState(() => join.knownName || rememberedName());
+  const [remember, setRemember] = useState(() => rememberedName() !== '');
+  const [muted, setMuted] = useState(true);
+  const [videoOn, setVideoOn] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  // 'preview' | 'joined' | 'left' | 'ended' (the host ended it for all while they were in)
+  const [stage, setStage] = useState('preview');
+  const [joinedAt, setJoinedAt] = useState(null);
+  const enter = () => {
+    setJoinedAt(Date.now());
+    setStage('joined');
+  };
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => onPresenceChange(() => setTick((n) => n + 1)), []);
+  useEffect(() => onRecordingsChange(() => setTick((n) => n + 1)), []);
+
+  useEffect(() => {
+    document.title = meeting ? `Join · ${join.title}` : 'Join meeting';
+  }, [meeting, join.title]);
+
+  // Joined: say they're here every few seconds; leaving or closing the tab takes them out
+  useEffect(() => {
+    if (!key || stage !== 'joined') return undefined;
+    const here = () => guestHere(key, join.guestId, name.trim(), { waitingRoom: join.waitingRoom });
+    here();
+    const beat = setInterval(here, HEARTBEAT_MS);
+    const gone = () => guestLeft(key, join.guestId);
+    window.addEventListener('pagehide', gone);
+    return () => {
+      clearInterval(beat);
+      window.removeEventListener('pagehide', gone);
+      gone();
+    };
+  }, [key, stage, join.guestId, join.waitingRoom]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The host chose End Meeting for All after they joined: they're out
+  const endedAt = key ? presenceOf(key, now).endedAt : null;
+  useEffect(() => {
+    if (stage === 'joined' && endedAt !== null && joinedAt !== null && endedAt >= joinedAt) setStage('ended');
+  }, [stage, endedAt, joinedAt]);
+
+  // ---------- Links that can't be joined ----------
+  if (join.problem === 'missing') {
+    return (
+      <Notice title="Invalid meeting ID">
+        This meeting link is not valid. Please check the link in your email or WhatsApp message, or ask your host for a new one.
+      </Notice>
+    );
+  }
+  if (join.problem === 'removed') {
+    return <Notice title="You can’t join this meeting">You have been removed from this meeting by the host.</Notice>;
+  }
+  // Times on the student's own clock (their device's), with its zone
+  const when = studentWhen(meeting.start);
+
+  if (meeting.cancelled) {
+    return (
+      <Notice title="This meeting has been cancelled">
+        {join.title}
+        {when ? `, ${when}` : ''}, was cancelled by the host.
+      </Notice>
+    );
+  }
+
+  if (stage === 'ended') {
+    return (
+      <Notice title="This meeting has been ended by host">
+        {join.title}
+        {when ? `, ${when}` : ''}
+      </Notice>
+    );
+  }
+
+  const presence = presenceOf(key, now);
+  const ended = meeting.end !== null && now > meeting.end + ENDED_AFTER_MS && !presence.hostIn;
+  if (ended && stage !== 'joined') {
+    return (
+      <Notice title="This meeting has been ended by host">
+        {join.title}
+        {when ? `, ${when}` : ''}
+      </Notice>
+    );
+  }
+
+  // ---------- 1. Preview: Zoom's own join preview ----------
+  if (stage === 'preview') {
+    const ready = name.trim() !== '';
+    return (
+      <div className="zm jz">
+        <ZoomTop />
+        <form
+          className="jz__preview"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (ready) {
+              rememberName(name.trim(), remember);
+              enter();
+            }
+          }}
+        >
+          <h1 className="jz__topic">{join.title}</h1>
+
+          <div className={videoOn ? 'jz__video jz__video--on' : 'jz__video'}>
+            {videoOn ? (
+              <p className="jz__video-note">Your camera would show here. The prototype doesn’t use it.</p>
+            ) : (
+              <span className="jz__video-name">{name.trim() || 'Your name'}</span>
+            )}
+          </div>
+
+          <div className="jz__av">
+            <button
+              type="button"
+              className={muted ? 'jz__av-btn jz__av-btn--off' : 'jz__av-btn'}
+              onClick={() => setMuted((m) => !m)}
+              aria-pressed={!muted}
+            >
+              <span className="jz__av-icon">
+                {muted ? <MicOff size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
+              </span>
+              {muted ? 'Unmute' : 'Mute'}
+            </button>
+            <button
+              type="button"
+              className={videoOn ? 'jz__av-btn' : 'jz__av-btn jz__av-btn--off'}
+              onClick={() => setVideoOn((v) => !v)}
+              aria-pressed={videoOn}
+            >
+              <span className="jz__av-icon">
+                {videoOn ? <Video size={20} aria-hidden="true" /> : <VideoOff size={20} aria-hidden="true" />}
+              </span>
+              {videoOn ? 'Stop Video' : 'Start Video'}
+            </button>
+          </div>
+
+          <label className="jz__label" htmlFor="jm-name">
+            Your Name
+          </label>
+          <input
+            id="jm-name"
+            className="jz__input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            maxLength={60}
+          />
+          <label className="jz__remember">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            Remember my name for future meetings
+          </label>
+
+          <button type="submit" className="jz__join" disabled={!ready}>
+            Join
+          </button>
+          <p className="jz__legal">
+            By clicking "Join", you agree to our <span className="jz__link">Terms of Service</span> and{' '}
+            <span className="jz__link">Privacy Statement</span>
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  // ---------- Left ----------
+  if (stage === 'left') {
+    return (
+      <div className="zm jz">
+        <ZoomTop />
+        <div className="jz__wait">
+          <h1 className="jz__wait-title">You have left the meeting.</h1>
+          <p className="jz__wait-topic">{join.title}</p>
+          <button type="button" className="jz__join jz__rejoin" onClick={enter}>
+            Rejoin
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- 2. Joined: waiting, or in ----------
+  const me = [...presence.inRoom, ...presence.waiting].find((p) => p.id === join.guestId) ?? null;
+  const leave = () => setStage('left');
+
+  if (!presence.hostIn) {
+    return (
+      <Waiting title="Waiting for the host to start this meeting." name={join.title} when={when} onLeave={leave} />
+    );
+  }
+  if (me?.state === 'waiting' || (!me && join.waitingRoom)) {
+    return (
+      <Waiting title="Please wait, the meeting host will let you in soon." name={join.title} when={when} room onLeave={leave} />
+    );
+  }
+
+  const rec = join.recId ? recordingOf(join.recId, now).status : 'none';
+  const others = presence.inRoom.filter((p) => p.id !== join.guestId);
+  const myName = name.trim();
+
+  return (
+    <div className="zm">
+      <header className="zm__bar">
+        <span className="zm__brand">
+          zoom <span className="zm__mock">Mock</span>
+        </span>
+        <h1 className="zm__title">{join.title}</h1>
+        <p className="zm__meta">
+          {/* Zoom always shows everyone that it's recording; no pop-up to agree to */}
+          {rec === 'recording' && (
+            <span className="zm__rec">
+              <span className="zm__rec-dot" aria-hidden="true" />
+              Recording
+            </span>
+          )}
+          {rec === 'paused' && (
+            <span className="zm__rec zm__rec--paused">
+              <Pause size={12} fill="currentColor" aria-hidden="true" />
+              Recording paused
+            </span>
+          )}
+        </p>
+      </header>
+
+      <main className="zm__body">
+        <section className="zm__stage zm__stage--grid" aria-label="Video">
+          <div className="zm__tile">
+            <span className="zm__avatar" aria-hidden="true">
+              {initials(meeting.hostName)}
+            </span>
+            <span className="zm__nameplate">{meeting.hostName} (Host)</span>
+          </div>
+          {others.map((p) => (
+            <div key={p.id} className="zm__tile">
+              <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
+                {initials(p.name)}
+              </span>
+              <span className="zm__nameplate">{p.name}</span>
+            </div>
+          ))}
+          <div className={videoOn ? 'zm__tile zm__tile--video' : 'zm__tile'}>
+            {videoOn ? (
+              <p className="zm__tile-note">Your camera would show here. The prototype doesn’t use it.</p>
+            ) : (
+              <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
+                {initials(myName)}
+              </span>
+            )}
+            <span className="zm__nameplate">
+              {muted ? <MicOff size={14} aria-label="Muted" /> : <Mic size={14} aria-label="Unmuted" />}
+              {myName} (me)
+            </span>
+          </div>
+        </section>
+
+        {listOpen && (
+          <aside className="zm__panel" aria-label="Participants">
+            <h2 className="zm__panel-title jm__panel-title">Participants ({2 + others.length})</h2>
+            <ul className="zm__people">
+              <li className="zm__person">
+                <span className="zm__person-avatar" aria-hidden="true">
+                  {initials(meeting.hostName)}
+                </span>
+                <span className="zm__person-name">
+                  {meeting.hostName} <span className="zm__person-role">(Host)</span>
+                </span>
+              </li>
+              {others.map((p) => (
+                <li key={p.id} className="zm__person">
+                  <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
+                    {initials(p.name)}
+                  </span>
+                  <span className="zm__person-name">{p.name}</span>
+                </li>
+              ))}
+              <li className="zm__person">
+                <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
+                  {initials(myName)}
+                </span>
+                <span className="zm__person-name">
+                  {myName} <span className="zm__person-role">(me)</span>
+                </span>
+              </li>
+            </ul>
+          </aside>
+        )}
+      </main>
+
+      <footer className="zm__tools">
+        <div className="zm__tools-group">
+          <ToolButton icon={muted ? MicOff : Mic} label={muted ? 'Unmute' : 'Mute'} off={muted} menu onClick={() => setMuted((m) => !m)} />
+          <ToolButton
+            icon={videoOn ? Video : VideoOff}
+            label={videoOn ? 'Stop Video' : 'Start Video'}
+            menu
+            off={!videoOn}
+            onClick={() => setVideoOn((v) => !v)}
+          />
+        </div>
+        <div className="zm__tools-group">
+          <ToolButton
+            icon={Users}
+            label="Participants"
+            count={2 + others.length}
+            pressed={listOpen}
+            onClick={() => setListOpen((o) => !o)}
+          />
+        </div>
+        <div className="zm__tools-group zm__tools-group--end">
+          <button type="button" className="zm__end" onClick={leave}>
+            Leave
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+// Waiting for the host, or in the waiting room: Zoom's own screens, as
+// the Meeting SDK shows them: its words, the topic and when, nothing else
+function Waiting({ title, name, when, room = false, onLeave }) {
+  const [tested, setTested] = useState(false);
+  return (
+    <div className="zm jz">
+      <ZoomTop onLeave={onLeave} />
+      <div className="jz__wait">
+        <h1 className="jz__wait-title">{title}</h1>
+        <p className="jz__wait-topic">{name}</p>
+        {when && <p className="jz__wait-when">{when}</p>}
+        {!room && (
+          <button type="button" className="jz__test" onClick={() => setTested(true)}>
+            {tested ? 'Speaker and microphone look good' : 'Test Computer Audio'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Zoom's top strip: its wordmark (and Leave, once they've joined)
+function ZoomTop({ onLeave = null }) {
+  return (
+    <header className="jz__top">
+      <span className="zm__brand">
+        zoom <span className="zm__mock">Mock</span>
+      </span>
+      {onLeave && (
+        <button type="button" className="jz__top-leave" onClick={onLeave}>
+          Leave
+        </button>
+      )}
+    </header>
+  );
+}
+
+// A link that can't be joined: Zoom's dialog, with OK
+function Notice({ title, children }) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <div className="zm jz">
+      <ZoomTop />
+      {!closed && (
+        <div className="jz__dialog" role="alertdialog" aria-labelledby="jz-dialog-title">
+          <h1 className="jz__dialog-title" id="jz-dialog-title">
+            {title}
+          </h1>
+          <p className="jz__dialog-text">{children}</p>
+          <div className="jz__dialog-actions">
+            <button type="button" className="jz__ok" onClick={() => setClosed(true)}>
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 'Mon 14 Dec, 9:15 am IST' (or 'GMT+1' and so on): a start on the
+// student's own clock, since they may be anywhere. null with no time.
+function studentWhen(ms) {
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms);
+  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  return `${day}, ${time.replace(/\b(AM|PM)\b/g, (m) => m.toLowerCase())}`;
+}
+
+// "Remember my name for future meetings", in this browser
+const NAME_KEY = 'pagebuilder:zoom-remembered-name';
+function rememberedName() {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+function rememberName(name, keep) {
+  try {
+    if (keep) localStorage.setItem(NAME_KEY, name);
+    else localStorage.removeItem(NAME_KEY);
+  } catch {
+    // Not remembered: they type it next time
+  }
+}

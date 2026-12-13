@@ -1,4 +1,4 @@
-import { classDay, classMeetingHref, classTime, nextClasses, saveBatch, scheduleLine } from './batches';
+import { classDay, classStudentHref, classTime, nextClasses, saveBatch, scheduleLine } from './batches';
 import { zoneAbbr } from './callReminders';
 
 // ------------------------------------------------------------
@@ -146,7 +146,8 @@ export function classEmailValues(batch, student, hostName, now = Date.now()) {
     // Emails written before classes were scheduled one by one may still use it
     schedule: scheduleLine(batch, now),
     your_name: host,
-    join_link: `${window.location.origin}${classMeetingHref(batch.id)}`,
+    // Their own way in (JoinMeetingPage), never the coach's room
+    join_link: `${window.location.origin}${classStudentHref(batch.id, student?.name)}`,
   };
 }
 
