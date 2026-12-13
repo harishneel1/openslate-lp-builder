@@ -117,6 +117,28 @@ function joinMessage(booking, zone, guestName) {
   return `Hi ${guestName}, this is ${me}. Here's the link to join our ${booking.title} on ${when}:\n${booking.meetingLink}\n\nNo login needed, just open it a minute before.`;
 }
 
+// Share with student: the Share pop-up (as webinars), with the student's
+// own link to join. Here and on the call's page, beside its next call's
+// Join call (CallOverview.jsx). Nothing for a booking without a link.
+export function ShareWithStudent({ booking, zone, onClose }) {
+  if (!booking.meetingLink) return null;
+  const name = firstName(booking.guest?.name);
+  const message = joinMessage(booking, zone, name);
+  return (
+    <ShareDialog
+      heading={`Share with ${name}`}
+      name={booking.title}
+      meta={`${exactDay(booking.date)}, ${booking.time}`}
+      url={booking.meetingLink}
+      message={message}
+      note="Their own link to join. No login needed."
+      whatsapp={whatsappHref(booking.guest?.phone, message)}
+      email={booking.guest?.email ? { to: booking.guest.email, subject: `Your link to join: ${booking.title}` } : null}
+      onClose={onClose}
+    />
+  );
+}
+
 // WhatsApp's mark as a line icon (Tabler's brand-whatsapp, MIT), on the same
 // 24px grid and 2px stroke as lucide, so it sits evenly beside Mail and Phone
 function WhatsAppIcon({ size = 18 }) {
@@ -515,19 +537,7 @@ export default function BookingDrawer({ booking, zone, today, now, notice, onClo
     </div>
   );
 
-  const shareDialog = sharing && booking.meetingLink && (
-    <ShareDialog
-      heading={`Share with ${name}`}
-      name={booking.title}
-      meta={`${exactDay(booking.date)}, ${booking.time}`}
-      url={booking.meetingLink}
-      message={joinMessage(booking, zone, name)}
-      note="Their own link to join. No login needed."
-      whatsapp={whatsappHref(booking.guest?.phone, joinMessage(booking, zone, name))}
-      email={booking.guest?.email ? { to: booking.guest.email, subject: `Your link to join: ${booking.title}` } : null}
-      onClose={() => setSharing(false)}
-    />
-  );
+  const shareDialog = sharing && <ShareWithStudent booking={booking} zone={zone} onClose={() => setSharing(false)} />;
 
   return (
     <>

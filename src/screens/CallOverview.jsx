@@ -9,10 +9,11 @@ import {
   Pencil,
   Phone,
   Play,
+  Send,
   Video,
   XCircle,
 } from 'lucide-react';
-import BookingDrawer from '../components/BookingDrawer';
+import BookingDrawer, { ShareWithStudent } from '../components/BookingDrawer';
 import CallEmails from './CallEmails';
 import WhatsAppTab from '../components/WhatsAppTab';
 import ReminderChannels from '../components/ReminderChannels';
@@ -339,7 +340,7 @@ export default function CallOverview({
         </div>
       )}
 
-      {lists.next && <NextBooking booking={lists.next} today={today} now={now} onOpen={() => open(lists.next.id)} />}
+      {lists.next && <NextBooking booking={lists.next} today={today} now={now} zone={zone} onOpen={() => open(lists.next.id)} />}
 
       {/* ---------- Its bookings ---------- */}
       <section className="oh__panel cov__panel" aria-label={TABS.find((t) => t.id === shownTab)?.label ?? 'Bookings'}>
@@ -523,7 +524,9 @@ function Tabs({ tab, onTab, bookings }) {
 // The next booking, above the list, whichever filter is on: the same
 // card as the Bookings page's next call
 // ------------------------------------------------------------
-function NextBooking({ booking, today, now, onOpen }) {
+function NextBooking({ booking, today, now, zone, onOpen }) {
+  // Share with student: the same pop-up as in the booking's panel
+  const [sharing, setSharing] = useState(false);
   const live = booking.state === 'live';
   const joinable = live || booking.state === 'soon';
   const inWords = !live ? startsIn(Date.parse(booking.start), now) : null;
@@ -550,6 +553,13 @@ function NextBooking({ booking, today, now, onOpen }) {
         </span>
       </button>
       <JoinAction booking={booking} />
+      {/* For the student: their own way in, no login, as in the booking's panel */}
+      {booking.format !== 'phone' && booking.meetingLink && (
+        <button type="button" className="bk-btn bk-btn--secondary" onClick={() => setSharing(true)}>
+          <Send size={16} aria-hidden="true" /> Share with student
+        </button>
+      )}
+      {sharing && <ShareWithStudent booking={booking} zone={zone} onClose={() => setSharing(false)} />}
     </div>
   );
 }

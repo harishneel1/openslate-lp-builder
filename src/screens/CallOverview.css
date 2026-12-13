@@ -114,6 +114,11 @@
   margin-top: 24px;
 }
 
+/* Join call and Share with student sit together, as a pair */
+.cov__next > .bk-btn + .bk-btn {
+  margin-left: -6px;
+}
+
 /* ---------- Bookings panel ---------- */
 .cov__panel-head {
   display: flex;
