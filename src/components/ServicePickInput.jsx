@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ExternalLink, RotateCw, Search } from 'lucide-react';
 import { CREATE_SERVICE_URL, getServices, servicePrice } from '../data/mockServices';
+import { contractLabel } from '../data/uniqueNames';
 import '../screens/ServicePicker.css'; // same look as the funnel builder's picker
 
 // Show the search box only when the list is long enough to need it
@@ -47,7 +48,7 @@ export default function ServicePickInput({ value, onChange }) {
   }, [refresh]);
 
   const q = query.trim().toLowerCase();
-  const shown = q ? services.filter((s) => s.title.toLowerCase().includes(q)) : services;
+  const shown = q ? services.filter((s) => contractLabel(s).toLowerCase().includes(q)) : services;
 
   // No services yet: making one is the only thing to do
   if (services.length === 0) {
@@ -117,7 +118,7 @@ export default function ServicePickInput({ value, onChange }) {
                   {isPicked && <Check size={14} strokeWidth={3} />}
                 </span>
                 <span className="service-picker__name">
-                  {s.title}
+                  {contractLabel(s)}
                   {isNew && <span className="service-picker__new">New</span>}
                 </span>
                 <span className={`service-picker__price ${price === 'Free' ? 'service-picker__price--free' : ''}`}>

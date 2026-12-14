@@ -5,6 +5,8 @@ import ProfileExample from '../components/ProfileExample';
 import { useToast } from '../components/Toast';
 import { PAGE_DOMAIN, accountHandle, pageUrl } from '../data/myPage';
 import { SHORT_DESCRIPTION_MAX, STOREFRONT_SOURCES } from '../data/storefrontItems';
+import { getService, servicePrice } from '../data/mockServices';
+import { contractLabel } from '../data/uniqueNames';
 import { initials } from '../utils/initials';
 import './OfferingsHome.css';
 
@@ -298,11 +300,15 @@ function CardTextPanel({ offering, line, picker, onCancel, onSave }) {
                 value={pick ?? ''}
                 onChange={(e) => setPick(e.target.value)}
               >
-                {picker.options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
+                {picker.options.map((o) => {
+                  // A contract shows as coach screens show it: "Yoga Basics (Course) · ₹499"
+                  const contract = getService(o.id);
+                  return (
+                    <option key={o.id} value={o.id}>
+                      {contract ? `${contractLabel(contract)} · ${servicePrice(contract)}` : o.label}
+                    </option>
+                  );
+                })}
               </select>
               {picker.note && (
                 <span className="oh-row__line-under">

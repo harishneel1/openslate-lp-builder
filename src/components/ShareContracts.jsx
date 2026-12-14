@@ -4,6 +4,7 @@ import { useCopy } from '../screens/OfferingsHome';
 import { getAllServices } from '../data/mockServices';
 import { contractCheckoutUrl } from '../data/contractCheckout';
 import { formatMoney } from '../data/contractPricing';
+import { contractLabel } from '../data/uniqueNames';
 import './ShareContracts.css';
 
 // ------------------------------------------------------------
@@ -53,14 +54,14 @@ function ShareRow({ contract }) {
   return (
     <li className="shc__item">
       <span className="shc__what">
-        <span className="shc__name">{contract.title}</span>
+        <span className="shc__name">{contractLabel(contract)}</span>
         <span className="shc__price">{priceOf(contract)}</span>
       </span>
       <button
         type="button"
         className="oh-card__copy shc__copy"
         onClick={() => copyLink(contractCheckoutUrl(contract.id))}
-        aria-label={`Copy the link to ${contract.title}`}
+        aria-label={`Copy the link to ${contractLabel(contract)}`}
       >
         {copy === 'copied' ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
         {copy === 'copied' ? 'Copied' : copy === 'failed' ? 'Couldn’t copy' : 'Copy link'}
@@ -108,7 +109,7 @@ export function ShareButton({ batch }) {
           type="button"
           className="oh-card__copy shc__btn"
           onClick={() => copyLink(contractCheckoutUrl(only.id))}
-          data-tip={`Copies the link to ${only.title}. Anyone who buys it joins this class.`}
+          data-tip={`Copies the link to ${contractLabel(only)}. Anyone who buys it joins this class.`}
           data-tip-align="end"
         >
           {copy === 'copied' ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}

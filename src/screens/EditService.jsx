@@ -15,7 +15,7 @@ import { BOOKING_RULES } from '../data/bookingRules';
 import HoursDrawer from '../components/HoursDrawer';
 import { timeZones } from '../data/timeZones';
 import { durationLabel } from '../data/serviceKinds';
-import { nameKey, productNameTaken } from '../data/uniqueNames';
+import { contractLabel, nameKey, productNameTaken } from '../data/uniqueNames';
 import { longestBlock, weekSummary } from '../utils/weeklyHours';
 import '../components/QuestionInput.css'; // field styles the call details use
 import './QuestionFlow.css'; // the picker's "Create your first service" button
@@ -480,7 +480,7 @@ const PAYMENT_TYPES = { onetime: 'One-time payment', subscription: 'Monthly subs
 //             shows the one that will be created, from Basics as they type)
 function ContractCard({ contract, draft }) {
   const free = contract ? contract.type === 'free' || contract.price === 0 : draft.callPricing === 'free';
-  const name = contract ? contract.title : String(draft.callTitle ?? '').trim() || '1:1 call';
+  const name = contract ? contractLabel(contract) : String(draft.callTitle ?? '').trim() || '1:1 call';
   const price = contract ? servicePrice(contract) : priceLabel(draft);
   const type = contract ? PAYMENT_TYPES[contract.type] ?? 'One-time payment' : free ? 'Free' : 'One-time payment';
 
@@ -566,7 +566,7 @@ function basicsSummary(draft) {
 function serviceSummary(serviceId) {
   const service = getService(serviceId);
   if (!service) return 'No service picked yet';
-  return `${service.title} · ${servicePrice(service)}`;
+  return `${contractLabel(service)} · ${servicePrice(service)}`;
 }
 
 // Their hours, short: "Mon–Fri, 10 am – 6 pm", or the first group and

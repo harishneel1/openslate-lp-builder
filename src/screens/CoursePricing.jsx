@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, ExternalLink, IndianRupee, Info } from 'lucide-react';
 import { buyContractOf, descriptionText } from '../data/courses';
 import { contractEditUrl, contractOf, createContract, servicePrice, updateContract } from '../data/mockServices';
+import { contractLabel } from '../data/uniqueNames';
 import { formatMoney } from '../data/contractPricing';
 import { livePageOf } from '../data/contractCheckout';
 import { PriceWithDiscount } from '../components/CallDetailsInput';
@@ -200,7 +201,7 @@ export default function CoursePricing({ course, onSave, onSaved, showAccess = fa
             submitLabel={own ? 'Save price' : 'Set price'}
             note={
               buy && !own
-                ? `Setting a price here makes a contract for this course. “${buy.title}” stays on as a contract that gives access, so everyone on it keeps the course.`
+                ? `Setting a price here makes a contract for this course. “${contractLabel(buy)}” stays on as a contract that gives access, so everyone on it keeps the course.`
                 : null
             }
             onSubmit={submitPrice}
@@ -257,7 +258,7 @@ function PriceCard({ contract, own, onChange }) {
         {/* Only when it sells through another contract: which one, since its price is changed there */}
         {!own && (
           <a className="prc__where" href={contractEditUrl(contract.id)} target="_blank" rel="noopener">
-            Sold through your contract <strong>{contract.title}</strong>
+            Sold through your contract <strong>{contractLabel(contract)}</strong>
             <ExternalLink size={13} aria-hidden="true" />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
