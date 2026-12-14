@@ -141,6 +141,34 @@
   display: block;
 }
 
+/* "This name is already taken.": where the hint goes, on white */
+.ilt__taken {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 60;
+  display: none;
+  padding: 7px 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: #fff;
+  border: 1px solid #f3c5c0;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.ilt:has(.ilt__input:focus) .ilt__taken {
+  display: block;
+}
+
+.ilt__taken .name-taken {
+  margin: 0;
+}
+
 /* ---------- The course's title, big on a page ---------- */
 .ilt--page {
   margin-left: -11px; /* the words line up with the page, not the box's edge */
@@ -231,7 +259,8 @@
     max-width: 100%;
   }
 
-  .ilt__hint {
+  .ilt__hint,
+  .ilt__taken {
     white-space: normal;
     width: max-content;
     max-width: 260px;

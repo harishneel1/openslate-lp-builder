@@ -4,7 +4,7 @@ import QuestionFlow from './QuestionFlow';
 import ProfileExample from '../components/ProfileExample';
 import { useCopy } from './OfferingsHome';
 import { myPageQuestions } from '../data/myPageQuestions';
-import { addedCallsOf, hasSetupCall, loadAnswers, myCallIds, newCallId } from '../data/myProfile';
+import { loadAnswers, myCallIds, newCallId } from '../data/myProfile';
 import { offeringUrl } from '../data/myPage';
 import { DEFAULT_HOURS, loadCallHours, saveCallHours } from '../data/availabilityStore';
 import { isCalendarConnected, loadCalendar } from '../data/calendarStore';
@@ -12,6 +12,7 @@ import { cleanQuestions, questionsOf } from '../data/callQuestions';
 import { TITLE_SUGGESTIONS, callAboutOf, callDescriptionOf } from '../data/callDetails';
 import { clearCallDraft, saveCallDraft } from '../data/callDraft';
 import { contractPreviewSrc } from '../components/ServiceSummaryInput';
+import { productNameTaken } from '../data/uniqueNames';
 import './QuestionFlow.css'; // flow-in, shared with the rest of the flow
 import './CreateCallFlow.css';
 
@@ -99,11 +100,7 @@ const strip = ({ saved, ...rest }) => rest; // eslint-disable-line no-unused-var
 // The name it starts with: the first suggestion none of their calls has
 // (so a second call doesn't open as another "Discovery call"), or empty
 function startingTitle() {
-  const answers = loadAnswers();
-  const taken = [...addedCallsOf(answers), ...(hasSetupCall(answers) ? [answers] : [])].map((c) =>
-    String(c.callTitle ?? '').trim().toLowerCase(),
-  );
-  return TITLE_SUGGESTIONS.find((t) => !taken.includes(t.toLowerCase())) ?? '';
+  return TITLE_SUGGESTIONS.find((t) => !productNameTaken('call', t)) ?? '';
 }
 
 export default function CreateCallFlow({

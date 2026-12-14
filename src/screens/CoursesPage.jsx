@@ -26,6 +26,8 @@ import CoursePage from './CoursePage';
 import { syncContractTitle } from './CoursePricing';
 import { createContract, deleteService } from '../data/mockServices';
 import { tiedTo } from '../data/tiedProducts';
+import { nameKey, numbered, productNameTaken, useShownAfterPause } from '../data/uniqueNames';
+import NameTaken, { NAME_TAKEN_CLASS } from '../components/NameTaken';
 import '../components/PrototypeControls.css'; // the Prototype controls panel, as on a batch's page
 import './CoursesPage.css';
 
@@ -426,12 +428,15 @@ function CardMenu({ title, open, onOpenChange, onEdit, onRename, onCopy, onDelet
 // else (price, landing page, content) is on the course's page. The
 // browser's own <dialog>: dims the page, keeps the keyboard inside,
 // Escape closes. A click outside doesn't close it, so nothing typed is
-// lost by a stray click.
+// lost by a stray click. A title another course has can't be used
+// (data/uniqueNames.js): it says so in red, and Continue stays disabled.
 function CreateCourseDialog({ onCancel, onCreated }) {
   const ref = useRef(null);
   const [title, setTitle] = useState('');
   const [failed, setFailed] = useState(false);
-  const ready = title.trim().length > 0;
+  const taken = productNameTaken('course', title);
+  const showTaken = useShownAfterPause(taken);
+  const ready = title.trim().length > 0 && !taken;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -490,17 +495,20 @@ function CreateCourseDialog({ onCancel, onCreated }) {
             </span>
             <input
               id="crs-create-name"
-              className="crs-input"
+              className={`crs-input ${taken ? NAME_TAKEN_CLASS : ''}`}
               value={title}
               maxLength={COURSE_TITLE_MAX}
               placeholder="e.g. AI Engineering Accelerator"
               autoComplete="off"
+              aria-invalid={taken || undefined}
+              aria-describedby={showTaken ? 'crs-create-taken' : undefined}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setFailed(false);
               }}
               autoFocus // eslint-disable-line jsx-a11y/no-autofocus
             />
+            <NameTaken id="crs-create-taken" show={showTaken} />
           </div>
 
           {failed && (
@@ -514,7 +522,7 @@ function CreateCourseDialog({ onCancel, onCreated }) {
           <button type="submit" className="crs-btn crs-btn--primary crs-btn--wide" disabled={!ready}>
             Continue
           </button>
-          {!ready && <p className="crs-dialog__hint">Add a title to continue</p>}
+          {!title.trim() && <p className="crs-dialog__hint">Add a title to continue</p>}
         </div>
       </form>
     </dialog>
@@ -525,12 +533,15 @@ function CreateCourseDialog({ onCancel, onCreated }) {
 // and Save. The words start selected, ready to type over. An empty title
 // can't be saved; an unchanged one just closes. It renames the course's
 // own contract too (syncContractTitle), as renaming on its page does.
+// A title another course has can't be saved (its own current one can).
 function RenameCourseDialog({ course, onCancel, onRenamed }) {
   const ref = useRef(null);
   const input = useRef(null);
   const [title, setTitle] = useState(course.title);
   const [failed, setFailed] = useState(false);
-  const ready = title.trim().length > 0;
+  const taken = nameKey(title) !== nameKey(course.title) && productNameTaken('course', title, { exceptId: course.id });
+  const showTaken = useShownAfterPause(taken);
+  const ready = title.trim().length > 0 && !taken;
   const live = isPublished(course);
 
   useEffect(() => {
@@ -590,16 +601,18 @@ function RenameCourseDialog({ course, onCancel, onRenamed }) {
             <input
               ref={input}
               id="crs-rename-name"
-              className="crs-input"
+              className={`crs-input ${taken ? NAME_TAKEN_CLASS : ''}`}
               value={title}
               maxLength={COURSE_TITLE_MAX}
               autoComplete="off"
-              aria-describedby={live ? 'crs-rename-note' : undefined}
+              aria-invalid={taken || undefined}
+              aria-describedby={[showTaken && 'crs-rename-taken', live && 'crs-rename-note'].filter(Boolean).join(' ') || undefined}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setFailed(false);
               }}
             />
+            <NameTaken id="crs-rename-taken" show={showTaken} />
           </div>
 
           {live && (
@@ -639,7 +652,9 @@ const OPEN_KEY = 'pagebuilder:courses-controls-open';
 
 function createSampleCourse() {
   const ex = EXAMPLE_COURSE;
-  const course = createCourse({ title: ex.title });
+  // "… 2", "… 3" when a course already has its name; its contract gets the same name
+  const title = numbered(ex.title, (t) => productNameTaken('course', t));
+  const course = createCourse({ title });
   if (!course) return null;
   let ok = Boolean(
     updateCourse(course.id, {
@@ -664,7 +679,7 @@ function createSampleCourse() {
   const contract =
     ok &&
     createContract({
-      title: ex.title,
+      title,
       description: descriptionText(ex.description),
       type: 'onetime',
       prices: [{ currency: 'INR', price: 4999, discount: 2499 }],

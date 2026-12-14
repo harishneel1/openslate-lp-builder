@@ -9,7 +9,10 @@ import {
   callDescriptionOf,
 } from '../data/callDetails';
 import { durationLabel } from '../data/serviceKinds';
+import { MY_CALL_ID } from '../data/myProfile';
+import { nameKey, productNameTaken, useShownAfterPause } from '../data/uniqueNames';
 import PriceExample from './PriceExample';
+import NameTaken, { NAME_TAKEN_CLASS } from './NameTaken';
 import './CallDetailsInput.css';
 
 const TITLE_MAX = 60;
@@ -202,6 +205,12 @@ function Group({ grouped, id, title, children }) {
 //   too (question.showDescription): "Create a 1:1 call" leaves it out,
 //   since it's the offerings card's line and that flow makes a call, not a card.
 // grouped: false drops the cards (the edit screen's Basics is one already).
+// callId: the call being set up or edited, so its own name isn't "taken"
+//   (null for a call not made yet)
+// savedTitle: the name it was saved with, which is never blocked (older
+//   saves may already share a name); null when it's new
+// A name another 1:1 call has shows "This name is already taken." in red
+// (data/uniqueNames.js); the screen keeps Next or Save disabled for it.
 export default function CallDetailsInput({
   answers,
   onChange,
@@ -209,11 +218,16 @@ export default function CallDetailsInput({
   showDescription = question?.showDescription ?? true,
   grouped = true,
   afterName = null, // shown right under the name (the call editor puts the description there)
+  callId = answers.callId ?? MY_CALL_ID,
+  savedTitle = null,
 }) {
   const valueOf = (id) => answers[id] ?? CALL_DEFAULTS[id] ?? '';
   // Setup starts on the first suggestion ("Discovery call"); the edit screen on what's saved
   const title = String(answers.callTitle ?? (grouped ? TITLE_SUGGESTIONS[0] : ''));
   const titleRef = useRef(null);
+  const nameTaken =
+    (savedTitle === null || nameKey(title) !== nameKey(savedTitle)) && productNameTaken('call', title, { exceptId: callId });
+  const showTaken = useShownAfterPause(nameTaken);
   const pricing = valueOf('callPricing');
   const duration = Number(valueOf('callDuration'));
 
@@ -254,12 +268,15 @@ export default function CallDetailsInput({
             id="call-title"
             aria-labelledby={grouped ? 'call-g-name' : undefined}
             ref={titleRef}
-            className="qinput__text"
+            className={`qinput__text ${nameTaken ? NAME_TAKEN_CLASS : ''}`}
             value={title}
             maxLength={TITLE_MAX}
             placeholder="e.g. Discovery call"
+            aria-invalid={nameTaken || undefined}
+            aria-describedby={showTaken ? 'call-title-taken' : undefined}
             onChange={(e) => onChange(e.target.value, 'callTitle')}
           />
+          <NameTaken id="call-title-taken" show={showTaken} />
           {/* Shortcuts, not a choice: small and quiet */}
           <div className="call__try">
             <span className="call__try-label" id="call-try">

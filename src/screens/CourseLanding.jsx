@@ -17,6 +17,8 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import CourseCover from './CourseCover';
 import { DurationField, TrackRecordField } from './CourseLandingExtras';
 import TestimonialsField from './CourseTestimonials';
+import NameTaken, { NAME_TAKEN_CLASS } from '../components/NameTaken';
+import { nameKey, productNameTaken, useShownAfterPause } from '../data/uniqueNames';
 
 // ------------------------------------------------------------
 // A course's Landing page step (CoursePage.jsx): everything people see
@@ -300,20 +302,28 @@ export default function CourseLanding({ course, onSave, onSaveTitle, onDirtyChan
   );
 }
 
+// Another course's name can't be saved (data/uniqueNames.js): it says so
+// in red. Enter keeps it in the box to be fixed; clicking away with it
+// puts the saved name back.
+const courseNameTaken = (value, course) =>
+  nameKey(value) !== nameKey(course.title) && productNameTaken('course', value, { exceptId: course.id });
+
 function Title({ course, onSave }) {
   const saved = course.title ?? '';
   const [text, setText] = useState(saved);
   useEffect(() => setText(keepTyped(saved)), [saved]); // saved here, or changed in another tab
   const { later, cancel } = useLater();
+  const taken = courseNameTaken(text, course);
+  const showTaken = useShownAfterPause(taken);
 
   // Leaving it empty puts the saved one back; a pause while it's empty waits
   const save = (value) => {
     const next = value.trim();
-    if (next && next !== saved) onSave(next);
+    if (next && next !== saved && !courseNameTaken(next, course)) onSave(next);
   };
   const commit = () => {
     cancel();
-    if (!text.trim()) setText(saved);
+    if (!text.trim() || taken) setText(saved);
     else save(text);
   };
 
@@ -322,13 +332,14 @@ function Title({ course, onSave }) {
       <label className="lrn__title" htmlFor="lnd-title-input">
         Title
       </label>
-      <span className="lrn__box lnd__subtitle">
+      <span className={`lrn__box lnd__subtitle ${taken ? NAME_TAKEN_CLASS : ''}`}>
         <input
           id="lnd-title-input"
           className="lrn__input"
           value={text}
           maxLength={COURSE_TITLE_MAX}
-          aria-describedby="lnd-title-count"
+          aria-invalid={taken || undefined}
+          aria-describedby={showTaken ? 'lnd-title-taken lnd-title-count' : 'lnd-title-count'}
           autoComplete="off"
           onChange={(e) => {
             const value = e.target.value;
@@ -337,7 +348,8 @@ function Title({ course, onSave }) {
           }}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
+            // A taken name stays in the box, red, to be fixed (or Escape)
+            if (e.key === 'Enter' && !taken) e.currentTarget.blur();
             if (e.key === 'Escape') {
               cancel();
               setText(saved);
@@ -345,6 +357,7 @@ function Title({ course, onSave }) {
           }}
         />
       </span>
+      <NameTaken id="lnd-title-taken" show={showTaken} />
       <Under countId="lnd-title-count" used={text.length} max={COURSE_TITLE_MAX} />
     </section>
   );

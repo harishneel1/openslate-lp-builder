@@ -37,6 +37,7 @@ import CourseLanding from './CourseLanding';
 import CoursePricing, { priceOf, syncContractDescription, syncContractTitle } from './CoursePricing';
 import CoursePublished from './CoursePublished';
 import CourseStudents from './CourseStudents';
+import { productNameTaken } from '../data/uniqueNames';
 import './CoursesPage.css';
 import './CoursePage.css';
 
@@ -335,6 +336,8 @@ export default function CoursePage({ courseId, onBack, onFocus }) {
       onRename: course ? (next) => rename.current?.(next) : null,
       titleMax: COURSE_TITLE_MAX,
       renameHint: liveNow ? 'Students and your landing page will show the new name straight away.' : null,
+      // Another course's name can't be used (data/uniqueNames.js)
+      renameTaken: course ? (next) => productNameTaken('course', next, { exceptId: course.id }) : null,
       // Editing: the course's own buttons, on the right of the bar. Not on
       // "Your course is live": that screen has its own link to share.
       actions: setupNow || justPublished ? null : (

@@ -1,6 +1,8 @@
 import { HANDLE_MAX, HANDLE_MIN, isHandleTaken, mockAccount, suggestedHandle } from './myPage';
 import { callAboutOf, callDetailsComplete } from './callDetails';
 import { questionsOf, questionsProblem } from './callQuestions';
+import { MY_CALL_ID } from './myProfile';
+import { productNameTaken } from './uniqueNames';
 
 // ------------------------------------------------------------
 // Questions that set up the creator's storefront, one per screen.
@@ -28,6 +30,11 @@ export const STOREFRONT_SETUP_IDS = ['handle', 'about', 'trust', 'testimonials']
 export const MY_PAGE_STEPS = STOREFRONT_SETUP_IDS.length;
 
 // The grey line under the two optional screens' titles
+// The call's name is one another 1:1 call already has (data/uniqueNames.js).
+// answers.callId is the call being made (Create a 1:1 call); setup's is MY_CALL_ID.
+const callNameTaken = (answers) =>
+  productNameTaken('call', answers.callTitle, { exceptId: answers.callId ?? MY_CALL_ID });
+
 const OPTIONAL_HELPER = 'Optional. You can skip this and add it later in Edit profile.';
 
 export const myPageQuestions = [
@@ -120,8 +127,12 @@ export const myPageQuestions = [
     required: true,
     question: 'Set up your 1:1 call',
     helper: 'Just the basics. You can change any of it later.',
-    isComplete: callDetailsComplete,
-    nextHint: 'Give it a name and a price (or make it free) to continue',
+    // And a name no other 1:1 call has (data/uniqueNames.js)
+    isComplete: (answers) => callDetailsComplete(answers) && !callNameTaken(answers),
+    nextHint: (answers) =>
+      callNameTaken(answers)
+        ? 'Pick a name you haven’t used for another call to continue'
+        : 'Give it a name and a price (or make it free) to continue',
   },
   {
     // Just before working hours: that's when it's obvious why we need to

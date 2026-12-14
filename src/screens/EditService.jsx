@@ -15,6 +15,7 @@ import { BOOKING_RULES } from '../data/bookingRules';
 import HoursDrawer from '../components/HoursDrawer';
 import { timeZones } from '../data/timeZones';
 import { durationLabel } from '../data/serviceKinds';
+import { nameKey, productNameTaken } from '../data/uniqueNames';
 import { longestBlock, weekSummary } from '../utils/weeklyHours';
 import '../components/QuestionInput.css'; // field styles the call details use
 import './QuestionFlow.css'; // the picker's "Create your first service" button
@@ -219,9 +220,15 @@ function EditCall({ id = null, call = null, handle, words = FROM.offerings, onBa
   const verb = isNew ? 'add it' : 'save';
   const detailsProblem = callDetailsProblem(draft);
   const questionProblem = questionsProblem(draft.callQuestions);
+  // A new or changed name another 1:1 call has (keeping the saved one is fine)
+  const nameTaken =
+    (isNew || nameKey(draft.callTitle) !== nameKey(saved.callTitle)) &&
+    productNameTaken('call', draft.callTitle, { exceptId: isNew ? null : id });
   const blocker = detailsProblem === 'basics'
     ? { section: 'basics', text: `Add a name and a price (or make it free) to ${verb}` }
-    : callAboutOf(draft).trim() === ''
+    : nameTaken
+      ? { section: 'basics', text: `Pick a name you haven’t used for another call to ${verb}` }
+      : callAboutOf(draft).trim() === ''
       ? { section: 'basics', text: `Add a description to ${verb}` }
       : questionProblem
         ? { section: 'questions', text: questionProblem.text }
@@ -344,6 +351,8 @@ function EditCall({ id = null, call = null, handle, words = FROM.offerings, onBa
           onChange={handleChange}
           showDescription={false}
           grouped={false}
+          callId={isNew ? null : id}
+          savedTitle={isNew ? null : saved.callTitle ?? ''}
           // Under the name, as on the booking page
           afterName={
             <>

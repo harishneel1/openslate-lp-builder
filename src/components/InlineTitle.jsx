@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
+import { nameKey, useShownAfterPause } from '../data/uniqueNames';
+import NameTaken, { NAME_TAKEN_CLASS } from './NameTaken';
 import './InlineTitle.css';
 
 // ------------------------------------------------------------
@@ -33,6 +35,11 @@ import './InlineTitle.css';
 //   course: "Students and your landing page will show the new name…")
 // countNear: while editing, how many characters are left shows once
 //   there are this many or fewer (needs maxLength)
+// isTaken(text): true when a changed name is one something else already has
+//   (a course's name: data/uniqueNames.js). While editing, "This name is
+//   already taken." floats under the box in place of the hint. Enter keeps
+//   the box open (red) so they can fix it; clicking away with that name
+//   puts the saved one back.
 // ------------------------------------------------------------
 
 export default function InlineTitle({
@@ -49,9 +56,12 @@ export default function InlineTitle({
   deleteLabel = 'Delete',
   hint = null,
   countNear = null,
+  isTaken = null,
 }) {
   const [text, setText] = useState(value);
   const input = useRef(null);
+  const taken = Boolean(isTaken) && nameKey(text) !== nameKey(value) && isTaken(text.trim());
+  const showTaken = useShownAfterPause(taken);
   useEffect(() => setText(value), [value]); // changed in another tab, or elsewhere on the page
 
   const edit = () => {
@@ -74,7 +84,7 @@ export default function InlineTitle({
 
   const commit = () => {
     const next = text.trim();
-    if (!next) setText(value);
+    if (!next || taken) setText(value);
     else if (next !== value) onSave(next);
     onEditEnd?.();
   };
@@ -96,12 +106,13 @@ export default function InlineTitle({
         <input
           ref={input}
           id={id}
-          className="ilt__input"
+          className={`ilt__input ${taken ? NAME_TAKEN_CLASS : ''}`}
           size={1} // no built-in width: the hidden words set it
           value={text}
           maxLength={maxLength}
           autoComplete="off"
-          aria-describedby={hint ? `${id}-hint` : undefined}
+          aria-invalid={taken || undefined}
+          aria-describedby={showTaken ? `${id}-taken` : hint ? `${id}-hint` : undefined}
           // The first click in selects the whole name, so typing replaces
           // it; once in, clicks place the cursor as usual
           onMouseDown={(e) => {
@@ -113,7 +124,8 @@ export default function InlineTitle({
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
+            // A taken name stays in the box, red, to be fixed (or Escape)
+            if (e.key === 'Enter' && !taken) e.currentTarget.blur();
             if (e.key === 'Escape') {
               setText(value);
               requestAnimationFrame(() => e.target.blur());
@@ -149,10 +161,16 @@ export default function InlineTitle({
           <Trash2 size={small ? 15 : 18} />
         </button>
       )}
-      {hint && (
-        <span className="ilt__hint" id={`${id}-hint`}>
-          {hint}
-        </span>
+      {showTaken ? (
+        <div className="ilt__taken">
+          <NameTaken id={`${id}-taken`} show />
+        </div>
+      ) : (
+        hint && (
+          <span className="ilt__hint" id={`${id}-hint`}>
+            {hint}
+          </span>
+        )
       )}
     </div>
   );
