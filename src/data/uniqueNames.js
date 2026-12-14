@@ -23,8 +23,7 @@ import { loadSaved } from '../utils/storage';
 // Coach screens show it with the product's type after it (contractLabel):
 //   Discovery Call (1:1)
 //   Yoga Basics (Course)
-//   Morning Yoga (Webinar · 18 Dec 2026)
-//   Morning Yoga (Webinar · 18 Dec 2026, 6:30 PM)  another run that day
+//   Morning Yoga (Webinar · 18 Dec 2026, 6:30 PM)  always with its time
 // The part in brackets is never saved, so students (checkout, invoices,
 // emails, WhatsApp) see the plain title, and renaming or moving the
 // product changes it straight away.
@@ -42,7 +41,7 @@ import { loadSaved } from '../utils/storage';
 //   exceptId: the item being edited (for a webinar, any of its runs)
 //   funnels: the app's webinars in memory (default: the saved ones)
 // contractKind(contract) → 'call' | 'webinar' | 'course' | null (standalone)
-// contractSuffix(contract) → '1:1', 'Course', 'Webinar · 18 Dec 2026'… or ''
+// contractSuffix(contract) → '1:1', 'Course', 'Webinar · 18 Dec 2026, 6:30 PM'… or ''
 // contractLabel(contract) → its name as coach screens show it
 // contractNameTaken(name, exceptId) → true when another contract shows as it
 // numbered(name, isTaken) → name, else 'name 2', 'name 3'…
@@ -136,24 +135,19 @@ function timeLabel(time) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
-// 'Webinar · 18 Dec 2026', with the time when another run of the same
-// webinar is on the same day
-function webinarSuffix(run, funnels) {
+// 'Webinar · 18 Dec 2026, 6:30 PM': the run's date and time, always
+// ('Webinar' before a date is set)
+function webinarSuffix(run) {
   const day = dayLabel(run.answers?.date);
   if (!day) return 'Webinar';
-  const all = webinarsIn(funnels);
-  const series = seriesIdOf(run, all);
-  const sameDay = all.some(
-    (w) => w.id !== run.id && seriesIdOf(w, all) === series && w.answers?.date === run.answers?.date,
-  );
-  return sameDay ? `Webinar · ${day}, ${timeLabel(run.answers?.time)}` : `Webinar · ${day}`;
+  const time = timeLabel(run.answers?.time);
+  return time ? `Webinar · ${day}, ${time}` : `Webinar · ${day}`;
 }
 
 export function contractSuffix(contract) {
   const kind = contractKind(contract);
   if (kind === 'webinar') {
-    const funnels = savedFunnels();
-    return webinarSuffix(webinarOf(contract, funnels), funnels);
+    return webinarSuffix(webinarOf(contract));
   }
   return KIND_SUFFIX[kind] ?? '';
 }

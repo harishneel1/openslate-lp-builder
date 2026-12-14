@@ -3,6 +3,8 @@ import { ArrowUp, Check, Highlighter, RefreshCw, RotateCcw, Sparkles, X } from '
 import { highlightRange, withHighlight, wordRange } from '../utils/highlight';
 import { getHeadlinePairs } from '../data/mockSuggestions';
 import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
+import { useShownAfterPause } from '../data/uniqueNames';
+import NameTaken, { NAME_TAKEN_CLASS } from './NameTaken';
 import './QuestionInput.css';   // reuses .qinput__text, .qinput__blank, .qinput__label
 import './SuggestionPicker.css'; // reuses the suggestion panel, cards and links
 import './HeadlinePicker.css';
@@ -19,6 +21,10 @@ const COUNT_FROM_END = 20; // only show the character count this close to the li
 //   getPairs(answers, round)  where the pairs come from (default: headlines)
 //   loadingLabel              shown while they're written
 //   prefill(answers)          values for empty boxes on arrival (e.g. older saves)
+//   nameTaken(answers)        true when the first box's text is another
+//                             webinar's headline: it shows red, with "This
+//                             name is already taken." under it (App.jsx's
+//                             withHeadlineCheck; data/uniqueNames.js)
 // A field with highlight: true lets them mark one phrase (select words,
 // then tap Highlight or press Cmd/Ctrl+B). It's saved on its own under
 // `${field.id}Highlight` (headline → headlineHighlight), and a pair can
@@ -155,6 +161,8 @@ function HighlightTextarea({ value, phrase, onPhrase, textareaRef, className, ..
 export default function HeadlinePicker({ question, answers, onChange, onSubmit }) {
   const [titleField, subField] = question.fields;
   const getPairs = question.getPairs ?? getHeadlinePairs;
+  const nameTaken = Boolean(question.nameTaken?.(answers));
+  const showTaken = useShownAfterPause(nameTaken);
   // Where a field's highlighted phrase is saved, if it has one
   const hlKey = (f) => (f.highlight ? `${f.id}Highlight` : null);
   const hlKeys = [titleField, subField].map(hlKey).filter(Boolean);
@@ -259,10 +267,13 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
     const value = current[field.id];
     const showCount = field.maxLength && value.length >= field.maxLength - COUNT_FROM_END;
     const k = hlKey(field);
+    const taken = isTitle && nameTaken;
     const boxProps = {
       autoFocus: isTitle,
       rows: 2,
-      className: `qinput__text qinput__blank spick__textarea ${isTitle ? 'hpick__title' : 'hpick__sub'}`,
+      className: `qinput__text qinput__blank spick__textarea ${isTitle ? 'hpick__title' : 'hpick__sub'} ${taken ? NAME_TAKEN_CLASS : ''}`,
+      'aria-invalid': taken || undefined,
+      'aria-describedby': taken && showTaken ? 'hpick-taken' : undefined,
       maxLength: field.maxLength,
       placeholder: field.placeholder,
       onChange: handleType(field),
@@ -291,6 +302,7 @@ export default function HeadlinePicker({ question, answers, onChange, onSubmit }
         ) : (
           <textarea {...boxProps} id={`hpick-${field.id}`} ref={ref} value={value} />
         )}
+        {isTitle && <NameTaken id="hpick-taken" show={showTaken} />}
         {(k || showCount) && (
           <div className="hpick__under">
             {/* What's highlighted, or how to highlight */}

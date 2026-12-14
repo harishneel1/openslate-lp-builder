@@ -70,6 +70,8 @@ import './WebinarsPage.css'; // the meeting button and badges, as on the list
 import '../components/QuestionInput.css'; // the price boxes, as in the webinar's own price screen
 import './WebinarDetails.css';
 import { useMember } from '../data/team';
+import { TAKEN_MESSAGE, nameKey, productNameTaken, useShownAfterPause } from '../data/uniqueNames';
+import NameTaken, { NAME_TAKEN_CLASS } from '../components/NameTaken';
 import { moneyIn, refundableOf } from '../data/earnings';
 import { useMoney } from './SalesShared';
 import RefundAmount, { useRefundAmount } from './RefundAmount';
@@ -809,7 +811,12 @@ function SessionDrawer({
   useEffect(() => setForm(saved), [saved]);
 
   const dirty = !ended && changedKeys(saved, form).length > 0;
-  const problem = editProblem(answers, form);
+  // A changed headline another webinar has can't be saved (data/uniqueNames.js).
+  // Quiet: "This name is already taken." shows under the headline itself.
+  const headlineTaken =
+    nameKey(form.headline) !== nameKey(saved.headline) &&
+    productNameTaken('webinar', form.headline, { exceptId: run.id, funnels: all });
+  const problem = headlineTaken ? { text: TAKEN_MESSAGE, quiet: true } : editProblem(answers, form);
 
   const save = () => {
     if (!dirty || problem) return;
@@ -1001,6 +1008,7 @@ function SessionDrawer({
             form={form}
             onForm={setForm}
             problem={problem}
+            headlineTaken={headlineTaken}
             day={day}
             people={people.length}
             onSubmit={save}
@@ -1555,8 +1563,11 @@ function FieldLabel({ htmlFor, id, children, tip }) {
   );
 }
 
-function SessionEdit({ answers, saved, form, onForm, problem, day, people, onSubmit }) {
+// headlineTaken: the changed headline is another webinar's: red, with
+//   "This name is already taken." under it once typing stops
+function SessionEdit({ answers, saved, form, onForm, problem, headlineTaken = false, day, people, onSubmit }) {
   const set = (key) => (value) => onForm((f) => ({ ...f, [key]: value }));
+  const showTaken = useShownAfterPause(headlineTaken);
   const changed = changedKeys(saved, form);
   const priceMoved = changed.some((k) => k === 'pricing' || k === 'price' || k === 'oldPrice');
   // Only once they've changed something: no red text on a fresh form
@@ -1583,13 +1594,16 @@ function SessionEdit({ answers, saved, form, onForm, problem, day, people, onSub
         </FieldLabel>
         <textarea
           id="wd-edit-headline"
-          className="wd-edit__input wd-edit__text"
+          className={`wd-edit__input wd-edit__text ${headlineTaken ? NAME_TAKEN_CLASS : ''}`}
           rows={2}
           maxLength={120}
           value={form.headline}
+          aria-invalid={headlineTaken || undefined}
+          aria-describedby={showTaken ? 'wd-edit-headline-taken' : undefined}
           onChange={(e) => set('headline')(e.target.value)}
           onKeyDown={enterSaves}
         />
+        <NameTaken id="wd-edit-headline-taken" show={showTaken} />
       </div>
 
       <div className="wd-edit__field">

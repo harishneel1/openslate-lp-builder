@@ -8,12 +8,14 @@ import {
   TitleField,
   WHO_CAN_JOIN,
   classProblem,
+  titleProblem,
   contractsProblem,
 } from '../components/BatchFields';
 import ContractPicker from '../components/ContractPicker';
 import ContractChips, { linkedContracts } from '../components/ContractChips';
 import { newBatchId, tidyMeeting } from '../data/batches';
 import { storeBatch } from '../data/batchSave';
+import { TAKEN_MESSAGE } from '../data/uniqueNames';
 import { coachZone } from '../data/buildBookingsJson';
 import '../components/QuestionInput.css';
 import './CreateCallFlow.css'; // the ready screen's look (.ready), shared with Create a 1:1 call
@@ -139,7 +141,8 @@ export default function CreateBatchFlow({ onExit, onDone }) {
       </div>
 
       <div className="bflow__actions">
-        <button type="button" className="bflow__next" onClick={create}>
+        {/* Disabled while the title is another class's (the red line says so) */}
+        <button type="button" className="bflow__next" onClick={create} disabled={titleProblem(draft) === TAKEN_MESSAGE}>
           Create class
         </button>
       </div>

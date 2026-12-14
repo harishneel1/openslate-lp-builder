@@ -11,8 +11,11 @@ import {
   NAME_EXAMPLES,
   TITLE_MAX,
   WEEKDAYS,
+  getBatch,
   lengthLine,
 } from '../data/batches';
+import { TAKEN_MESSAGE, nameKey, productNameTaken, useShownAfterPause } from '../data/uniqueNames';
+import NameTaken, { NAME_TAKEN_CLASS } from './NameTaken';
 import './QuestionInput.css';
 import './CallDetailsInput.css';
 import '../screens/WebinarReminders.css'; // the on/off switch (rm__switch)
@@ -52,8 +55,16 @@ export function zoneShort(timeZone) {
   }
 }
 
-// What's wrong with each part, or null
-export const titleProblem = (d) => (d.title.trim() ? null : 'Give your class a title.');
+// What's wrong with each part, or null.
+// A title another live class has is taken (data/uniqueNames.js), unless
+// it's the one this class was saved with. Live classes make no contract of
+// their own, so their contracts get no "(Class)" after the name.
+const titleTaken = (d) => {
+  const saved = d.id ? getBatch(d.id) : null;
+  return (!saved || nameKey(d.title) !== nameKey(saved.title)) && productNameTaken('class', d.title, { exceptId: d.id });
+};
+export const titleProblem = (d) =>
+  !d.title.trim() ? 'Give your class a title.' : titleTaken(d) ? TAKEN_MESSAGE : null;
 // One session: { date, startTime, durationMins }, on the class's clock
 export const sessionProblem = (s, timeZone, now = Date.now()) => {
   if (!s.date) return 'Pick a date.';
@@ -89,7 +100,12 @@ function SwitchRow({ id, label, on, onChange }) {
 }
 
 // ---------- Title ----------
+// A taken title shows "This name is already taken." as they type (once
+// they pause), not only after Create or Save
 export function TitleField({ value, onChange, showProblem = false, autoFocus = false }) {
+  const problem = titleProblem(value);
+  const taken = problem === TAKEN_MESSAGE;
+  const showTaken = useShownAfterPause(taken);
   return (
     <div className="qinput__field">
       <label className="qinput__label" htmlFor="bfld-title">
@@ -98,8 +114,10 @@ export function TitleField({ value, onChange, showProblem = false, autoFocus = f
       <span className="bfld__count-wrap">
         <input
           id="bfld-title"
-          className="qinput__text"
+          className={`qinput__text ${taken ? NAME_TAKEN_CLASS : ''}`}
           value={value.title}
+          aria-invalid={taken || undefined}
+          aria-describedby={showTaken ? 'bfld-title-taken' : undefined}
           maxLength={TITLE_MAX}
           placeholder="Morning Yoga"
           autoFocus={autoFocus}
@@ -110,7 +128,8 @@ export function TitleField({ value, onChange, showProblem = false, autoFocus = f
         </span>
       </span>
       <p className="bfld__summary">For example: {NAME_EXAMPLES.join(', ')}</p>
-      <Problem show={showProblem} text={titleProblem(value)} />
+      <NameTaken id="bfld-title-taken" show={showTaken || (showProblem && taken)} />
+      <Problem show={showProblem && !taken} text={problem} />
     </div>
   );
 }

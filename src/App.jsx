@@ -53,6 +53,7 @@ import { sampleWebinarAnswers } from './data/exampleWebinar';
 import { accountHandle } from './data/myPage';
 import { getMockProfile } from './data/mockProfile';
 import { EDIT_REQUEST_KEY, editRequestId, takeEditParam } from './utils/editRequest';
+import { numbered, productNameTaken } from './data/uniqueNames';
 
 // ('design' is only kept so old saves on the removed creation-time picker restore cleanly)
 const STEPS = ['details', 'reminder-edit', 'cancel-session', 'reschedule-session', 'overview', 'review', 'review-edit', 'about', 'checkpoint', 'edit', 'transition', 'landing', 'design', 'building', 'review-design', 'registration', 'thank-you', 'thank-you-building'];
@@ -185,6 +186,31 @@ function App() {
   const positions = current?.positions ?? NO_POSITIONS; // saved screen in each flow
   const serviceId = current?.serviceId ?? null;         // service used as the registration page
   const publishedAt = current?.publishedAt ?? null;     // when it went live; null = not yet
+
+  // ---------- Unique headlines (data/uniqueNames.js) ----------
+  // A webinar's headline is its name: no two webinars may share one (every
+  // session of one webinar shares its own). The headline screen says so in
+  // red (HeadlinePicker) and keeps Next disabled.
+  const headlineTaken = (a) =>
+    Boolean(openId) && productNameTaken('webinar', a.headline, { exceptId: openId, funnels });
+  const withHeadlineCheck = (questions) =>
+    questions.map((q) =>
+      q.id === 'headline'
+        ? {
+            ...q,
+            nameTaken: headlineTaken,
+            isComplete: (a) =>
+              (q.fields ?? []).every((f) => !f.required || String(a[f.id] ?? f.default ?? '').trim() !== '') &&
+              !headlineTaken(a),
+            nextHint: (a) =>
+              headlineTaken(a)
+                ? 'Pick a headline you haven’t used for another webinar to continue'
+                : typeof q.nextHint === 'function'
+                  ? q.nextHint(a)
+                  : q.nextHint,
+          }
+        : q,
+    );
 
   // Change the open funnel. Pass an object, or a function of the funnel
   // (use the function form when the change depends on what's already there).
@@ -485,7 +511,12 @@ function App() {
   // Returns the webinar, or null if its contract couldn't be saved.
   const createSampleWebinar = (paid) => {
     const now = Date.now();
-    const answers = sampleWebinarAnswers(paid, now);
+    const sample = sampleWebinarAnswers(paid, now);
+    // "… 2", "… 3" when another webinar already has its headline
+    const answers = {
+      ...sample,
+      headline: numbered(sample.headline, (h) => productNameTaken('webinar', h, { funnels })),
+    };
     const taken = [...takenByPages(), ...funnels.filter((f) => f.slug).map((f) => f.slug)];
     const made = {
       ...createFunnel('webinar'),
@@ -930,7 +961,7 @@ function App() {
         return (
           <QuestionFlow
             key={`review-edit-${editingId}`}
-            questions={screens}
+            questions={withHeadlineCheck(screens)}
             answers={answers}
             onAnswer={handleAnswer}
             hideProgress
@@ -971,7 +1002,7 @@ function App() {
           backAtTop
           backLabel="Previous"
           pageName="About your webinar"
-          questions={aboutQuestions}
+          questions={withHeadlineCheck(aboutQuestions)}
           answers={answers}
           onAnswer={handleAnswer}
           startAtEnd={resumeAtEnd}
@@ -1077,7 +1108,7 @@ function App() {
           pageName="Thank you page"
           /* "Add meeting link" / "Add community link" on the overview opens straight on that screen */
           startAt={donePages.includes('thank-you') ? firstMissing(answers) : null}
-          questions={thankYouQuestions}
+          questions={withHeadlineCheck(thankYouQuestions)}
           answers={answers}
           onAnswer={handleAnswer}
           finishLabel="Done"
@@ -1116,7 +1147,7 @@ function App() {
       return (
         <QuestionFlow
           key={`edit-${editingId}`}
-          questions={aboutQuestions.filter((q) => q.id === editingId)}
+          questions={withHeadlineCheck(aboutQuestions.filter((q) => q.id === editingId))}
           answers={answers}
           onAnswer={handleAnswer}
           hideProgress
@@ -1141,7 +1172,7 @@ function App() {
         key="landing"
         backAtTop
         backLabel="Previous"
-        questions={landingQuestions}
+        questions={withHeadlineCheck(landingQuestions)}
         answers={answers}
         onAnswer={handleAnswer}
         onExit={() => setStep('transition')}
