@@ -24,6 +24,7 @@ import { livePageOf } from '../data/contractCheckout';
 import { BOOKINGS_CHANGED_EVENT } from '../data/bookingsStore';
 import { formatMoney } from '../data/contractPricing';
 import { coursesIncludedWith } from '../data/courses';
+import { contractLabel } from '../data/uniqueNames';
 import ContractEditor from './ContractEditor';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { copyText } from '../utils/copyText';
@@ -188,7 +189,7 @@ export default function ContractsPage({ onGoToOfferings, onOpenWebinar, onOpenCa
     const words = query.trim().toLowerCase();
     const test = FILTERS.find((f) => f.id === filter)?.test ?? (() => true);
     return contracts.filter(
-      (c) => test(c) && (!words || c.title.toLowerCase().includes(words) || c.id.toLowerCase().includes(words)),
+      (c) => test(c) && (!words || contractLabel(c).toLowerCase().includes(words) || c.id.toLowerCase().includes(words)),
     );
   }, [contracts, query, filter]);
 
@@ -470,7 +471,7 @@ function CreatedDialog({ contract, onClose, onCopy }) {
   return (
     <ConfirmDialog title="Contract created" confirmLabel="Copy link" cancelLabel="Done" closeButton onCancel={onClose} onConfirm={onCopy}>
       <p>
-        <strong>{contract.title}</strong> is live. People can sign up and pay on its page as soon as you share the link.
+        <strong>{contractLabel(contract)}</strong> is live. People can sign up and pay on its page as soon as you share the link.
       </p>
       <p className="ct-created__link">
         <span className="ct-created__url">{share}</span>
@@ -508,6 +509,8 @@ function ContractRow({ contract, signups = 0, menuOpen, onMenu, onCopyId, onCopy
   const free = isFree(contract);
   const live = livePageOf(contract).view;
   const gives = coursesIncludedWith(contract.id);
+  // Its name as coach screens show it: "Discovery Call (1:1)" for a call's own
+  const label = contractLabel(contract);
 
   return (
     <li className={`ct-row ${menuOpen ? 'ct-row--menu' : ''}`}>
@@ -518,7 +521,7 @@ function ContractRow({ contract, signups = 0, menuOpen, onMenu, onCopyId, onCopy
         {/* The name opens it; the whole row is clickable through it */}
         <span className="ct-row__name">
           <button type="button" className="ct-row__title" onClick={onEdit}>
-            {contract.title}
+            {label}
           </button>
           {gives.length > 0 && (
             <span className="ct-row__gives">Also gives: {gives.map((c) => c.title).join(', ')}</span>
@@ -553,21 +556,21 @@ function ContractRow({ contract, signups = 0, menuOpen, onMenu, onCopyId, onCopy
         <button type="button" className="ct-btn ct-btn--quiet ct-btn--small" onClick={onEdit}>
           <Pencil size={15} aria-hidden="true" />
           Edit
-          <span className="sr-only"> {contract.title}</span>
+          <span className="sr-only"> {label}</span>
         </button>
         <a
           className="ct-icon-btn"
           href={live}
           target="_blank"
           rel="noopener"
-          aria-label={`View live page for ${contract.title} (opens in a new tab)`}
+          aria-label={`View live page for ${label} (opens in a new tab)`}
           data-tip="View live page"
           data-tip-align="end"
         >
           <ExternalLink size={16} aria-hidden="true" />
         </a>
         <RowMenu
-          title={contract.title}
+          title={label}
           open={menuOpen}
           onOpenChange={onMenu}
           onEdit={onEdit}
@@ -750,7 +753,7 @@ function DeleteDialog({ contract, tied, onCancel, onConfirm, onGoToOfferings, on
             Delete this contract?
           </h2>
           <p className="ct-dialog__body" id="ct-dialog-body">
-            <strong>{contract.title}</strong> will be deleted. This can’t be undone.
+            <strong>{contractLabel(contract)}</strong> will be deleted. This can’t be undone.
           </p>
           <div className="ct-dialog__actions">
             <button type="button" className="ct-btn ct-btn--quiet" onClick={onCancel} autoFocus>

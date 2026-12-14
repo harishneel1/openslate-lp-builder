@@ -1,5 +1,6 @@
 import { Briefcase } from 'lucide-react';
 import { getAllServices } from '../data/mockServices';
+import { contractLabel } from '../data/uniqueNames';
 import './ContractChips.css';
 
 // ------------------------------------------------------------
@@ -33,9 +34,9 @@ export default function ContractChips({ batch, label = null, head = false }) {
       {label && <p className="cchip__label">{label}</p>}
       <ul className="cchip__list">
         {contracts.map((c) => (
-          <li key={c.id} className="cchip__item" title={c.title}>
+          <li key={c.id} className="cchip__item" title={contractLabel(c)}>
             <Briefcase size={13} aria-hidden="true" />
-            <span className="cchip__name">{c.title}</span>
+            <span className="cchip__name">{contractLabel(c)}</span>
           </li>
         ))}
       </ul>

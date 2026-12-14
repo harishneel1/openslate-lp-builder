@@ -761,6 +761,31 @@
   min-height: 44px;
 }
 
+/* A product's own contract: its name is the product's, shown locked */
+.ce-title--locked,
+.ce-title--locked:focus {
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ce-title__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.ce-title__note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 @media (max-width: 560px) {
   .ce-step__head {
     padding: 18px 16px;

@@ -5,6 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import RoomPhoto from '../components/RoomPhoto';
 import { StudentPhoto } from '../components/AcademyTop';
 import { getAllServices } from '../data/mockServices';
+import { contractLabel } from '../data/uniqueNames';
 import { deleteRoom, participantsOf, updateRoom } from '../data/chatRooms';
 import { say, sayIf } from './communityToast';
 import { usePerson } from './personContext';
@@ -162,11 +163,11 @@ export default function ChatRoomInfo({ room, me, brand, onEdit, onClose, onDelet
             </h3>
             <ul className="cri__contracts">
               {contracts.map((c) => (
-                <li key={c.id} className="cri__contract" title={c.title}>
+                <li key={c.id} className="cri__contract" title={contractLabel(c)}>
                   <span className="cri__contract-tile" aria-hidden="true">
                     <Briefcase size={15} />
                   </span>
-                  <span className="cri__contract-name">{c.title}</span>
+                  <span className="cri__contract-name">{contractLabel(c)}</span>
                 </li>
               ))}
             </ul>

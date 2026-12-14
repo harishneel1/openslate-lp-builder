@@ -1,0 +1,21 @@
+/* "This name is already taken." under a name field (NameTaken.jsx) */
+.name-taken {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #b42318;
+}
+
+/* The field whose name is taken */
+.name-taken-input,
+.name-taken-input:hover {
+  border-color: #d92d20 !important;
+}
+
+.name-taken-input:focus,
+.name-taken-input:focus-visible,
+.name-taken-input:focus-within {
+  border-color: #d92d20 !important;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.18) !important;
+}

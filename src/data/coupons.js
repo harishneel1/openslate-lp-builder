@@ -1,5 +1,6 @@
 import { contractOf, getAllServices } from './mockServices';
 import { couponOffIn, couponOffLabel, formatMoney, payAmount } from './contractPricing';
+import { contractLabel } from './uniqueNames';
 
 // ------------------------------------------------------------
 // Coupons: a code that takes a percentage or a fixed amount off a contract's price, made on
@@ -168,7 +169,7 @@ export function paidContracts() {
     .filter((c) => c.type !== 'free')
     .map((c) => {
       const price = c.prices.find((p) => p.currency === 'INR' && p.price > 0) ?? c.prices.find((p) => p.price > 0);
-      return price ? { id: c.id, title: c.title, amount: payAmount(price), currency: price.currency } : null;
+      return price ? { id: c.id, title: contractLabel(c), amount: payAmount(price), currency: price.currency } : null;
     })
     .filter(Boolean)
     .map((c) => ({ ...c, priceLabel: formatMoney(c.amount, c.currency) }));

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ExternalLink, Search, X } from 'lucide-react';
 import { CREATE_SERVICE_URL, getAllServices, servicePrice } from '../data/mockServices';
 import { signupCounts } from '../data/contractSignups';
+import { contractLabel } from '../data/uniqueNames';
 import './ContractPicker.css';
 
 // ------------------------------------------------------------
@@ -85,7 +86,7 @@ export default function ContractPicker({ value, onChange, startOpen = false }) {
   const picked = value.map((id) => byId.get(id)).filter(Boolean); // deleted ones drop out
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase();
-    return words ? contracts.filter((c) => c.title.toLowerCase().includes(words)) : contracts;
+    return words ? contracts.filter((c) => contractLabel(c).toLowerCase().includes(words)) : contracts;
   }, [contracts, query]);
 
   const toggle = (id) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
@@ -100,8 +101,8 @@ export default function ContractPicker({ value, onChange, startOpen = false }) {
         <ul className="cpk__chips" aria-label="Linked contracts">
           {picked.map((c) => (
             <li key={c.id} className="cpk__chip">
-              <span className="cpk__chip-text">{c.title}</span>
-              <button type="button" className="cpk__chip-x" onClick={() => toggle(c.id)} aria-label={`Unlink ${c.title}`}>
+              <span className="cpk__chip-text">{contractLabel(c)}</span>
+              <button type="button" className="cpk__chip-x" onClick={() => toggle(c.id)} aria-label={`Unlink ${contractLabel(c)}`}>
                 <X size={14} aria-hidden="true" />
               </button>
             </li>
@@ -158,7 +159,7 @@ export default function ContractPicker({ value, onChange, startOpen = false }) {
                     <label className={`cpk__option ${on ? 'cpk__option--on' : ''}`}>
                       <input type="checkbox" checked={on} onChange={() => toggle(c.id)} />
                       <span className="cpk__option-text">
-                        <span className="cpk__option-title">{c.title}</span>
+                        <span className="cpk__option-title">{contractLabel(c)}</span>
                         <span className="cpk__option-meta">{meta(c)}</span>
                       </span>
                     </label>

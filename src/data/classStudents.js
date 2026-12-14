@@ -2,6 +2,7 @@ import { loadBookings, onBookingsChange } from './bookingsStore';
 import { isRemoved, onSignupsChange, peopleOf } from './webinarSignups';
 import { contractSignupsOf, isRefunded, onContractSignupsChange } from './contractSignupsStore';
 import { getAllServices } from './mockServices';
+import { contractLabel } from './uniqueNames';
 
 // ------------------------------------------------------------
 // A live class's students: everyone who bought any of its linked
@@ -114,7 +115,7 @@ export function studentsOf(batch) {
     const key = email ? `e:${email}` : phone.length === 10 ? `p:${phone}` : null;
     if (!key) return;
     const found = people.get(key);
-    const tag = { id: contract.id, title: contract.title };
+    const tag = { id: contract.id, title: contractLabel(contract) };
     if (found) {
       if (!found.contracts.some((c) => c.id === contract.id)) found.contracts.push(tag);
       found.joinedAt = Math.min(found.joinedAt, h.at || found.joinedAt);

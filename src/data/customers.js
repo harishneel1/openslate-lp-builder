@@ -14,6 +14,7 @@ import { isRevoked, onRevokesChange, revokedAt } from './revokedAccess';
 import { onEarningsChange, refundedOfSale } from './earnings';
 import { addSamplePosts, clearSamplePosts } from './feedPosts';
 import { studentById } from './students';
+import { contractLabel } from './uniqueNames';
 
 // ------------------------------------------------------------
 // Customers: everyone who has bought or joined any of the coach's
@@ -172,7 +173,7 @@ function joinsOf(contracts) {
     out.push({
       who: b.guest ?? {},
       contractId: c.id,
-      title: c.title,
+      title: contractLabel(c),
       at: toMs(b.createdAt ?? b.start),
       kind: 'call',
       source: 'booking',
@@ -193,7 +194,7 @@ function joinsOf(contracts) {
       out.push({
         who: p,
         contractId: c.id,
-        title: c.title,
+        title: contractLabel(c),
         at: toMs(p.registeredAt),
         kind: 'webinar',
         source: 'webinar',
@@ -214,7 +215,7 @@ function joinsOf(contracts) {
     out.push({
       who: r,
       contractId: r.contractId,
-      title: c?.title ?? r.contractTitle ?? 'Deleted contract',
+      title: c ? contractLabel(c) : (r.contractTitle ?? 'Deleted contract'),
       at: toMs(r.createdAt),
       kind: null,
       source: 'checkout',

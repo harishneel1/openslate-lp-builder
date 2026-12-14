@@ -6,6 +6,7 @@ import { CREATE_SERVICE_URL, getAllServices } from '../data/mockServices';
 import { livePageOf } from '../data/contractCheckout';
 import { ownerOf } from '../data/tiedProducts';
 import { holderCount } from '../data/courseAccess';
+import { contractLabel } from '../data/uniqueNames';
 import './CourseAlsoIncluded.css';
 
 // ------------------------------------------------------------
@@ -83,18 +84,18 @@ export default function CourseAlsoIncluded({ course, onSaved }) {
                 <FileText size={18} />
               </span>
               <div className="inc__text">
-                <p className="inc__name">{c.title}</p>
+                <p className="inc__name">{contractLabel(c)}</p>
                 <p className="inc__meta">{metaOf(c)}</p>
               </div>
               <div className="inc__actions">
                 <a className="crs-btn crs-btn--quiet crs-btn--small" href={livePageOf(c).view} target="_blank" rel="noopener">
                   Open
                   <ExternalLink size={14} aria-hidden="true" />
-                  <span className="sr-only"> {c.title} (opens in a new tab)</span>
+                  <span className="sr-only"> {contractLabel(c)} (opens in a new tab)</span>
                 </a>
                 <button type="button" className="crs-btn crs-btn--quiet crs-btn--small inc__remove" onClick={() => remove(c)}>
                   Remove
-                  <span className="sr-only"> {c.title}</span>
+                  <span className="sr-only"> {contractLabel(c)}</span>
                 </button>
               </div>
             </li>
@@ -116,7 +117,7 @@ export default function CourseAlsoIncluded({ course, onSaved }) {
 
       {removing && (
         <ConfirmDialog
-          title={`Remove ${removing.contract.title}?`}
+          title={`Remove ${contractLabel(removing.contract)}?`}
           confirmLabel="Remove"
           cancelLabel="Keep it"
           danger
@@ -159,7 +160,7 @@ function AddDialog({ course, onCancel, onAdd }) {
   }, [course]);
 
   const words = query.trim().toLowerCase();
-  const shown = words ? choices.filter(({ contract }) => contract.title.toLowerCase().includes(words)) : choices;
+  const shown = words ? choices.filter(({ contract }) => contractLabel(contract).toLowerCase().includes(words)) : choices;
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   return (
@@ -204,7 +205,7 @@ function AddDialog({ course, onCancel, onAdd }) {
                   <label className={`inc-pick__item ${picked.includes(c.id) ? 'inc-pick__item--on' : ''}`}>
                     <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
                     <span className="inc-pick__text">
-                      <span className="inc-pick__name">{c.title}</span>
+                      <span className="inc-pick__name">{contractLabel(c)}</span>
                       <span className="inc-pick__meta">{meta}</span>
                     </span>
                   </label>

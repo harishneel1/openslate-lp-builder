@@ -7,6 +7,7 @@ import { currentMember, posterOf } from './team';
 import { studentById } from './students';
 import { readPhoto } from '../utils/readPhoto';
 import { deleteBlob, loadBlob, saveBlob } from './fileBlobs';
+import { contractLabel } from './uniqueNames';
 
 // ------------------------------------------------------------
 // The Feed's posts (CommunityPage.jsx, FeedPosts.jsx): one stream, newest
@@ -258,10 +259,10 @@ export function audienceOf(post) {
 export function audienceNames(post) {
   if (post.contractIds.length === 0) return null;
   const contracts = contractsById();
-  return post.contractIds.map((id) => contracts.get(id)?.title).filter(Boolean);
+  return post.contractIds.map((id) => contracts.get(id)).filter(Boolean).map(contractLabel);
 }
 
-export const pickableContracts = () => getAllServices().map((c) => ({ id: c.id, title: c.title }));
+export const pickableContracts = () => getAllServices().map((c) => ({ id: c.id, title: contractLabel(c) }));
 
 export const studentsPost = () => readOrSample().studentsPost;
 

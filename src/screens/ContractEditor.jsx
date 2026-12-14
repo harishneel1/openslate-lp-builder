@@ -16,6 +16,8 @@ import { lockedOwnerOf, lockedWords, ownerOf } from '../data/tiedProducts';
 import { webinarAnswersFrom } from '../data/webinar';
 import { courseOfContract, saveCourseFromContract } from '../data/courses';
 import { CURRENCIES, GST_PERCENT, currencyOf, formatMoney, gstOn } from '../data/contractPricing';
+import { contractKind, contractLabel, contractNameTaken, nameKey, useShownAfterPause } from '../data/uniqueNames';
+import NameTaken, { NAME_TAKEN_CLASS } from '../components/NameTaken';
 import { photoSize, readPhoto } from '../utils/readPhoto';
 import { isWebLink, withScheme } from '../utils/links';
 import '../components/QuestionInput.css'; // field styles (qinput__*)
@@ -58,6 +60,11 @@ import './ContractEditor.css';
 // see the webinar's thank-you page. In a contract's own tab (no
 // onSaveWebinar: the webinars aren't open there) it says to change it
 // from Contracts instead.
+//
+// A contract a 1:1 call, webinar or course made for itself is named
+// after it (data/uniqueNames.js): its name shows locked here, with the
+// product's type after it, and changes with the product. A standalone
+// contract's name must be unique across the Contracts list.
 //
 // A 1:1 call's contract is changed here, both ways (callContracts.js):
 // its title, description, INR price (always the main price) and checkout
@@ -294,11 +301,21 @@ const ALL_STEPS = [
   },
 ];
 
+// What the locked name of a product's own contract says, by its kind
+const LOCKED_NOTES = {
+  call: 'Named after its 1:1 call. Rename the call to change it. Students see it without the part in brackets.',
+  webinar:
+    'Named after its webinar and date. Change the webinar’s title or date to change it. Students see it without the part in brackets.',
+  course: 'Named after its course. Rename the course to change it. Students see it without the part in brackets.',
+};
+
 // A 1:1 call's contract: no Success page (its confirmation page is the call's)
 const CALL_STEPS = ALL_STEPS.filter((st) => st.id !== 'after');
 
 function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveWebinar = null, exitRef = null }) {
   const isNew = contract === null;
+  // A product's own contract: its name is the product's, locked here
+  const ownKind = isNew ? null : contractKind(contract);
   const callId = contract?.callId ?? null; // a 1:1 call's contract
   const owner = ownerOf(contract);
   const webinarId = owner?.kind === 'webinar' ? owner.id : null; // a webinar's
@@ -329,10 +346,15 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
   const title = String(draft.title ?? '').trim();
   const label = String(draft.buttonLabel ?? '').trim();
   const verb = isNew ? 'continue' : 'save';
+  // A standalone contract's new or changed name, when another contract shows as it
+  const nameTaken = !ownKind && (isNew || nameKey(title) !== nameKey(saved.title)) && contractNameTaken(title, contract?.id ?? null);
+  const showTaken = useShownAfterPause(nameTaken);
   const problems = {
     details: !title
       ? `Add a title to ${verb}`
-      : !String(draft.description ?? '').trim()
+      : nameTaken
+        ? `Pick a title no other contract has to ${verb}`
+        : !String(draft.description ?? '').trim()
         ? `Add a description to ${verb}`
         : null,
     price: draft.type !== 'free' ? pricesProblem(draft.prices, verb) : null,
@@ -517,7 +539,7 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
   return (
     <EditFrame
       edit={edit}
-      title={isNew ? 'New contract' : saved.title || 'Your contract'}
+      title={isNew ? 'New contract' : ownKind ? contractLabel(contract) : saved.title || 'Your contract'}
       sub={
         isNew
           ? 'The page people sign up and pay on. You can change anything later.'
@@ -569,18 +591,42 @@ function ContractForm({ contract, backLabel, onBack, onCreated, onSaved, onSaveW
               <label className="qinput__label" htmlFor="ce-title">
                 Title
               </label>
-              <span className="qinput__count">
-                {draft.title.length}/{titleMax}
-              </span>
+              {!ownKind && (
+                <span className="qinput__count">
+                  {draft.title.length}/{titleMax}
+                </span>
+              )}
             </span>
-            <input
-              id="ce-title"
-              className="qinput__text"
-              value={draft.title}
-              maxLength={titleMax}
-              placeholder="e.g. Career clarity call"
-              onChange={(e) => change('title')(e.target.value)}
-            />
+            {ownKind ? (
+              <>
+                {/* Named after its product: changed there, never here */}
+                <input
+                  id="ce-title"
+                  className="qinput__text ce-title--locked"
+                  value={contractLabel(contract)}
+                  readOnly
+                  aria-describedby="ce-title-note"
+                />
+                <p className="ce-title__note" id="ce-title-note">
+                  <Lock size={14} aria-hidden="true" />
+                  {LOCKED_NOTES[ownKind]}
+                </p>
+              </>
+            ) : (
+              <>
+                <input
+                  id="ce-title"
+                  className={`qinput__text ${nameTaken ? NAME_TAKEN_CLASS : ''}`}
+                  value={draft.title}
+                  maxLength={titleMax}
+                  placeholder="e.g. Career clarity call"
+                  aria-invalid={nameTaken || undefined}
+                  aria-describedby={showTaken ? 'ce-title-taken' : undefined}
+                  onChange={(e) => change('title')(e.target.value)}
+                />
+                <NameTaken id="ce-title-taken" show={showTaken} />
+              </>
+            )}
           </div>
 
           <CoverField key={`cover-${formKey}`} value={draft.cover} onChange={change('cover')} />

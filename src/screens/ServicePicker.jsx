@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ExternalLink, RotateCw, Search } from 'lucide-react';
 import { CREATE_SERVICE_URL, getServices, servicePrice } from '../data/mockServices';
+import { contractLabel } from '../data/uniqueNames';
 import './QuestionFlow.css'; // reuses .flow__back, .flow__next
 import './ServicePicker.css';
 
@@ -51,7 +52,7 @@ export default function ServicePicker({ selectedId = null, onUse, onBack }) {
   }, [refresh]);
 
   const q = query.trim().toLowerCase();
-  const shown = q ? services.filter((s) => s.title.toLowerCase().includes(q)) : services;
+  const shown = q ? services.filter((s) => contractLabel(s).toLowerCase().includes(q)) : services;
   const changing = selectedId !== null;
   const hasServices = services.length > 0;
 
@@ -133,7 +134,7 @@ export default function ServicePicker({ selectedId = null, onUse, onBack }) {
                       {isPicked && <Check size={14} strokeWidth={3} />}
                     </span>
                     <span className="service-picker__name">
-                      {s.title}
+                      {contractLabel(s)}
                       {isNew && <span className="service-picker__new">New</span>}
                     </span>
                     <span className={`service-picker__price ${price === 'Free' ? 'service-picker__price--free' : ''}`}>

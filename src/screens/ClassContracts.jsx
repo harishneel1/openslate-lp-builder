@@ -6,6 +6,7 @@ import { CREATE_SERVICE_URL, contractEditUrl, contractOf, getAllServices, getSer
 import { signupCounts } from '../data/contractSignups';
 import { livePageOf } from '../data/contractCheckout';
 import { saveBatch } from '../data/batches';
+import { contractLabel } from '../data/uniqueNames';
 import { copyText } from '../utils/copyText';
 import '../components/ContractPicker.css'; // the ticked list (.cpk__option), as when creating a class
 
@@ -68,7 +69,7 @@ export function ContractsTab({ batch, students, onLink, onSaid }) {
       setFailed(true);
       return;
     }
-    onSaid(`Removed “${removing.title}” from this class.`);
+    onSaid(`Removed “${contractLabel(removing)}” from this class.`);
     setRemoving(null);
   };
 
@@ -110,8 +111,8 @@ export function ContractsTab({ batch, students, onLink, onSaid }) {
         >
           <p>
             {losing(removing.id) > 0
-              ? `${plural(losing(removing.id), 'student')} joined through “${removing.title}” and will lose access to this class.`
-              : `People who buy “${removing.title}” won’t get into this class any more.`}{' '}
+              ? `${plural(losing(removing.id), 'student')} joined through “${contractLabel(removing)}” and will lose access to this class.`
+              : `People who buy “${contractLabel(removing)}” won’t get into this class any more.`}{' '}
             The contract itself stays on your Contracts page.
           </p>
           {failed && (
@@ -143,10 +144,10 @@ function ContractRow({ contract, signups, last, menuOpen, onMenu, onRemove }) {
             <img className="bov-cc__cover" src={cover} alt="" />
           ) : (
             <span className="bov-cc__cover bov-cc__cover--none" aria-hidden="true">
-              {contract.title.trim().charAt(0).toUpperCase()}
+              {contractLabel(contract).charAt(0).toUpperCase()}
             </span>
           )}
-          <span className="bov-cc__title">{contract.title}</span>
+          <span className="bov-cc__title">{contractLabel(contract)}</span>
         </span>
         <span className="bov-cc__cell">
           {servicePrice(contract)}
@@ -164,7 +165,7 @@ function ContractRow({ contract, signups, last, menuOpen, onMenu, onRemove }) {
             type="button"
             className={`bov-cc__share ${copied ? 'bov-cc__share--done' : ''}`}
             onClick={share}
-            aria-label={`Share link to ${contract.title}`}
+            aria-label={`Share link to ${contractLabel(contract)}`}
           >
             {/* Both labels share one spot, so the button keeps its width */}
             <span className="bov__share-label" aria-hidden={copied}>
@@ -178,7 +179,7 @@ function ContractRow({ contract, signups, last, menuOpen, onMenu, onRemove }) {
             {copied ? 'Link copied' : ''}
           </span>
           <RowMenu
-            title={`More for ${contract.title}`}
+            title={`More for ${contractLabel(contract)}`}
             open={menuOpen}
             onOpenChange={onMenu}
             items={[
@@ -259,7 +260,7 @@ export function LinkContractsDialog({ batch, onDone, onClose }) {
                   <label className={`cpk__option ${on ? 'cpk__option--on' : ''}`}>
                     <input type="checkbox" checked={on} onChange={() => toggle(c.id)} />
                     <span className="cpk__option-text">
-                      <span className="cpk__option-title">{c.title}</span>
+                      <span className="cpk__option-title">{contractLabel(c)}</span>
                       <span className="cpk__option-meta">
                         {servicePrice(c)} · {n === 0 ? 'No sign-ups yet' : plural(n, 'sign-up')}
                       </span>
