@@ -25,14 +25,15 @@ import './HoursDrawer.css';
 // everything else. Closing with changes asks first.
 //
 // value: the call's hours now (its draft, if already changed)
-// callName / callLength: for the lines that say which call this is
+// callName: for the line that says which call this is
+// durationMins: the call's length; hours shorter than it must be fixed to use them
 // onApply(hours): use these hours (the panel then closes)
 // onClose(): close without them
 // ------------------------------------------------------------
-export default function HoursDrawer({ value, callName, callLength, onApply, onClose }) {
+export default function HoursDrawer({ value, callName, durationMins, onApply, onClose }) {
   const [hours, setHours] = useState(() => structuredClone(value));
   const [asking, setAsking] = useState(false); // "Drop your changes?" showing
-  const status = hoursStatus(hours.weekly);
+  const status = hoursStatus(hours.weekly, durationMins);
   const changed = !sameHours(hours, value);
 
   const update = (next) => {
@@ -85,7 +86,7 @@ export default function HoursDrawer({ value, callName, callLength, onApply, onCl
       onClose={requestClose}
       footer={footer}
     >
-      <WeeklyHours value={hours} onChange={update} callLength={callLength} />
+      <WeeklyHours value={hours} onChange={update} durationMins={durationMins} />
       <BookingRules value={hours} onChange={update} />
       <p className="hd-note">
         <CalendarOff size={16} aria-hidden="true" />

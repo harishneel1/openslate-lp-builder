@@ -3,6 +3,8 @@
 // shared by the screens that edit them.
 // ------------------------------------------------------------
 
+import { durationLabel } from '../data/serviceKinds';
+
 export const WEEK = [
   { id: 'mon', label: 'Monday', short: 'Mon' },
   { id: 'tue', label: 'Tuesday', short: 'Tue' },
@@ -32,7 +34,10 @@ export function timeLabel(mins) {
 export const QUARTERS = Array.from({ length: 97 }, (_, i) => i * 15);
 
 // Problems with one day's hours: { [index]: message }
-export function dayProblems(ranges) {
+// durationMins: the call's length. A block shorter than it can't hold a
+// single booking (9–10 am for a 2 hr call), so it's an error too, the same
+// as hours that overlap: the coach fixes it before the hours are used.
+export function dayProblems(ranges, durationMins = 0) {
   const found = {};
   ranges.forEach(([from, to], i) => {
     if (toMinutes(to) <= toMinutes(from)) found[i] = 'Ends before it starts';
@@ -46,15 +51,34 @@ export function dayProblems(ranges) {
       found[i] = `Overlaps with ${timeLabel(toMinutes(ranges[clash][0]))} to ${timeLabel(toMinutes(ranges[clash][1]))}`;
     }
   });
+  ranges.forEach(([from, to], i) => {
+    if (found[i] || !(durationMins > 0)) return;
+    if (toMinutes(to) - toMinutes(from) < durationMins) {
+      found[i] = `Too short for a ${durationLabel(durationMins)} call. Make it at least ${durationLabel(durationMins)} long.`;
+    }
+  });
   return found;
 }
 
 // Whether a week's hours can be used: 'ok', 'none' (no open days)
-// or 'fix' (a day's hours end before they start, or overlap)
-export function hoursStatus(weekly = {}) {
-  const broken = WEEK.some(({ id }) => Object.keys(dayProblems(weekly[id] ?? [])).length > 0);
+// or 'fix' (a day's hours end before they start, overlap, or are
+// shorter than the call: durationMins)
+export function hoursStatus(weekly = {}, durationMins = 0) {
+  const broken = WEEK.some(({ id }) => Object.keys(dayProblems(weekly[id] ?? [], durationMins)).length > 0);
   if (broken) return 'fix';
   return WEEK.some(({ id }) => (weekly[id] ?? []).length > 0) ? 'ok' : 'none';
+}
+
+// The blocks too short for a call of durationMins, in week order:
+// [{ day: 'Tue', hours: '9 am – 10 am' }, ...]. For when the call is made
+// longer after its hours were set: the hours aren't changed, just named.
+export function tooShortBlocks(weekly = {}, durationMins = 0) {
+  if (!(durationMins > 0)) return [];
+  return WEEK.flatMap(({ id, short }) =>
+    (weekly[id] ?? [])
+      .filter(([f, t]) => toMinutes(t) > toMinutes(f) && toMinutes(t) - toMinutes(f) < durationMins)
+      .map(([f, t]) => ({ day: short, hours: `${shortTime(toMinutes(f))} – ${shortTime(toMinutes(t))}` })),
+  );
 }
 
 // "10:00 am – 1:00 pm, 4:00 pm – 8:00 pm"

@@ -4,7 +4,6 @@ import { loadCallHours, saveCallHours, weekdayHours } from '../data/availability
 import { MY_CALL_ID } from '../data/myProfile';
 import { zoneOptions } from '../data/timeZones';
 import { CALL_DEFAULTS } from '../data/callDetails';
-import { durationLabel } from '../data/serviceKinds';
 import { QUARTERS, WEEK, dayProblems, hoursStatus, timeLabel, toMinutes, toTime } from '../utils/weeklyHours';
 import './WeeklyHoursInput.css';
 
@@ -23,17 +22,18 @@ const strip = ({ saved, ...rest }) => rest; // eslint-disable-line no-unused-var
 export default function WeeklyHoursInput({ answers = {}, onChange }) {
   const callId = answers.callId ?? MY_CALL_ID;
   const [hours, setHours] = useState(() => strip(loadCallHours(callId)));
-  const callLength = durationLabel(Number(answers.callDuration ?? CALL_DEFAULTS.callDuration));
+  const durationMins = Number(answers.callDuration ?? CALL_DEFAULTS.callDuration);
 
-  // Save whenever it's valid, and tell the flow whether Next can unlock
+  // Save whenever it's valid, and tell the flow whether Next can unlock.
+  // A block shorter than the call counts as not valid (dayProblems).
   useEffect(() => {
-    const status = hoursStatus(hours.weekly);
+    const status = hoursStatus(hours.weekly, durationMins);
     if (status === 'ok') saveCallHours(callId, hours);
     onChange(status, 'hoursStatus');
-  }, [hours]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hours, durationMins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <WeeklyHours value={hours} onChange={setHours} callLength={callLength} className="qinput">
+    <WeeklyHours value={hours} onChange={setHours} durationMins={durationMins} className="qinput">
       <p className="wh__note">You can change these anytime when you edit this call later.</p>
     </WeeklyHours>
   );
@@ -60,18 +60,19 @@ export default function WeeklyHoursInput({ answers = {}, onChange }) {
 //
 // value: the call's hours ({ timeZone, weekly, ... }); anything else on it is kept
 // onChange(hours): the hours with a change made
-// callLength: "30 min", for the line at the top
+// durationMins: the call's length. A block shorter than it is marked
+//   in red, like hours that overlap ("Too short for a 2 hr call")
 // children: shown under the sheet
 // ------------------------------------------------------------
-export function WeeklyHours({ value, onChange, callLength, className = '', children }) {
+export function WeeklyHours({ value, onChange, durationMins = 0, className = '', children }) {
   const [copying, setCopying] = useState(null); // the day whose copy menu is open
   const titleId = useId();
   const zoneId = useId();
   const weekly = value.weekly ?? {};
 
   const problems = useMemo(
-    () => Object.fromEntries(WEEK.map((d) => [d.id, dayProblems(weekly[d.id] ?? [])])),
-    [weekly],
+    () => Object.fromEntries(WEEK.map((d) => [d.id, dayProblems(weekly[d.id] ?? [], durationMins)])),
+    [weekly, durationMins],
   );
   const anyOpen = WEEK.some(({ id }) => (weekly[id] ?? []).length > 0);
   const zones = useMemo(() => zoneOptions(value.timeZone), [value.timeZone]);
@@ -90,13 +91,15 @@ export function WeeklyHours({ value, onChange, callLength, className = '', child
       return s;
     });
 
-  // A new block starts an hour after the last one ends, if there's room
+  // A new block starts an hour after the last one ends, if there's room.
+  // It's 2 hours long, or the call's length if that's longer, so it can hold a booking.
   const addRange = (day) =>
     change((s) => {
       const ranges = s.weekly[day];
       const lastEnd = ranges.length ? Math.max(...ranges.map(([, t]) => toMinutes(t))) : 480;
       const start = Math.min(lastEnd + 60, 1380);
-      s.weekly[day] = [...ranges, [toTime(start), toTime(Math.min(start + 120, 1440))]];
+      const length = Math.max(120, Math.ceil((durationMins || 0) / 15) * 15);
+      s.weekly[day] = [...ranges, [toTime(start), toTime(Math.min(start + length, 1440))]];
       return s;
     });
 

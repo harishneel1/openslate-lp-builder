@@ -16,7 +16,7 @@ import HoursDrawer from '../components/HoursDrawer';
 import { timeZones } from '../data/timeZones';
 import { durationLabel } from '../data/serviceKinds';
 import { contractLabel, nameKey, productNameTaken } from '../data/uniqueNames';
-import { longestBlock, weekSummary } from '../utils/weeklyHours';
+import { longestBlock, tooShortBlocks, weekSummary } from '../utils/weeklyHours';
 import '../components/QuestionInput.css'; // field styles the call details use
 import './QuestionFlow.css'; // the picker's "Create your first service" button
 import './EditService.css';
@@ -457,7 +457,7 @@ function EditCall({ id = null, call = null, handle, words = FROM.offerings, onBa
         <HoursDrawer
           value={draft.callHours}
           callName={String(draft.callTitle ?? '').trim()}
-          callLength={durationLabel(Number(draft.callDuration))}
+          durationMins={Number(draft.callDuration)}
           onApply={applyHours}
           onClose={() => setHoursOpen(false)}
         />
@@ -571,7 +571,9 @@ function serviceSummary(serviceId) {
 
 // Their hours, short: "Mon–Fri, 10 am – 6 pm", or the first group and
 // "+ 2 more" when days have different hours. Also says when nobody can book.
-// durationMins: this call's length, to warn when no block is long enough.
+// durationMins: this call's length, to warn when no block is long enough,
+// or name the ones that aren't (the call was made longer after its hours
+// were set: the hours panel marks those in red until they're fixed).
 function hoursAtAGlance(schedule, durationMins) {
   const { open } = weekSummary(schedule.weekly);
   const longest = longestBlock(schedule.weekly);
@@ -591,6 +593,24 @@ function hoursAtAGlance(schedule, durationMins) {
       text,
       warning: `None of your hours are long enough for a ${durationLabel(durationMins)} call, so people won’t see any times. Add a longer block, or make the call shorter.`,
       short: `No hours long enough for a ${durationLabel(durationMins)} call`,
+    };
+  }
+
+  // Some blocks fit, some don't: "Tue 9 am – 10 am and Thu 4 pm – 5 pm are shorter than..."
+  const short = tooShortBlocks(schedule.weekly, durationMins);
+  if (short.length > 0) {
+    const names = short.map(({ day, hours }) => `${day} ${hours}`);
+    const list =
+      names.length > 3
+        ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
+        : names.length > 1
+          ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+          : names[0];
+    const call = durationLabel(durationMins);
+    return {
+      text,
+      warning: `${list} ${short.length > 1 ? 'are' : 'is'} shorter than a ${call} call, so people can’t book ${short.length > 1 ? 'them' : 'it'}. Make ${short.length > 1 ? 'them' : 'it'} longer or remove ${short.length > 1 ? 'them' : 'it'} in Edit hours.`,
+      short: `${short.length} ${short.length > 1 ? 'blocks' : 'block'} too short for a ${call} call`,
     };
   }
   return { text, warning: null };
