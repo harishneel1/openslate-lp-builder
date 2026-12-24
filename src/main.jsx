@@ -133,7 +133,9 @@ function Root() {
   if (segments[0] === 'join' && segments.length === 3) {
     return <JoinMeetingPage kind={segments[1]} id={decodeURIComponent(segments[2])} params={params} />
   }
-  if (segments.length === 1 && handle === 'dashboard') return <CoachGate />
+  // The dashboard, unless another page was asked for (?mock=, ?preview= or ?go=).
+  // Previews and links inside the dashboard add those to the address they're on.
+  if (segments.length === 1 && handle === 'dashboard' && !mock && previewId === null && goId === null) return <CoachGate />
   if (segments.length === 1 && handle === 'login') return <CoachGate login />
   if (segments.length === 1 && segments[0] === SIGNUP_PATH) return <CoachSignup />
   if (teamJoin) {
