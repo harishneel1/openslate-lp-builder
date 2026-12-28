@@ -185,8 +185,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
   // moves. The part being edited is put back where it was, and in view.
   const pageRef = useRef(null);
   const keep = useRef(null); // { id, top }
-  // Phone layout has two for seats; only the one that shows counts
-  const spotOf = (id) => [...(pageRef.current?.querySelectorAll(`[data-edit="${id}"]`) ?? [])].find((el) => el.offsetParent);
+  const spotOf = (id) => pageRef.current?.querySelector(`[data-edit="${id}"]`);
   const keepInPlace = (id) => {
     const el = spotOf(id);
     keep.current = el ? { id, top: el.getBoundingClientRect().top } : null;
@@ -196,7 +195,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
     const was = keep.current;
     keep.current = null;
     const el = was && spotOf(was.id);
-    if (!el || el.closest('.top-status-bar')) return;
+    if (!el || el.closest('.sd__toast')) return;
     const { top, height } = el.getBoundingClientRect();
     const highest = 130; // clear of the preview bar and the page's top bar
     const lowest = Math.max(highest, window.innerHeight - height - 24);
@@ -430,8 +429,6 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
               theme={getTheme(resolvedId)}
               edit={editing ? { active: openId, onPick: pick } : null}
               signupHref={canRegister ? pageHref('signup') : null}
-              // Real sign-ups against the seat limit, once it's published
-              seatsTaken={funnel.publishedAt ? attendingOf(funnelId).length : null}
               // Real people who signed up, for the "Priya registered" pop-up (newest first)
               recentSignups={funnel.publishedAt ? attendingOf(funnelId).slice(0, 10) : []}
             />

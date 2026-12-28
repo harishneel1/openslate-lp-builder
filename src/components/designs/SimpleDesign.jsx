@@ -8,7 +8,7 @@ import { initials } from '../../utils/initials';
 import { withHighlight, withBold } from '../../utils/highlight';
 import useSignupLoop from '../../utils/useSignupLoop';
 import { sectionsInOrder } from '../../data/pageOrder';
-import { seatPlan, seatsAfter, SAMPLE_NAMES, POPUP_TIMING } from '../../data/urgency';
+import { SEAT_LINE, SAMPLE_NAMES, POPUP_TIMING } from '../../data/urgency';
 
 // The landing page. Renders ONLY from the page JSON (buildPageJson).
 //
@@ -62,7 +62,7 @@ const EDIT_LABELS = {
   testimonials: 'reviews',
   bonuses: 'bonuses',
   faqs: 'FAQs',
-  urgency: 'seats and pop-ups',
+  urgency: 'sign-up pop-ups',
 };
 
 function EditSpot({ edit, id, className = '', label = EDIT_LABELS[id] }) {
@@ -86,20 +86,18 @@ function EditSpot({ edit, id, className = '', label = EDIT_LABELS[id] }) {
 
 const isPaidOf = (pricing) => pricing.type === 'paid' && pricing.price !== null;
 
-// The line under each sign-up button. "seats" only when "Show seats left"
-// is on, and the guarantee only when they offer one.
+// The line under each sign-up button. The guarantee shows only when
+// they offer one.
 //   hero:   🔒 Secure payment • Instant confirmation • Limited seats
-//   final:  Only 150 seats · 🔒 Secure payment · Instant confirmation
+//   final:  Limited seats · 🔒 Secure payment · Instant confirmation
 const trustParts = (pricing) =>
   isPaidOf(pricing)
     ? ['🔒 Secure payment', pricing.guarantee ? '100% money-back guarantee' : 'Instant confirmation']
     : ['Free to join', 'Instant confirmation'];
 
-const heroTrust = (pricing, event) =>
-  [...trustParts(pricing), event.seatLimit && 'Limited seats'].filter(Boolean).join(' • ');
+const heroTrust = (pricing) => [...trustParts(pricing), 'Limited seats'].join(' • ');
 
-const finalTrust = (pricing, event) =>
-  [event.seatLimit && `Only ${event.seatLimit} seats`, ...trustParts(pricing)].filter(Boolean).join(' · ');
+const finalTrust = (pricing) => ['Limited seats', ...trustParts(pricing)].join(' · ');
 
 // The sign-up button: a link on a live page, just the look in previews
 function CtaButton({ signupHref, className, children, buttonRef }) {
@@ -194,9 +192,9 @@ const durationChip = (v) =>
   v ? String(v).replace(/\bmin\b\.?$/i, 'Minutes').replace(/\b([a-z])/g, (c) => c.toUpperCase()) : null;
 
 // ---------- Top bar ----------
-// Seats only when "Show seats left" is on (Create urgency step).
-// seats: { claimed, total } worked out in SimpleDesign, or null
-function TopBar({ urgency, event, seats, edit }) {
+// Live, the date and the seat line. All fixed or from the event details, so
+// it isn't a place to click in edit mode.
+function TopBar({ urgency, event }) {
   if (!urgency.when) return null;
   return (
     <div className="top-status-bar">
@@ -208,15 +206,10 @@ function TopBar({ urgency, event, seats, edit }) {
         <div className="status-session">
           Next Session: <strong>{urgency.when}</strong>
         </div>
-        {seats ? (
-          <div className="status-seats">
-            <strong>{seats.claimed}</strong> seats claimed of <strong>{seats.total}</strong>
-          </div>
-        ) : (
-          <div className="status-seats" aria-hidden="true" />
-        )}
+        <div className="status-seats">
+          {SEAT_LINE.lead} <strong>{SEAT_LINE.main}</strong>
+        </div>
       </div>
-      <EditSpot edit={edit} id="urgency" />
     </div>
   );
 }
@@ -291,7 +284,7 @@ function Hero({ hero, event, pricing, signupHref, ctaRef, buttonRef, edit }) {
           <CtaButton signupHref={signupHref} className="hero-cta-button" buttonRef={buttonRef}>
             <ButtonLabel pricing={pricing} />
           </CtaButton>
-          <div className="hero-cta-subtext">{heroTrust(pricing, event)}</div>
+          <div className="hero-cta-subtext">{heroTrust(pricing)}</div>
           <EditSpot edit={edit} id="pricing" />
         </div>
       </div>
@@ -701,7 +694,7 @@ function FinalCta({ finalCta, event, pricing, signupHref }) {
         <CtaButton signupHref={signupHref} className="final-cta-button">
           <ButtonLabel pricing={pricing} />
         </CtaButton>
-        <div className="final-cta-price">{finalTrust(pricing, event)}</div>
+        <div className="final-cta-price">{finalTrust(pricing)}</div>
       </div>
     </section>
   );
@@ -760,7 +753,7 @@ function StickyBar({ urgency, pricing, signupHref, ctaRef }) {
 }
 
 // ---------- Sign-up pop-up (bottom left) ----------
-// "Priya just signed up" / "20 seats left". One at a time: 2s after load,
+// "Priya just signed up" / "just now". One at a time: 2s after load,
 // 5s on screen, 10s gap (useSignupLoop). It waits while it would cover the
 // hero button. Timing lives in data/urgency.js (POPUP_TIMING), so the
 // Create urgency screen describes exactly this.
@@ -798,18 +791,33 @@ function SignupToast({ toastRef, person, sub, shown }) {
   );
 }
 
+// Edit mode: the pop-up stands still in its own corner, to click and switch
+// on or off. It's there when they're off too, or there'd be no way back.
+function EditToast({ on, edit }) {
+  return (
+    <div className={`sd__toast sd__toast--shown sd__toast--edit ${on ? '' : 'sd__toast--off'}`}>
+      <span className="sd__toast-avatar" aria-hidden="true">{SAMPLE_NAMES[0].charAt(0)}</span>
+      <div className="sd__toast-body" aria-hidden="true">
+        <p className="sd__toast-line">
+          {on ? <><strong>{SAMPLE_NAMES[0]}</strong> just signed up</> : 'Sign-up pop-ups'}
+        </p>
+        <p className="sd__toast-time">{on ? 'just now' : 'Off'}</p>
+      </div>
+      <EditSpot edit={edit} id="urgency" />
+    </div>
+  );
+}
+
 // signupHref: where the sign-up buttons go (a published webinar's link
 // that hasn't ended), or null for buttons that are only shown.
-// seatsTaken: how many have signed up (published pages), or null.
 // recentSignups: real registrations [{ name, registeredAt }], newest first.
 // edit: edit mode, { active, onPick(id) } (see EditSpot), or null.
 // popups: false turns the sign-up pop-ups off (small thumbnails).
 //
-// PROTOTYPE ONLY: with no real sign-ups yet, the seats and pop-ups use
-// sample numbers (data/urgency.js): 80 of 100 claimed, then each pop-up
-// takes one seat, so the bar and the pop-ups always agree. Before launch
-// the backend passes real seatsTaken and recentSignups instead.
-export default function SimpleDesign({ page, theme, signupHref: href = null, seatsTaken = null, recentSignups = [], popups: wantPopups = true, edit = null }) {
+// PROTOTYPE ONLY: with no real sign-ups yet, the pop-ups use sample
+// names (data/urgency.js). Before launch the backend passes real
+// recentSignups instead.
+export default function SimpleDesign({ page, theme, signupHref: href = null, recentSignups = [], popups: wantPopups = true, edit = null }) {
   // Edit mode is for changing the page: no pop-ups, and its buttons go nowhere
   const popups = wantPopups && !edit;
   const signupHref = edit ? null : href;
@@ -818,12 +826,9 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, sea
   const heroCtaRef = useRef(null);
   const toastRef = useRef(null);
 
-  const limit = page.event.seatLimit;
-  const realSeats = Number.isFinite(seatsTaken) && seatsTaken > 0;
   const realPeople = recentSignups.length > 0;
-  const plan = limit && !realSeats ? seatPlan(limit) : null;
   const people = realPeople ? recentSignups : SAMPLE_NAMES.map((name) => ({ name }));
-  const total = realPeople ? recentSignups.length : plan ? plan.popups : SAMPLE_NAMES.length;
+  const total = people.length;
 
   const popupsOn = popups && page.urgency.popups !== false && total > 0;
   const loop = useSignupLoop({
@@ -842,18 +847,8 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, sea
     return () => window.removeEventListener('scroll', onScroll);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const seats = !limit
-    ? null
-    : realSeats
-      ? { claimed: Math.min(seatsTaken, limit), left: Math.max(0, limit - seatsTaken), total: limit }
-      : { ...seatsAfter(plan, loop.count), total: limit };
-
   const person = people[Math.max(0, loop.count - 1) % people.length];
-  const sub = seats
-    ? `${seats.left} seat${seats.left === 1 ? '' : 's'} left`
-    : person?.registeredAt
-      ? ago(person.registeredAt)
-      : 'just now';
+  const sub = person?.registeredAt ? ago(person.registeredAt) : 'just now';
 
   const sections = {
     painPoints: <Pain pain={page.pain} edit={edit} />,
@@ -868,14 +863,7 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, sea
   return (
     <div className="sd" style={themeStyle(theme)}>
       <div className={`lp ${edit ? 'lp--editing' : ''}`}>
-        <TopBar urgency={page.urgency} event={page.event} seats={seats} edit={edit} />
-        {/* Phones have no top bar, so edit mode gives its screen a place of its own */}
-        {edit && (
-          <div className="lp-edit-seats">
-            Seats left
-            <EditSpot edit={edit} id="urgency" />
-          </div>
-        )}
+        <TopBar urgency={page.urgency} event={page.event} />
         <div className="container">
           <Hero {...page} signupHref={signupHref} ctaRef={ctaRef} buttonRef={heroCtaRef} edit={edit} />
           {sectionsInOrder(page.order).map((id) => (
@@ -890,6 +878,7 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, sea
           )}
         </div>
         {popupsOn && <SignupToast toastRef={toastRef} person={person} sub={sub} shown={loop.shown} />}
+        {edit && <EditToast on={page.urgency.popups !== false} edit={edit} />}
       </div>
     </div>
   );

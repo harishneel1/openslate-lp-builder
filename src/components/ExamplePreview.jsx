@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { referenceImage, referenceAnnotations, EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
-import { lastUrgency, seatPlan, seatsAfter, SAMPLE_NAMES, URGENCY_EVENT, DEFAULT_SEAT_LIMIT } from '../data/urgency';
+import { lastUrgency, SEAT_LINE, SAMPLE_NAMES, URGENCY_EVENT } from '../data/urgency';
 import useSignupLoop from '../utils/useSignupLoop';
 import './ExamplePreview.css';
 
@@ -42,7 +42,7 @@ export default function ExamplePreview({ questionId }) {
   const viewportRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const demo = useUrgencyDemo(questionId === 'urgency');
-  const noMarks = questionId === 'urgency' && !demo.settings.showSeats;
+  const noMarks = Boolean(note?.noMarks); // nothing to box on the page itself
 
   // Everything is worked out in pixels, so track the panel's size
   useLayoutEffect(() => {
@@ -124,7 +124,10 @@ export default function ExamplePreview({ questionId }) {
     <div className="ex">
       <p className="ex__caption">Example of a finished page</p>
       <p className="ex__note">
-        <Info size={14} /> Your answer goes in the highlighted spot. You'll pick your own design later.
+        <Info size={14} />{' '}
+        {noMarks
+          ? 'The pop-ups show at the bottom left, one at a time.'
+          : "Your answer goes in the highlighted spot. You'll pick your own design later."}
       </p>
 
       <div className={`ex__frame ${outside ? 'ex__frame--short' : ''}`}>
@@ -153,12 +156,9 @@ export default function ExamplePreview({ questionId }) {
                 }}
               />
 
-              {/* Create urgency: the seat count on the bar, ticking with the pop-ups */}
-              {questionId === 'urgency' && <UrgencyBar w={w} demo={demo} />}
+              <SeatLine w={w} image={image} />
 
-              {/* Gently dims the rest of the page; slides between questions.
-                  Create urgency with seats off: nothing to point at on the
-                  bar, so no box (the pop-ups show on their own) */}
+              {/* Gently dims the rest of the page; slides between questions. */}
               {!noMarks && <div className="ex__spot" style={box} />}
 
               {/* Box, arrows and bubbles fade in once the page has moved */}
@@ -220,17 +220,12 @@ export default function ExamplePreview({ questionId }) {
 
 // ---------- Create urgency: a live demo on the example ----------
 // While they're on the Create urgency step, a pop-up slides in at the
-// bottom left every ~3 seconds with a new name, and the seat count on the
-// bar goes up with it: 80 → 81 → 82 of 100 while the pop-ups say
-// 20 → 19 → 18 seats left. Then it starts over. It follows the step's
-// switches (sent with URGENCY_EVENT): seats off clears the count, pop-ups
-// off stops the pop-ups. Sample numbers, like the step says.
+// bottom left every ~3 seconds with a new name. Then it starts over. It
+// follows the step's switch (sent with URGENCY_EVENT). Sample names.
 const DEMO = { firstDelay: 900, visibleFor: 2200, pause: 800, rounds: 6 };
 
 function useUrgencyDemo(active) {
-  const [settings, setSettings] = useState(
-    () => lastUrgency() ?? { showSeats: true, showPopups: true, seatLimit: DEFAULT_SEAT_LIMIT }
-  );
+  const [settings, setSettings] = useState(() => lastUrgency() ?? { showPopups: true });
   useEffect(() => {
     if (!active) return undefined;
     const last = lastUrgency();
@@ -240,50 +235,44 @@ function useUrgencyDemo(active) {
     return () => window.removeEventListener(URGENCY_EVENT, on);
   }, [active]);
 
-  const plan = seatPlan(settings.seatLimit || DEFAULT_SEAT_LIMIT);
-  const total = settings.showSeats ? Math.min(plan.popups, DEMO.rounds) : DEMO.rounds;
   const loop = useSignupLoop({
     enabled: active && settings.showPopups,
-    total,
+    total: DEMO.rounds,
     firstDelay: DEMO.firstDelay,
     visibleFor: DEMO.visibleFor,
     pause: DEMO.pause,
     restart: true,
   });
-  const seats = { ...seatsAfter(plan, loop.count), total: plan.total };
   const name = SAMPLE_NAMES[Math.max(0, loop.count - 1) % SAMPLE_NAMES.length];
-  return { settings, seats, name, shown: loop.shown, count: loop.count };
+  return { settings, name, shown: loop.shown, count: loop.count };
 }
 
-// Drawn over the screenshot's own "62 seats claimed of 150", in the bar's colours.
-// Measured on the 1501px-wide screenshot: the bar is 57px tall.
-const BAR = { width: 1501, height: 57, seatsLeft: 1225, padRight: 31, font: 17 };
-
-function UrgencyBar({ w, demo }) {
-  const k = w / BAR.width;
-  const { settings, seats } = demo;
+// The page's seat line, drawn over the screenshot's older "62 seats claimed
+// of 150" in the bar's colours.
+// Each screenshot says where (seatLine in referenceAnnotations.js).
+function SeatLine({ w, image }) {
+  const k = w / image.width;
+  const bar = image.seatLine;
   return (
     <div
       className="ex__seats"
       aria-hidden="true"
       style={{
-        left: BAR.seatsLeft * k,
-        height: BAR.height * k,
-        paddingRight: BAR.padRight * k,
-        fontSize: BAR.font * k,
+        left: bar.left * k,
+        height: bar.height * k,
+        paddingRight: bar.padRight * k,
+        fontSize: bar.font * k,
       }}
     >
-      {settings.showSeats && (
-        <span key={seats.claimed} className="ex__seats-text">
-          <strong>{seats.claimed}</strong> seats claimed of <strong>{seats.total}</strong>
-        </span>
-      )}
+      <span>
+        {SEAT_LINE.lead} <strong>{SEAT_LINE.main}</strong>
+      </span>
     </div>
   );
 }
 
 function UrgencyToast({ demo }) {
-  const { settings, seats, name, shown, count } = demo;
+  const { settings, name, shown, count } = demo;
   if (!settings.showPopups || count === 0) return null;
   return (
     <div className={`ex__toast ${shown ? 'ex__toast--shown' : ''}`} aria-hidden="true">
@@ -292,7 +281,7 @@ function UrgencyToast({ demo }) {
         <span className="ex__toast-line">
           <strong>{name}</strong> just signed up
         </span>
-        <span className="ex__toast-sub">{settings.showSeats ? `${seats.left} seats left` : 'just now'}</span>
+        <span className="ex__toast-sub">just now</span>
       </span>
     </div>
   );

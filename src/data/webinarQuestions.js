@@ -1,7 +1,6 @@
 import { getTurnaroundPairs } from './mockSuggestions';
 import { splitStats } from './hostStats';
 import { reviewCounts } from './reviews';
-import { urgencyOf, seatLimitOf, DEFAULT_SEAT_LIMIT, MIN_SEAT_LIMIT } from './urgency';
 // ------------------------------------------------------------
 // Sections of an opinionated webinar landing page, in order.
 // themeSection: which section `type` in the theme JSON this renders
@@ -20,7 +19,7 @@ export const landingSections = [
   { id: 'proof', name: 'Reviews', themeSection: 'testimonials' },
   { id: 'bonuses', name: 'What they get', themeSection: 'bonuses' },
   { id: 'faq', name: 'Common questions', themeSection: 'faq' },
-  // Not a section of its own: the seats in the top bar and the sign-up pop-ups
+  // Not a section of its own: the sign-up pop-ups
   { id: 'urgency', name: 'Create urgency', themeSection: 'urgency' },
   { id: 'finalCta', name: 'Final sign-up button', themeSection: 'finalCta', auto: true },
 ];
@@ -656,27 +655,17 @@ export const webinarQuestions = [
   },
 
   // ---------- 11. Create urgency ----------
-  // Two switches, both on to start (UrgencyInput.jsx):
-  //   showSeats + seatLimit  "80 of 100 seats claimed" in the top bar
-  //   showPopups             "Priya just signed up · 20 seats left" pop-ups
-  // The two use the same numbers, so they always agree (data/urgency.js).
-  // PROTOTYPE ONLY: the numbers are samples; real sign-ups fill them in at launch.
+  // One switch, on to start (UrgencyInput.jsx): showPopups, the
+  // "Priya just signed up" pop-ups. Always complete, since on and off are
+  // both fine. The seat line is on every page, so it isn't asked about.
   {
     id: 'urgency',
-    reviewLabel: 'Seats and sign-up pop-ups',
+    reviewLabel: 'Sign-up pop-ups',
     section: 'urgency',
     type: 'urgency',
-    question: 'Show people that seats are filling up',
-    helper: 'Both are on to start. Turn off anything you don’t want.',
-    // Seats on: at least 10 in the box (an empty box blocks; an old
-    // "No limit" from the event details screen reads as 100)
-    isComplete: (answers) => {
-      if (!urgencyOf(answers).showSeats) return true;
-      const t = String(answers.seatLimit ?? '');
-      const n = answers.seatLimit !== undefined && /^\d*$/.test(t) ? seatLimitOf(t) ?? 0 : DEFAULT_SEAT_LIMIT;
-      return n >= MIN_SEAT_LIMIT;
-    },
-    nextHint: () => `Add at least ${MIN_SEAT_LIMIT} seats, or turn off “Show seats left”`,
+    question: 'Show when someone signs up',
+    helper: 'This is on to start. Turn it off if you don’t want it.',
+    isComplete: () => true,
     required: true,
   },
 

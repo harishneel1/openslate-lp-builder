@@ -13,6 +13,7 @@
 //        start of "What you'll learn") instead of covering it. Without
 //        it, the bubble sits just under the box.
 // labelBelow: the pill goes under the box instead of above it.
+// noMarks: no box, pill or bubble, only the page scrolled to that spot.
 // image: another screenshot, for a part this example page doesn't have.
 // Keys match question ids in webinarQuestions.js.
 // finalCta is auto, so it has no entry.
@@ -29,6 +30,9 @@ export const referenceImage = {
   // aspect ratio of the screenshot, for layout before it loads
   width: 1501,
   height: 8000,
+  // Where its top bar's old seat count sits (px on the screenshot), so the
+  // page's seat line can be drawn over it (SeatLine in ExamplePreview.jsx)
+  seatLine: { left: 1225, height: 57, padRight: 31, font: 17 },
 };
 
 // The same page with a picture beside its details: the top 3000px, 1501 wide
@@ -36,6 +40,7 @@ const pictureImage = {
   src: '/reference/webinar-example-picture.jpg',
   width: 1501,
   height: 3000,
+  seatLine: { left: 1110, height: 47, padRight: 151, font: 15 },
 };
 
 export const referenceAnnotations = {
@@ -207,20 +212,11 @@ export const referenceAnnotations = {
     label: 'These are your FAQs',
     tip: 'Answer the doubts that would otherwise stop someone from signing up.',
   },
-  // Create urgency: the seats in the top bar. The panel also plays a live
-  // demo here (UrgencyDemo in ExamplePreview.jsx): the seat count on the bar
-  // and pop-ups at the bottom left, following the step's switches.
-  // labelBelow: the bar is at the very top, so the pill sits under the box.
+  // Create urgency: the panel plays the pop-ups at the bottom left instead
+  // (UrgencyToast in ExamplePreview.jsx), following the step's switch.
+  // noMarks: no box, pill or bubble. The box only keeps the page at its top.
   urgency: {
-    box: { x: 81.3, y: 0.05, w: 17.9, h: 0.62 },
-    label: 'Seats claimed',
-    labelBelow: true,
-    tip: 'Seats filling up gives people a reason to sign up now, not later.',
-    parts: {
-      popups: {
-        label: 'Goes up with each pop-up',
-        tip: 'Each sign-up pop-up takes a seat, so the bar and the pop-ups always agree.',
-      },
-    },
+    box: { x: 0, y: 0, w: 100, h: 0.62 },
+    noMarks: true,
   },
 };

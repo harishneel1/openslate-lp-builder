@@ -2211,12 +2211,6 @@
   inset: 8px calc(50% - 50cqw + 8px);
 }
 
-.lp .top-status-bar .lp-edit {
-  inset: 4px;
-  border-color: rgba(255, 210, 160, 0.7);
-  border-radius: 8px;
-}
-
 .lp .lp-edit:hover,
 .lp .lp-edit:focus-visible,
 .lp .lp-edit--on {
@@ -2253,13 +2247,6 @@
   transform: translateY(-50%);
 }
 
-/* The top bar is too thin: its label hangs just under it */
-.lp .top-status-bar .lp-edit__label {
-  top: calc(100% + 2px);
-  right: 50%;
-  transform: translateX(50%);
-}
-
 .lp .lp-edit:hover .lp-edit__label,
 .lp .lp-edit:focus-visible .lp-edit__label,
 .lp .lp-edit--on .lp-edit__label {
@@ -2269,23 +2256,6 @@
 /* Touch screens can't hover, so the labels always show */
 @media (hover: none) {
   .lp .lp-edit__label { opacity: 1; }
-}
-
-.lp .lp-edit-seats { display: none; }
-
-@container lp (max-width: 768px) {
-  .lp .lp-edit-seats {
-    position: relative;
-    z-index: 1;
-    display: block;
-    padding: 14px 18px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--on-accent);
-    background: var(--accent-color);
-  }
-  .lp .lp-edit-seats .lp-edit { inset: 4px; border-color: rgba(255, 210, 160, 0.7); border-radius: 8px; }
-  .lp .lp-edit-seats .lp-edit__label { top: 50%; transform: translateY(-50%); }
 }
 
 /* ---------- Recent sign-ups pop-up ---------- */
@@ -2312,6 +2282,25 @@
 .sd__toast--shown {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Edit mode: it stays put and can be clicked (EditToast) */
+.sd__toast--edit {
+  bottom: 16px; /* no bar at the bottom in edit mode */
+  z-index: 21; /* over the page's own edit spots */
+  pointer-events: auto;
+}
+
+.sd__toast--off .sd__toast-avatar { filter: grayscale(1); opacity: 0.5; }
+
+.sd__toast--edit .lp-edit { inset: -4px; }
+
+/* Its label sits just above it */
+.lp .sd__toast--edit .lp-edit__label {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
 }
 
 .sd__toast-avatar {

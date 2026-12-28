@@ -111,9 +111,6 @@ function buildEvent(a) {
     duration: text(a.duration) || null,
     language: text(a.language) || null,
     isLive: text(a.format || 'Live') === 'Live',
-    // How many can join, when "Show seats left" is on (Create urgency step).
-    // The page shows sign-ups against it: sample numbers in the prototype.
-    seatLimit: urgencyOf(a).showSeats ? urgencyOf(a).seatLimit : null,
   };
 }
 
@@ -249,7 +246,7 @@ export function buildPageJson(a, themeId = null) {
       ctaLabel: pricing.ctaLabel,
     },
 
-    // The bar at the top (live, date, seats) and the one that stays at the
+    // The bar at the top (live, date, seat line) and the one that stays at the
     // bottom of the screen (date, price, button): built from the above
     urgency: {
       label: event.isLive ? 'Live' : null,

@@ -97,8 +97,6 @@ const SHARED = {
     { question: 'Which tools will we use?', answer: 'ChatGPT and Gemini, both free. Everything works on a laptop or phone.' },
     { question: 'Will there be a recording?', answer: 'Join live for the bonuses. A recording is shared with everyone who signs up.' },
   ]),
-  showSeats: true,
-  seatLimit: '100',
   showPopups: true,
 
   // ---------- Thank you page ----------

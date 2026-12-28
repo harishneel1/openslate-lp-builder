@@ -216,13 +216,12 @@
   height: min(760px, calc(100vh - 300px));
   min-height: 380px;
 }
-/* ---------- Create urgency: live demo (UrgencyBar, UrgencyToast) ---------- */
-/* Covers the screenshot's own seat count with the demo's */
+/* ---------- Create urgency: the seat line and the pop-ups (SeatLine, UrgencyToast) ---------- */
+/* Covers the screenshot's own seat count */
 .ex__seats {
   position: absolute;
   top: 0;
   right: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -235,16 +234,6 @@
 .ex__seats strong {
   font-weight: 700;
   color: #f6dc9f;
-}
-
-/* A small blink each time the number changes */
-.ex__seats-text {
-  animation: ex-seat-tick 0.6s ease;
-}
-
-@keyframes ex-seat-tick {
-  0% { opacity: 0.2; transform: translateY(-3px); }
-  100% { opacity: 1; transform: none; }
 }
 
 /* The pop-up, at the bottom left of the panel */
@@ -308,5 +297,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ex__toast { transform: none; transition: opacity 0.3s ease; }
-  .ex__seats-text { animation: none; }
 }
