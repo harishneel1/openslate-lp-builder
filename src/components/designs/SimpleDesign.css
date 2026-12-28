@@ -2009,15 +2009,6 @@
   box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.04), 0 10px 28px rgba(var(--shadow-rgb), 0.06);
 }
 
-.lp .rv-name {
-  padding: 14px 18px 16px;
-  font-size: 1.0625rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
-  color: var(--text-color);
-}
-
 /* A video: 16:9, and the whole of a taller row when it's playing or upright */
 .lp .rv-frame {
   position: relative;
@@ -2059,14 +2050,15 @@
 
 .lp .rv-frame .hero-media-note { color: #fff; }
 
-/* A screenshot: whole, in the middle of a box that's always one height */
+/* A picture: whole, in the middle of a box that's always one height, with
+   the card itself showing around it */
 .lp .rv-shot {
   position: relative;
   display: block;
-  flex: 1 0 380px;
+  flex: 1 0 432px;
   width: 100%;
   padding: 0;
-  background: color-mix(in srgb, var(--text-color) 5%, var(--surface));
+  background: transparent;
   border: 0;
   cursor: zoom-in;
 }
@@ -2272,44 +2264,6 @@
 .lp .lp-edit:focus-visible .lp-edit__label,
 .lp .lp-edit--on .lp-edit__label {
   opacity: 1;
-}
-
-/* A section that can move: its label and Move to top side by side. They lie
-   over the edit button, not in it, so the hover is shared between the two. */
-.lp .lp-edit-tools {
-  position: absolute;
-  top: 18px;
-  right: calc(50% - 50cqw + 18px);
-  z-index: 4;
-  display: flex;
-  gap: 8px;
-  font-family: var(--font-sans);
-  pointer-events: none;
-}
-
-.lp .lp-edit-tools .lp-edit__label { position: static; }
-
-.lp .lp-edit:hover + .lp-edit-tools .lp-edit__label,
-.lp .lp-edit:focus-visible + .lp-edit-tools .lp-edit__label,
-.lp .lp-edit--on + .lp-edit-tools .lp-edit__label,
-.lp .lp-edit-tools:hover .lp-edit__label,
-.lp .lp-edit-tools:focus-within .lp-edit__label {
-  opacity: 1;
-}
-
-.lp .lp-edit__move {
-  color: var(--color-text);
-  background: #fff;
-  border: 0;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.lp .lp-edit__move:hover { background: #fff3e6; }
-
-.lp .lp-edit__move:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 /* Touch screens can't hover, so the labels always show */

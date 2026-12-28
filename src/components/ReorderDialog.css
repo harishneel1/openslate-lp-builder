@@ -1,0 +1,169 @@
+/* The page as blocks (ReorderDialog.jsx), inside the usual pop-up */
+.reorder,
+.reorder__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reorder {
+  margin-top: 6px;
+}
+
+.reorder__list {
+  position: relative; /* for the slot */
+  list-style: none;
+}
+
+/* ---------- Fixed: grey, with a lock ---------- */
+.reorder__fixed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 16px;
+  color: #8a8a91;
+  background: #f4f4f6;
+  border-radius: var(--radius-md);
+}
+
+.reorder__fixed svg {
+  flex: none;
+}
+
+.reorder__rows {
+  flex: 1;
+  min-width: 0;
+  list-style: none;
+}
+
+/* Sections that stay together: one block, a thin line between them */
+.reorder__rows li {
+  padding: 9px 0 9px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.reorder__rows li + li {
+  border-top: 1px solid #e4e4e8;
+}
+
+/* ---------- Can move: white, with a grip and arrows ---------- */
+.reorder__block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 6px 8px 6px 12px;
+  background: var(--color-surface);
+  border: 1.5px solid #f0b98a;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  user-select: none;
+}
+
+.reorder__block--grab {
+  cursor: grab;
+  touch-action: none; /* a finger drags the block, not the page */
+}
+
+.reorder__grip {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.reorder__name {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.reorder__detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-muted);
+}
+
+.reorder__arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+}
+
+.reorder__arrow:hover:not(:disabled) {
+  background: var(--color-primary-tint);
+}
+
+.reorder__arrow:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.reorder__arrow:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+/* ---------- Dragging (useCardDrag) ---------- */
+.reorder__list--dragging .reorder__item {
+  position: relative;
+  z-index: 1;
+  transition: transform 0.2s ease;
+}
+
+.reorder__list--dragging .reorder__block--lifted {
+  z-index: 3;
+  border-color: var(--color-primary);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.18);
+  cursor: grabbing;
+  transition: none;
+}
+
+.reorder__slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  background: var(--color-primary-tint);
+  border: 2px dashed #f0b98a;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+/* Just moved: a short glow, so the eye can follow it */
+.reorder__block--moved {
+  animation: reorder-moved 0.9s ease-out;
+}
+
+@keyframes reorder-moved {
+  from { box-shadow: 0 0 0 4px rgba(239, 138, 60, 0.45); }
+  to { box-shadow: 0 0 0 4px rgba(239, 138, 60, 0); }
+}
+
+.reorder__error {
+  font-size: 14px;
+  color: #c62828;
+}
+
+.reorder__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reorder__list--dragging .reorder__item { transition: none; }
+  .reorder__block--moved { animation: none; }
+}

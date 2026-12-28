@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, CalendarX, Check, Eye, Monitor, Pencil, Smartphone, X } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, CalendarX, Check, Eye, Monitor, Pencil, Smartphone, X } from 'lucide-react';
 import EditPanel from '../components/EditPanel';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ReorderDialog from '../components/ReorderDialog';
 import SimpleDesign from '../components/designs/SimpleDesign';
 import ThankYouDesign from '../components/designs/ThankYouDesign';
 import SignupDesign from '../components/designs/SignupDesign';
@@ -14,7 +15,7 @@ import { DASHBOARD_URL } from '../data/coachLogin';
 import { productNameTaken } from '../data/uniqueNames';
 import { editGroup, withHeadlineCheck, withoutDate } from '../utils/editScreens';
 import { savePageEdit } from '../utils/pageEdits';
-import { moveSection, topSectionsOf } from '../data/pageOrder';
+import { pageOrderOf, withPageOrder } from '../data/pageOrder';
 import {
   currentRun,
   isCancelled,
@@ -61,8 +62,9 @@ import './PreviewPage.css';
 // the page that comes from a setup screen outlines on hover (EditSpot in
 // SimpleDesign.jsx), and a click opens that screen in a panel beside the
 // page (EditPanel). The page follows as they type, but nothing is saved, or
-// seen by visitors, until Save (utils/pageEdits.js). Moving a section (Move
-// to top, on the two that can: data/pageOrder.js) saves right away.
+// seen by visitors, until Save (utils/pageEdits.js). "Reorder" in the bar
+// opens the page as blocks, to move the speaker and the reviews
+// (ReorderDialog.jsx, data/pageOrder.js).
 
 const MODES = [
   { id: 'mobile', label: 'Mobile', icon: Smartphone },
@@ -235,29 +237,36 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
     }
     closeScreen();
   };
-  // Move to top / Move back: saved at once, on its own. A screen that's open
-  // keeps its unsaved answers.
-  const [moveFailed, setMoveFailed] = useState(false);
-  const [moved, setMoved] = useState(null); // { id }, to scroll to where it went
-  const move = (id) => {
-    const after = moveSection(funnel.answers, id);
-    const ok = savePageEdit(funnelId, funnel.answers, after);
-    setMoveFailed(!ok);
-    setJustSaved(ok);
-    if (!ok) return;
-    const { topSections } = after;
-    const d = draftRef.current;
-    if (d) setDraftNow({ ...d, before: { ...d.before, topSections }, answers: { ...d.answers, topSections } });
-    setFunnel(readFunnel(funnelId));
-    setMoved({ id });
+  // ---------- Reorder: the page as blocks, in a pop-up ----------
+  // A screen that's open beside the page keeps its unsaved answers.
+  const [reordering, setReordering] = useState(false);
+  const [orderError, setOrderError] = useState(null);
+  const [moved, setMoved] = useState(null); // { id }: the block to scroll to once it's saved
+  const openReorder = () => {
+    setOrderError(null);
+    setReordering(true);
   };
-  useLayoutEffect(() => {
+  // movedId: the block they moved last
+  const saveOrder = (order, movedId) => {
+    if (!same(order, pageOrderOf(funnel.answers))) {
+      if (!savePageEdit(funnelId, funnel.answers, withPageOrder(funnel.answers, order))) {
+        setOrderError('We couldn’t save that. Your browser’s storage may be full. Try again.');
+        return;
+      }
+      const d = draftRef.current;
+      if (d) setDraftNow({ ...d, before: withPageOrder(d.before, order), answers: withPageOrder(d.answers, order) });
+      setFunnel(readFunnel(funnelId));
+      setJustSaved(true);
+      setMoved({ id: movedId });
+    }
+    setReordering(false);
+  };
+  useEffect(() => {
     const el = moved && spotOf(moved.id);
     if (!el) return;
     // A little of what's above it stays in view, so it's clear where it landed
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 240, behavior: still ? 'auto' : 'smooth' });
-    pageRef.current.querySelector(`[data-move="${moved.id}"]`)?.focus({ preventScroll: true });
   }, [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startEditing = () => {
@@ -359,8 +368,6 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
             <span className="preview__saved">
               <Check size={16} strokeWidth={3} aria-hidden="true" /> Saved
             </span>
-          ) : moveFailed ? (
-            'We couldn’t move that. Your browser’s storage may be full.'
           ) : (
             'Click any part of the page to change it'
           )}
@@ -387,9 +394,14 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
         )}
 
         {editing ? (
-          <button type="button" className="preview__edit" onClick={stopEditing}>
-            <Check size={16} /> Done
-          </button>
+          <>
+            <button type="button" className="preview__close" onClick={openReorder}>
+              <ArrowUpDown size={16} /> Reorder
+            </button>
+            <button type="button" className="preview__edit" onClick={stopEditing}>
+              <Check size={16} /> Done
+            </button>
+          </>
         ) : (
           <>
             {pageId === 'landing' && (
@@ -416,7 +428,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
             <SimpleDesign
               page={page}
               theme={getTheme(resolvedId)}
-              edit={editing ? { active: openId, onPick: pick, topSections: topSectionsOf(funnel.answers), onMove: move } : null}
+              edit={editing ? { active: openId, onPick: pick } : null}
               signupHref={canRegister ? pageHref('signup') : null}
               // Real sign-ups against the seat limit, once it's published
               seatsTaken={funnel.publishedAt ? attendingOf(funnelId).length : null}
@@ -441,6 +453,10 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
           }}
           error={saveError}
         />
+      )}
+
+      {reordering && (
+        <ReorderDialog page={page} error={orderError} onCancel={() => setReordering(false)} onSave={saveOrder} />
       )}
 
       {leaving && (

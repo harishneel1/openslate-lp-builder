@@ -2,7 +2,7 @@ import { urgencyOf } from './urgency';
 import { defaultCtaLabel } from './webinarQuestions';
 import { numbersOf, qualificationsOf } from './hostStats';
 import { pageMediaOf } from './heroMedia';
-import { topSectionsOf } from './pageOrder';
+import { pageOrderOf } from './pageOrder';
 import { highlightRange, keepBold } from '../utils/highlight';
 
 // ------------------------------------------------------------
@@ -142,8 +142,8 @@ const reviewsOf = (a, format) =>
 // Leaves out ones without a file, or whose file was deleted from Cloud Storage
 const mediaReviews = (a, format) =>
   reviewsOf(a, format)
-    .map((t) => ({ name: text(t.name), media: pageMediaOf({ heroMedia: t[`${format}Media`] }) }))
-    .filter((t) => t.media && (format === 'picture' ? t.media.kind === 'image' : t.media.kind === 'video' && t.name));
+    .map((t) => ({ media: pageMediaOf({ heroMedia: t[`${format}Media`] }) }))
+    .filter((t) => t.media && t.media.kind === (format === 'picture' ? 'image' : 'video'));
 
 export function buildPageJson(a, themeId = null) {
   const event = buildEvent(a);
@@ -156,8 +156,8 @@ export function buildPageJson(a, themeId = null) {
       theme: themeId, // its design (an id from themes.js)
     },
 
-    // The sections moved up to right after the hero (pageOrder.js)
-    topSections: topSectionsOf(a),
+    // Its blocks, in the coach's order (pageOrder.js)
+    order: pageOrderOf(a),
 
     hero: {
       // The small line above the headline: "Live webinar with Sudharsan"
@@ -214,7 +214,7 @@ export function buildPageJson(a, themeId = null) {
 
     testimonials: {
       title: 'Here’s What People Have to Say',
-      // Text ones; then the videos and pictures, each { name, media }
+      // Text ones; then the videos and pictures, each { media }
       items: cleanItems(reviewsOf(a, 'text'), 'quote', ['quote', 'name', 'from', 'before', 'after', 'photo', 'source']),
       videos: mediaReviews(a, 'video'),
       pictures: mediaReviews(a, 'picture'),

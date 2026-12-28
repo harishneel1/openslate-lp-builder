@@ -64,7 +64,7 @@ export default function ReviewsInput({ question, answers, onChange, onBusy }) {
   const rows = list.filter((r) => reviewStarted(r) || r.id === open?.id);
 
   const start = (format) => {
-    const review = { id: newId(), format, name: '', ...(format === 'text' ? { quote: '', before: '', after: '', photo: '' } : {}) };
+    const review = { id: newId(), format, ...(format === 'text' ? { name: '', quote: '', before: '', after: '', photo: '' } : {}) };
     setChoosing(false);
     setOpen({ id: review.id, before: null });
     save([...newest.current.filter(reviewStarted), review]);
@@ -232,8 +232,6 @@ function ReviewForm({ review, question, isNew, busy, onBusy, onUpdate, onDone, o
             onChange={(value) => onUpdate({ [`${format}Media`]: value })}
             onBusy={onBusy}
           />
-          {/* Whose it is, once there's something to put a name to */}
-          {(media || isFilled(review.name)) && box('name', format === 'picture' ? { label: 'Name (optional)' } : {})}
           {format === 'video' && media && !shown.thumb && (
             <div className="revs__extras">
               <span>Optional:</span>
@@ -317,7 +315,7 @@ function ReviewCard({ review, locked, onEdit, onRemove }) {
   const needs = reviewNeeds(review);
   const media = format === 'text' ? null : pageMediaOf({ heroMedia: review[`${format}Media`] });
   const deleted = format !== 'text' && review[`${format}Media`] && !media;
-  const name = isFilled(review.name) ? review.name : TITLES[format];
+  const name = format === 'text' && isFilled(review.name) ? review.name : TITLES[format];
 
   return (
     <div className="revs__done-card">
