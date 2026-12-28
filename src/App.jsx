@@ -13,9 +13,7 @@ import SectionProgress from './components/SectionProgress';
 import { funnelTypes } from './data/funnelTypes';
 import { aboutQuestions, landingQuestions } from './data/webinarQuestions';
 import Transition from './screens/Transition';
-import DesignStep from './screens/DesignStep';
 import BuildingStep from './screens/BuildingStep';
-import LandingEditor from './screens/LandingEditor';
 import SignupStep from './screens/SignupStep';
 import { deleteService, getService, saveWebinarContract } from './data/mockServices';
 import { thankYouQuestions, firstMissing } from './data/thankYouQuestions';
@@ -27,7 +25,7 @@ import RescheduleSession from './screens/RescheduleSession';
 import { canReschedule, moveProblem, moveWarnings, movesOf } from './data/reschedule';
 import { withEmail, withOn } from './data/reminders';
 import { loadSaved, saveProgress, createFunnel } from './utils/storage';
-import { editGroup } from './utils/answerSummary';
+import { editGroup, withHeadlineCheck as addHeadlineCheck } from './utils/editScreens';
 import ExamplePreview from './components/ExamplePreview';
 import MyPageSetup from './screens/MyPageSetup';
 import BookingsPage from './screens/BookingsPage';
@@ -52,11 +50,11 @@ import { makeSlug } from './utils/publish';
 import { sampleWebinarAnswers } from './data/exampleWebinar';
 import { accountHandle } from './data/myPage';
 import { getMockProfile } from './data/mockProfile';
-import { EDIT_REQUEST_KEY, editRequestId, takeEditParam } from './utils/editRequest';
+import { PAGE_EDIT_KEY, takePageEdits } from './utils/pageEdits';
 import { numbered, productNameTaken } from './data/uniqueNames';
 
 // ('design' is only kept so old saves on the removed creation-time picker restore cleanly)
-const STEPS = ['details', 'reminder-edit', 'cancel-session', 'reschedule-session', 'overview', 'review', 'review-edit', 'about', 'checkpoint', 'edit', 'transition', 'landing', 'design', 'building', 'review-design', 'registration', 'thank-you', 'thank-you-building'];
+const STEPS = ['details', 'reminder-edit', 'cancel-session', 'reschedule-session', 'overview', 'review-edit', 'about', 'checkpoint', 'edit', 'transition', 'landing', 'design', 'building', 'review-design', 'registration', 'thank-you', 'thank-you-building'];
 
 // Stable empty values, so screens that memoise on answers don't recompute for nothing
 const NO_ANSWERS = {};
@@ -79,10 +77,9 @@ function restoreFunnel(f) {
   if (step === 'cancel-session') step = 'details'; // halfway through cancelling → back to the webinar, not cancelled
   if (step === 'reschedule-session') step = 'details'; // halfway through moving it → back to the webinar, not moved
   if (step === 'edit') step = 'checkpoint'; // editing one answer → back to the checkpoint
-  if (step === 'review-edit') step = 'review'; // editing one screen → back to "Edit your landing page"
-  if (step === 'review-design') step = 'review'; // changing the style from there → back to it
+  if (step === 'review-edit' || step === 'review-design') step = 'overview'; // changing one thing → back to the pages
   // The style picker no longer runs during creation: send them back to the
-  // last landing screen, where Finish builds the page with the best-match style
+  // last landing screen, where Finish builds the page
   const fromOldPicker = step === 'design';
   if (fromOldPicker) step = 'landing';
 
@@ -165,7 +162,7 @@ function App() {
   useEffect(() => {
     if (member && activeNav === 'settings') setActiveNav('calls');
   }, [member, activeNav]);
-  const [previewMode, setPreviewMode] = useState(initial.previewMode); // live preview: 'desktop' | 'mobile' (same for every funnel)
+  const [previewMode] = useState(initial.previewMode); // live preview: 'desktop' | 'mobile' (same for every funnel)
   const [funnels, setFunnels] = useState(initial.funnels); // every funnel they've started, newest first
   const [openId, setOpenId] = useState(initial.openId);    // the funnel being worked on; null = on the picker
   // The email editor's "any unsaved changes?" check, for the top bar's ← Reminders
@@ -177,9 +174,9 @@ function App() {
   const current = funnels.find((f) => f.id === openId) ?? null;
   const funnel = current ? funnelTypes.find((t) => t.id === current.type) : null;
 
-  const step = current?.step ?? 'overview'; // 'overview' | 'review' | 'review-edit' | 'about' | 'checkpoint' | 'edit' | 'transition' | 'landing' | 'building' | 'review-design' | 'registration' | 'thank-you' | 'thank-you-building'
+  const step = current?.step ?? 'overview'; // 'overview' | 'review-edit' | 'about' | 'checkpoint' | 'edit' | 'transition' | 'landing' | 'building' | 'registration' | 'thank-you' | 'thank-you-building'
   const answers = current?.answers ?? NO_ANSWERS;
-  const themeId = current?.themeId ?? null;       // design they picked; null = the one recommended for their topic
+  const themeId = current?.themeId ?? null;       // its design (data/themes.js)
   const donePages = current?.donePages ?? NO_PAGES; // pages they've finished, e.g. ['landing']
   const resumeAtEnd = current?.resumeAtEnd ?? false;   // Back from checkpoint → last about screen
   const landingAtEnd = current?.landingAtEnd ?? false; // reopen the landing flow on its last screen
@@ -193,24 +190,7 @@ function App() {
   // red (HeadlinePicker) and keeps Next disabled.
   const headlineTaken = (a) =>
     Boolean(openId) && productNameTaken('webinar', a.headline, { exceptId: openId, funnels });
-  const withHeadlineCheck = (questions) =>
-    questions.map((q) =>
-      q.id === 'headline'
-        ? {
-            ...q,
-            nameTaken: headlineTaken,
-            isComplete: (a) =>
-              (q.fields ?? []).every((f) => !f.required || String(a[f.id] ?? f.default ?? '').trim() !== '') &&
-              !headlineTaken(a),
-            nextHint: (a) =>
-              headlineTaken(a)
-                ? 'Pick a headline you haven’t used for another webinar to continue'
-                : typeof q.nextHint === 'function'
-                  ? q.nextHint(a)
-                  : q.nextHint,
-          }
-        : q,
-    );
+  const withHeadlineCheck = (questions) => addHeadlineCheck(questions, headlineTaken);
 
   // Change the open funnel. Pass an object, or a function of the funnel
   // (use the function form when the change depends on what's already there).
@@ -271,27 +251,11 @@ function App() {
     setOpenId(id);
   };
 
-  // "Edit page" in a landing page's preview tab: open that webinar's
-  // landing page editor here (see utils/editRequest.js)
-  const openLandingEditor = (id) => {
-    setFunnels((prev) => {
-      if (!prev.some((f) => f.id === id)) return prev;
-      return prev.map((f) => (f.id === id ? { ...f, step: 'review', returnTo: undefined } : f));
-    });
-    setActiveNav('page-builder');
-    setOpenId((open) => (funnels.some((f) => f.id === id) ? id : open));
-  };
-  const openEditorRef = useRef(openLandingEditor);
-  openEditorRef.current = openLandingEditor;
+  // A landing page changed on the page itself, in its own tab (PreviewPage's
+  // edit mode): take the change in, so this tab never saves over it
   useEffect(() => {
-    // Opened at ?edit=<id> (the preview tab couldn't close itself)
-    const fromAddress = takeEditParam();
-    if (fromAddress) openEditorRef.current(fromAddress);
-    // Asked from a preview tab while this one is open
     const onStorage = (e) => {
-      if (e.key !== EDIT_REQUEST_KEY || !e.newValue) return;
-      const id = editRequestId(e.newValue);
-      if (id) openEditorRef.current(id);
+      if (e.key === PAGE_EDIT_KEY && e.newValue) setFunnels(takePageEdits);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -504,8 +468,8 @@ function App() {
   // ---------- Prototype controls: not part of the product ----------
   // Create sample webinar (WebinarsPage's Prototype controls) makes, in one
   // click, a published webinar as the real setup would leave it: every
-  // answer filled in (data/exampleWebinar.js), its three pages done, the
-  // style picked for its topic, its own sign-up page (contract: free, or
+  // answer filled in (data/exampleWebinar.js), its three pages done,
+  // its own sign-up page (contract: free, or
   // ₹499 with ₹999 crossed out), a link and a Zoom meeting. It stays on
   // the list; deleting it deletes its contract too, as for any webinar.
   // Returns the webinar, or null if its contract couldn't be saved.
@@ -522,7 +486,7 @@ function App() {
       ...createFunnel('webinar'),
       step: 'details',
       answers,
-      themeId: recommendedThemeId(answers.category),
+      themeId: recommendedThemeId(),
       donePages: ['landing', 'registration', 'thank-you'],
       publishedAt: now,
       slug: makeSlug(answers.headline, taken),
@@ -903,13 +867,13 @@ function App() {
           // Any session of it counts: sessions added before this was remembered don't have it
           onEditSignup={() => {
             setEditingId('signup');
-            updateOpen({ step: 'review-edit', editReturn: 'overview' }, { touch: false });
+            updateOpen({ step: 'review-edit' }, { touch: false });
           }}
           editing={
             Boolean(publishedAt) &&
             funnels.some((f) => f.seenDetails && seriesIdOf(f, funnels) === seriesIdOf(current, funnels))
           }
-          onOpenDetails={() => updateOpen({ step: 'details', returnTo: undefined, editReturn: undefined }, { touch: false })}
+          onOpenDetails={() => updateOpen({ step: 'details' }, { touch: false })}
           // The newer run of this one, once it's been run again ("Ran again on …")
           nextRun={latestRun(current)}
           onOpenRun={openWebinar}
@@ -921,11 +885,10 @@ function App() {
           onPublish={publishFunnel}
           previewHref={`?preview=${encodeURIComponent(openId)}`}
           onPreview={saveNow}
-          onEdit={() => updateOpen({ step: 'review', returnTo: undefined }, { touch: false })}
           // "Change" by the date: just the event details screen, then back here
           onChangeDate={() => {
             setEditingId('eventDetails');
-            updateOpen({ step: 'review-edit', editReturn: 'overview' }, { touch: false });
+            updateOpen({ step: 'review-edit' }, { touch: false });
           }}
           service={getService(serviceId)}
           serviceIsOwn={Boolean(ownContract(current))}
@@ -947,13 +910,11 @@ function App() {
       );
     }
 
-    // One row of "Edit your landing page": that screen only (Free or paid also
-    // brings Price and Crossed-out price when Paid), then back to the list.
-    // Answers save as they type, so Save and Back both just return.
-    // From the overview's "Change" by the date (editReturn), back to the overview.
+    // From the overview: "Change" by the date (that screen only), or the sign-up
+    // page's Edit. Answers save as they type, so Save and Back both just return.
+    // (The landing page is edited on the page itself: PreviewPage.jsx.)
     if (step === 'review-edit') {
-      const backToReview = () =>
-        updateOpen((f) => ({ step: f.editReturn ?? 'review', editReturn: undefined }), { touch: false });
+      const backToOverview = () => updateOpen({ step: 'overview' }, { touch: false });
       // The sign-up page's Edit: the two screens it's made from (date and price)
       const screens =
         editingId === 'signup' ? [...editGroup('eventDetails'), ...editGroup('pricing')] : editGroup(editingId);
@@ -966,33 +927,11 @@ function App() {
             onAnswer={handleAnswer}
             hideProgress
             finishLabel="Save"
-            onExit={backToReview}
-            onComplete={backToReview}
+            onExit={backToOverview}
+            onComplete={backToOverview}
           />
         );
       }
-    }
-
-    // "Edit your landing page" (after it's done): one row per screen.
-    // Opening and leaving it isn't an edit, so "Edited … ago" stays the same.
-    // (Also shown if the screen being edited can't be found.)
-    if (step === 'review' || step === 'review-edit') {
-      return (
-        <LandingEditor
-          answers={answers}
-          themeId={themeId}
-          onEdit={(id) => {
-            setEditingId(id);
-            updateOpen({ step: 'review-edit' }, { touch: false });
-          }}
-          onChangeDesign={() =>
-            // Remember the current style, so Back can undo what they tried
-            updateOpen((f) => ({ themeBefore: f.themeId, step: 'review-design' }), { touch: false })
-          }
-          // Back to where they came from: the sign-up page when they opened it there
-          onDone={() => updateOpen((f) => ({ step: f.returnTo ?? 'overview', returnTo: undefined }), { touch: false })}
-        />
-      );
     }
 
     if (step === 'about') {
@@ -1040,27 +979,7 @@ function App() {
       );
     }
 
-    // "Change" on the style row of "Edit your landing page": the same picker,
-    // but Back undoes what they tried and both buttons return to the list
-    // (no "page is ready" moment; the page is already done).
-    if (step === 'review-design') {
-      return (
-        <DesignStep
-          answers={answers}
-          themeId={themeId}
-          savedThemeId={current.themeBefore ?? null}
-          onThemeChange={(id) => updateOpen({ themeId: id })}
-          mode={previewMode}
-          onModeChange={setPreviewMode}
-          onBack={() =>
-            updateOpen((f) => ({ themeId: f.themeBefore ?? f.themeId, themeBefore: undefined, step: 'review' }))
-          }
-          onUse={(id) => updateOpen({ themeId: id, themeBefore: undefined, step: 'review' })}
-        />
-      );
-    }
-
-    // Right after picking a style: the page "builds", then Preview / Continue.
+    // Right after the last question: the page "builds", then Preview / Continue.
     // The landing page is already marked done, so the preview tab shows it.
     if (step === 'building') {
       return (
@@ -1180,11 +1099,10 @@ function App() {
         startAt={positions.landing?.at}
         startFurthest={positions.landing?.furthest}
         onPositionChange={savePosition('landing')}
-        /* Finish: pick the style for their topic behind the scenes and build the
-           page straight away. A style they chose earlier (in the editor) is kept. */
+        /* Finish: build the page straight away, in the one design (data/themes.js) */
         onComplete={() =>
           updateOpen((f) => ({
-            themeId: f.themeId ?? recommendedThemeId(f.answers.category),
+            themeId: recommendedThemeId(),
             donePages: f.donePages.includes('landing') ? f.donePages : [...f.donePages, 'landing'],
             step: 'building', // the "page is ready" moment, then the overview
           }))
@@ -1253,7 +1171,7 @@ function App() {
                 : publishedAt && step !== 'details'
                 ? {
                     exitLabel: 'Your webinar',
-                    onExit: () => updateOpen({ step: 'details', returnTo: undefined, editReturn: undefined }, { touch: false }),
+                    onExit: () => updateOpen({ step: 'details' }, { touch: false }),
                   }
                 : { onExit: closeFunnel }),
             }

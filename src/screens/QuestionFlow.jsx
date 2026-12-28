@@ -31,6 +31,7 @@ export default function QuestionFlow({
   startFurthest = null,   // Optional: question id of the furthest screen they'd reached
   onPositionChange,       // Optional: ({ at, furthest }) as question ids, whenever either changes
   finishLabel = 'Finish', // Label of the button on the last screen
+  exitLabel = null,       // Optional: words for Back on the first screen, when it leaves (Cancel)
   hideProgress = false,   // Edit mode shows a single screen, no progress bar
   renderProgress,         // Optional: replaces the default progress bar
   renderAside,            // Optional: right-hand column (the page preview); return null to leave a screen without it
@@ -180,7 +181,7 @@ export default function QuestionFlow({
       className={`flow__back ${backAtTop ? 'flow__back--top' : ''}`}
       onClick={goBack}
     >
-      <ArrowLeft size={16} /> Back
+      {index === 0 && exitLabel ? exitLabel : <><ArrowLeft size={16} /> Back</>}
     </button>
   );
 

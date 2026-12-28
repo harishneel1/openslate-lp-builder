@@ -1,0 +1,112 @@
+/* Beside the page, under the preview's own bar. PreviewPage.css sets
+   --panel-w and gives the page the room that's left. */
+.epanel {
+  position: fixed;
+  top: 56px; /* the preview bar's height */
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  width: var(--panel-w);
+  padding: 0 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.08);
+  outline: none;
+  animation: epanel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes epanel-in {
+  from { transform: translateX(48px); opacity: 0; }
+}
+
+.epanel__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.epanel__close:hover {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.epanel__close:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- The setup screen, sized for the panel ---------- */
+.epanel .flow {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 100%;
+  padding-top: 0;
+}
+
+.epanel .flow__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.epanel .flow__question {
+  flex: 1;
+  margin-top: 24px;
+}
+
+.epanel .flow__title {
+  padding-right: 36px; /* clear of the ✕ */
+  font-size: 22px;
+}
+
+/* Cancel and Save stay in view however long the screen is */
+.epanel .flow__nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 28px -28px 0;
+  padding: 14px 28px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.epanel__error {
+  position: sticky;
+  bottom: 78px;
+  z-index: 3;
+  margin: 0 -12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #8a1c1c;
+  background: #fdecec;
+  border-radius: var(--radius-sm);
+}
+
+/* No room beside the page: the panel covers it */
+@media (max-width: 900px) {
+  .epanel {
+    top: 0;
+    z-index: 30;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .epanel { padding: 0 20px; }
+  .epanel .flow__nav { margin-inline: -20px; padding-inline: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .epanel { animation: none; }
+}

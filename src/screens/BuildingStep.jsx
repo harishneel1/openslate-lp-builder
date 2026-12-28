@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, ExternalLink } from 'lucide-react';
 import PageThumbnail from '../components/PageThumbnail';
-import { getTheme, recommendedThemeId } from '../data/themes';
 import './QuestionFlow.css'; // reuses .flow__next and the flow-in animation
 import './BuildingStep.css';
 
@@ -11,15 +10,14 @@ import './BuildingStep.css';
 // always dimmed a little with "Open preview" in the middle, so it's clear
 // it can be clicked. "Save & continue" goes back to the overview.
 // page: 'landing' (default) or 'thank-you'.
-// Landing: the style was picked for them from their category; the reveal
-// says which one and why. Thank you: it uses the landing page's style.
+// Both use the one design (data/themes.js).
 
 const PAGES = {
   landing: {
     name: 'landing page',
     next: 'Save & continue',
     steps: () => [
-      'Picking the best style for your topic',
+      'Putting your answers on the page',
       'Laying out your sections',
       'Setting up your sign-up card',
       'Making it work on phones',
@@ -56,16 +54,11 @@ export default function BuildingStep({
   const { name, next } = PAGES[page] ?? PAGES.landing;
   // Fixed once it starts, so the list doesn't change mid-animation
   const [STEPS] = useState(() => (PAGES[page] ?? PAGES.landing).steps(answers));
-  const isLanding = page === 'landing';
 
   // Reduced motion: skip straight to the finished page
   const [skip] = useState(prefersReducedMotion);
   const [done, setDone] = useState(skip ? STEPS.length : 0); // how many steps are ticked
   const [ready, setReady] = useState(skip);
-
-  const theme = getTheme(themeId ?? recommendedThemeId(answers.category));
-  // "Best for spirituality, …" → "best for spirituality, …" to read mid-sentence
-  const bestFor = theme.description.charAt(0).toLowerCase() + theme.description.slice(1);
 
   useEffect(() => {
     if (skip) return undefined;
@@ -106,20 +99,6 @@ export default function BuildingStep({
       ) : (
         <div className="building__shot">
           <PageThumbnail answers={answers} themeId={themeId} page={page} />
-        </div>
-      )}
-
-      {ready && isLanding && (
-        <div className="building__style">
-          <span
-            className="building__swatch"
-            aria-hidden="true"
-            style={{ '--swatch-bg': theme.tokens['hero-bg'], '--swatch-accent': theme.tokens.accent }}
-          />
-          <p className="building__style-text">
-            We styled it <strong>{theme.name}</strong>, {bestFor}.{' '}
-            <span className="building__style-note">You can change it anytime.</span>
-          </p>
         </div>
       )}
 

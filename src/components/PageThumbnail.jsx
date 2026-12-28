@@ -29,8 +29,8 @@ export default function PageThumbnail({ answers, themeId, page: pageId = 'landin
     return () => observer.disconnect();
   }, []);
 
-  // No design picked yet → the one recommended for their topic
-  const resolvedId = themeId ?? recommendedThemeId(String(answers.category ?? '').trim());
+  // Its design (data/themes.js)
+  const resolvedId = themeId ?? recommendedThemeId();
   const page = useMemo(() => buildPageJson(answers, resolvedId), [answers, resolvedId]);
 
   return (

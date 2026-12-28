@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, CalendarClock, Check, ChevronRight, Clock, Copy, ExternalLink, Pencil, Link2, Lock, Play, Plus, RefreshCw } from 'lucide-react';
 import PageThumbnail from '../components/PageThumbnail';
 import PixelStatus from '../components/PixelStatus';
-import { getTheme, recommendedThemeId } from '../data/themes';
+import { recommendedThemeId } from '../data/themes';
 import { servicePrice } from '../data/mockServices';
 import { joinSummary } from '../data/thankYouQuestions';
 import { canStart, isOnNow, lengthLabel, meetingHref, webinarEnd, webinarPrice, webinarWhen } from '../data/webinar';
@@ -164,7 +164,6 @@ export default function FunnelOverview({
   themeId = null,
   previewHref = null, // address of the full-screen preview (opens in a new tab)
   onPreview,          // called just before it opens
-  onEdit,
   onChangeDate,       // opens the event details (date, time…) to change them
   service = null,     // the sign-up page's contract (made from the event details)
   serviceIsOwn = true, // false: a contract picked by hand on an older webinar
@@ -217,9 +216,8 @@ export default function FunnelOverview({
   else if (started) title = `Your ${lastDone.name.toLowerCase()} is done`;
   else title = `Your webinar has ${pages.length} pages`;
 
-  // The design they chose (falls back to the one recommended for their topic)
-  const resolvedThemeId =
-    themeId ?? recommendedThemeId(String(answers.category ?? '').trim());
+  // Its design (data/themes.js)
+  const resolvedThemeId = themeId ?? recommendedThemeId();
 
   return (
     <div className={`overview ${editing ? 'overview--editing' : ''}`}>
@@ -416,14 +414,20 @@ export default function FunnelOverview({
                   )}
                   {isDone && page.id === 'landing' && (
                     <>
-                    {/* Its style, in the same grey row the other two cards have, so
-                        the three line up (and it says what the page looks like) */}
-                    <div className="overview__service">
-                      <span className="overview__service-name">Style</span>
-                      <span className="overview__service-price">{getTheme(resolvedThemeId)?.name ?? 'Recommended'}</span>
-                    </div>
                     <div className="overview__page-actions">
-                      <EditButton name={page.name} onClick={onEdit} />
+                      {/* Edited on the page itself, in its own tab (PreviewPage's edit mode) */}
+                      {previewHref && (
+                        <a
+                          className="overview__page-edit"
+                          href={`${previewHref}&edit=1`}
+                          target="_blank"
+                          rel="noopener"
+                          onClick={onPreview}
+                          aria-label="Edit your landing page (opens in a new tab)"
+                        >
+                          <Pencil size={16} aria-hidden="true" /> Edit
+                        </a>
+                      )}
                       {previewHref ? (
                         <a
                           className="overview__page-action overview__page-action--preview"

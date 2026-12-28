@@ -37,6 +37,22 @@ function formatTime(time) {
   return `${h % 12 || 12}:${String(min).padStart(2, '0')} ${suffix}`;
 }
 
+// The landing page writes dates and times its own way:
+// "2026-12-03" → { chip: "Thu, 03 Dec", bar: "Dec 3rd" }
+function pageDate(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  const value = new Date(y, m - 1, d);
+  if (Number.isNaN(value.getTime())) return { chip: date, bar: date };
+  const weekday = value.toLocaleDateString('en-US', { weekday: 'short' });
+  const month = value.toLocaleDateString('en-US', { month: 'short' });
+  const teen = d >= 11 && d <= 13;
+  const suffix = teen ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[d % 10] ?? 'th';
+  return { chip: `${weekday}, ${String(d).padStart(2, '0')} ${month}`, bar: `${month} ${d}${suffix}` };
+}
+
+// "19:00" → "7:00 PM"
+const pageTime = (time) => formatTime(time).replace(/ (am|pm)$/, (s) => s.toUpperCase());
+
 // Text with one entry per line → a list, at most `max` entries
 const lines = (v, max) => text(v).split(/\n+/).map(text).filter(Boolean).slice(0, max);
 
@@ -87,8 +103,9 @@ function buildEvent(a) {
     timeZone,
     label: when || null, // "Tue, 20 Oct at 7:00 pm IST"
     // The parts on their own, for the detail boxes (Date, Time, Duration, Language)
-    date: date ? formatDate(date) : null, // "Tue, 20 Oct"
-    time: time ? `${formatTime(time)} ${timeZone}` : null, // "7:00 pm IST"
+    date: date ? pageDate(date).chip : null, // "Tue, 20 Oct"
+    time: time ? `${pageTime(time)} ${timeZone}` : null, // "7:00 PM IST"
+    dateShort: date ? pageDate(date).bar : null, // "Oct 20th", for the bar at the bottom
     duration: text(a.duration) || null,
     language: text(a.language) || null,
     isLive: text(a.format || 'Live') === 'Live',
@@ -124,7 +141,7 @@ export function buildPageJson(a, themeId = null) {
     meta: {
       funnel: 'webinar',
       page: 'landing',
-      theme: themeId, // the design they picked (an id from themes.js)
+      theme: themeId, // its design (an id from themes.js)
     },
 
     hero: {
@@ -216,7 +233,9 @@ export function buildPageJson(a, themeId = null) {
     // bottom of the screen (date, price, button): built from the above
     urgency: {
       label: event.isLive ? 'Live' : null,
-      when: event.label,
+      when: [event.date, event.time].filter(Boolean).join(', ') || null, // "Tue, 20 Oct, 7:00 PM IST"
+      dateShort: event.dateShort, // the bottom bar: "Oct 20th • 7:00 PM IST"
+      time: event.time,
       // "Priya just signed up" pop-ups at the bottom left (Create urgency step)
       popups: urgencyOf(a).showPopups,
     },

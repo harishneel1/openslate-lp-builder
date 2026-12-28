@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, CalendarX, Eye, Monitor, Pencil, Smartphone, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, CalendarX, Check, Eye, Monitor, Pencil, Smartphone, X } from 'lucide-react';
+import EditPanel from '../components/EditPanel';
+import ConfirmDialog from '../components/ConfirmDialog';
 import SimpleDesign from '../components/designs/SimpleDesign';
 import ThankYouDesign from '../components/designs/ThankYouDesign';
 import SignupDesign from '../components/designs/SignupDesign';
@@ -8,7 +10,10 @@ import { getTheme, recommendedThemeId } from '../data/themes';
 import { funnelTypes } from '../data/funnelTypes';
 import { loadSaved } from '../utils/storage';
 import { funnelName } from '../utils/funnelName';
-import { requestEdit } from '../utils/editRequest';
+import { DASHBOARD_URL } from '../data/coachLogin';
+import { productNameTaken } from '../data/uniqueNames';
+import { editGroup, withHeadlineCheck, withoutDate } from '../utils/editScreens';
+import { savePageEdit } from '../utils/pageEdits';
 import {
   currentRun,
   isCancelled,
@@ -49,15 +54,38 @@ import './PreviewPage.css';
 // the landing page's button opens the sign-up page, and registering there
 // saves them to the webinar's People (data/webinarSignups.js) and shows
 // the thank you page.
+//
+// Edit mode ("Edit page", or opened with &edit=1 from the overview's Edit):
+// the landing page is where it's edited. Its bar turns orange, each part of
+// the page that comes from a setup screen outlines on hover (EditSpot in
+// SimpleDesign.jsx), and a click opens that screen in a panel beside the
+// page (EditPanel). The page follows as they type, but nothing is saved, or
+// seen by visitors, until Save (utils/pageEdits.js).
 
 const MODES = [
   { id: 'mobile', label: 'Mobile', icon: Smartphone },
   { id: 'desktop', label: 'Desktop', icon: Monitor },
 ];
 
-// The builder's own address. Always '/', since this page can also be open
-// at a webinar's link (/<slug>), which would only open this page again.
-const builderUrl = () => '/';
+// The builder's own address, since this page can also be open at a
+// webinar's link (/<slug>), which would only open this page again.
+const builderUrl = () => DASHBOARD_URL;
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Opened straight in edit mode (?preview=<id>&edit=1). Kept in the address
+// while editing, so a refresh stays there; never added to a shared link.
+const askedToEdit = () => {
+  const params = new URLSearchParams(window.location.search);
+  return params.has('preview') && params.get('edit') === '1';
+};
+function showEditInAddress(on) {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('preview')) return;
+  if (on) url.searchParams.set('edit', '1');
+  else url.searchParams.delete('edit');
+  window.history.replaceState(null, '', url);
+}
 
 // One funnel from the save → what the preview needs. null if it's missing or unreadable.
 // fromLink: id is a shared link's (a series, or any run): read its current run.
@@ -126,13 +154,109 @@ const PAGE_INFO = {
 export default function PreviewPage({ funnelId: runId = null, linkId = null, page: pageId = 'landing' }) {
   const isThankYou = pageId === 'thank-you';
   const info = PAGE_INFO[pageId] ?? PAGE_INFO.landing;
-  const [funnel] = useState(() => (linkId !== null ? readFunnel(linkId, true) : readFunnel(runId)));
+  const [funnel, setFunnel] = useState(() => (linkId !== null ? readFunnel(linkId, true) : readFunnel(runId)));
   // The run on show, from here on (sign-up, People and the thank you page all use it)
   const funnelId = funnel?.id ?? runId;
   const [mode, setMode] = useState('desktop');
   const [showAnyway, setShowAnyway] = useState(false); // the coach looking past "This webinar has ended"
   // Cancelled while this page was open (found when they tried to register)
   const [cancelledNow, setCancelledNow] = useState(false);
+
+  // ---------- Edit mode ----------
+  const [editing, setEditing] = useState(() => pageId === 'landing' && askedToEdit());
+  // The open screen: { id, before: the answers it opened with, answers: as they are now }
+  const [draft, setDraft] = useState(null);
+  const draftRef = useRef(null); // Save right after an answer reads the newest one
+  const typed = useRef(false); // some screens tidy their answers as they open: that isn't a change
+  const [saveError, setSaveError] = useState(null);
+  const [justSaved, setJustSaved] = useState(false);
+  const [leaving, setLeaving] = useState(null); // unsaved changes: what to do if they discard them
+  const setDraftNow = (next) => {
+    draftRef.current = next;
+    setDraft(next);
+  };
+  const unsaved = () => Boolean(draftRef.current) && typed.current && !same(draftRef.current.before, draftRef.current.answers);
+
+  // Opening or closing the panel changes the page's width, so everything
+  // moves. The part being edited is put back where it was, and in view.
+  const pageRef = useRef(null);
+  const keep = useRef(null); // { id, top }
+  // Phone layout has two for seats; only the one that shows counts
+  const spotOf = (id) => [...(pageRef.current?.querySelectorAll(`[data-edit="${id}"]`) ?? [])].find((el) => el.offsetParent);
+  const keepInPlace = (id) => {
+    const el = spotOf(id);
+    keep.current = el ? { id, top: el.getBoundingClientRect().top } : null;
+  };
+  const openId = draft?.id ?? null;
+  useLayoutEffect(() => {
+    const was = keep.current;
+    keep.current = null;
+    const el = was && spotOf(was.id);
+    if (!el || el.closest('.top-status-bar')) return;
+    const { top, height } = el.getBoundingClientRect();
+    const highest = 130; // clear of the preview bar and the page's top bar
+    const lowest = Math.max(highest, window.innerHeight - height - 24);
+    window.scrollBy(0, top - Math.min(Math.max(was.top, highest), lowest));
+  }, [openId]);
+
+  const openScreen = (id) => {
+    keepInPlace(id);
+    typed.current = false;
+    setSaveError(null);
+    setJustSaved(false);
+    setDraftNow({ id, before: funnel.answers, answers: funnel.answers });
+  };
+  const closeScreen = () => {
+    if (draftRef.current) keepInPlace(draftRef.current.id);
+    setSaveError(null);
+    setDraftNow(null);
+  };
+  // Asks first when there's something to lose
+  const leaveScreen = (then) => (unsaved() ? setLeaving(() => then) : then());
+  const pick = (id) => {
+    if (id !== draftRef.current?.id) leaveScreen(() => openScreen(id));
+  };
+  const answer = (id, value) => {
+    const d = draftRef.current;
+    if (d) setDraftNow({ ...d, answers: { ...d.answers, [id]: value } });
+  };
+  const saveScreen = () => {
+    const d = draftRef.current;
+    if (!d) return;
+    if (!same(d.before, d.answers)) {
+      if (!savePageEdit(funnelId, d.before, d.answers)) {
+        setSaveError('We couldn’t save that. Your browser’s storage may be full. Try a smaller photo, or try again.');
+        return;
+      }
+      setFunnel(readFunnel(funnelId));
+      setJustSaved(true);
+    }
+    closeScreen();
+  };
+  const startEditing = () => {
+    setEditing(true);
+    showEditInAddress(true);
+  };
+  const stopEditing = () =>
+    leaveScreen(() => {
+      setDraftNow(null);
+      setEditing(false);
+      setJustSaved(false);
+      showEditInAddress(false);
+    });
+
+  useEffect(() => {
+    if (!justSaved) return undefined;
+    const timer = setTimeout(() => setJustSaved(false), 3000);
+    return () => clearTimeout(timer);
+  }, [justSaved]);
+
+  // Closing the tab with something unsaved: the browser asks
+  useEffect(() => {
+    const ask = (e) => unsaved() && e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tab title: "Preview: <their headline>"
   useEffect(() => {
@@ -158,10 +282,15 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
     );
   }
 
-  // The design they chose (falls back to the one recommended for their topic)
-  const resolvedId =
-    funnel.themeId ?? recommendedThemeId(String(funnel.answers.category ?? '').trim());
-  const page = buildPageJson(funnel.answers, resolvedId);
+  // Its design (data/themes.js)
+  const resolvedId = funnel.themeId ?? recommendedThemeId();
+  // While a screen is open the page shows its unsaved answers
+  const page = buildPageJson(draft?.answers ?? funnel.answers, resolvedId);
+  const screens = draft
+    ? withHeadlineCheck(funnel.publishedAt ? withoutDate(editGroup(draft.id)) : editGroup(draft.id), (a) =>
+        productNameTaken('webinar', a.headline, { exceptId: funnelId }),
+      )
+    : [];
 
   // Published and over (or cancelled): visitors can't sign up any more
   // (the thank you page is only seen after signing up)
@@ -193,10 +322,20 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
   };
 
   return (
-    <div className={`preview preview--${mode}`}>
+    <div className={`preview preview--${mode} ${editing ? 'preview--editing' : ''} ${draft ? 'preview--panel' : ''}`}>
       <div className="preview__bar">
-        <span className="preview__label">{info.label}</span>
-        <p className="preview__name">{funnel.name}</p>
+        <span className="preview__label">{editing ? 'Editing' : info.label}</span>
+        <p className="preview__name" aria-live="polite">
+          {!editing ? (
+            funnel.name
+          ) : justSaved ? (
+            <span className="preview__saved">
+              <Check size={16} strokeWidth={3} aria-hidden="true" /> Saved
+            </span>
+          ) : (
+            'Click any part of the page to change it'
+          )}
+        </p>
 
         <div className="preview__toggle" role="group" aria-label="Preview size">
           {MODES.map(({ id, label, icon: Icon }) => (
@@ -212,27 +351,33 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
           ))}
         </div>
 
-        {ended && (
+        {ended && !editing && (
           <button type="button" className="preview__close" aria-pressed={showAnyway} onClick={() => setShowAnyway((v) => !v)}>
             <Eye size={16} /> {showAnyway ? 'Show what visitors see' : 'See the page anyway'}
           </button>
         )}
 
-        {/* The landing page's card says "Preview & edit": editing is one click from here */}
-        {pageId === 'landing' && (
-          <button type="button" className="preview__edit" onClick={() => requestEdit(funnelId)}>
-            <Pencil size={16} /> Edit page
+        {editing ? (
+          <button type="button" className="preview__edit" onClick={stopEditing}>
+            <Check size={16} /> Done
           </button>
+        ) : (
+          <>
+            {pageId === 'landing' && (
+              <button type="button" className="preview__edit" onClick={startEditing}>
+                <Pencil size={16} /> Edit page
+              </button>
+            )}
+            <button type="button" className="preview__close" onClick={closePreview}>
+              <X size={16} /> Close preview
+            </button>
+          </>
         )}
-
-        <button type="button" className="preview__close" onClick={closePreview}>
-          <X size={16} /> Close preview
-        </button>
       </div>
 
       <main className="preview__stage">
-        <div className="preview__page">
-          {ended && !showAnyway ? (
+        <div className="preview__page" ref={pageRef}>
+          {ended && !showAnyway && !editing ? (
             <EndedPage name={funnel.name} answers={funnel.answers} nextRun={funnel.nextRun} cancelled={cancelled} />
           ) : isThankYou ? (
             <ThankYouDesign answers={funnel.answers} theme={getTheme(resolvedId)} />
@@ -242,6 +387,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
             <SimpleDesign
               page={page}
               theme={getTheme(resolvedId)}
+              edit={editing ? { active: openId, onPick: pick } : null}
               signupHref={canRegister ? pageHref('signup') : null}
               // Real sign-ups against the seat limit, once it's published
               seatsTaken={funnel.publishedAt ? attendingOf(funnelId).length : null}
@@ -251,6 +397,38 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
           )}
         </div>
       </main>
+
+      {draft && (
+        <EditPanel
+          key={draft.id}
+          label={`Edit: ${screens[0]?.reviewLabel ?? 'landing page'}`}
+          questions={screens}
+          answers={draft.answers}
+          onAnswer={answer}
+          onSave={saveScreen}
+          onCancel={() => leaveScreen(closeScreen)}
+          onTyped={() => {
+            typed.current = true;
+          }}
+          error={saveError}
+        />
+      )}
+
+      {leaving && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          confirmLabel="Discard"
+          cancelLabel="Keep editing"
+          danger
+          onCancel={() => setLeaving(null)}
+          onConfirm={() => {
+            setLeaving(null);
+            leaving();
+          }}
+        >
+          You changed this section but haven’t saved it.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
