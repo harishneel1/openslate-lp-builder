@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, Cloud, FileText, Link2, PlayCircle, Plus, Trash2, Upload } from 'lucide-react';
 import { addFile, assetsOf, fileById, formatBytes, formatOf, onStorageChange, uniqueName, usageOf } from '../data/cloudStorage';
-import { keepPreview } from '../data/imagePreviews';
+import { keepPreview, previewOf } from '../data/imagePreviews';
+import { loadBlob, saveBlob } from '../data/fileBlobs';
 import { readLink, readVideoLink, LINK_MAX } from '../data/courses';
 import { coverVideoOf } from '../data/courseExtras';
 import { servicePrice } from '../data/mockServices';
@@ -55,10 +56,11 @@ import './CourseExtras.css';
 //
 // CourseCover: course, onSave(change) → true if it saved (CoursePage.jsx's
 //   save: says "Saved")
-//   Also the webinar landing page's picture or video (HeroMediaInput.jsx):
-//   words: { title (null: no heading), name, thumbHint } in place of the cover's
-//   imagesOnly: no videos offered (upload, Cloud Storage or link)
-//   keepVideos: the prototype keeps an uploaded video itself, so it can play
+//   Also the webinar landing page's picture (HeroMediaInput.jsx) and its
+//   video and picture reviews (ReviewMediaInput.jsx):
+//   words: { title (null: no heading), name, thumbHint, hint } in place of the cover's
+//   offers: 'both' | 'images' | 'videos', what they can add
+//   keepFiles: the prototype keeps an uploaded file itself, so the page can show it
 //   onBusy(why): why they can't move on yet (uploading, a link not added), or null
 // CourseAccess: contracts (to list), counts (sign-ups per contract),
 //   onLink(): open Link contracts; onUnlink(contractId);
@@ -68,6 +70,18 @@ import './CourseExtras.css';
 
 const COVER_ACCEPT = '.jpg,.jpeg,.png,.webp,.mp4,.mov';
 const IMAGE_ACCEPT = '.jpg,.jpeg,.png,.webp';
+const VIDEO_ACCEPT = '.mp4,.mov';
+const OFFERS = {
+  both: { accept: COVER_ACCEPT, kinds: ['image', 'video'], only: 'cover' },
+  images: { accept: IMAGE_ACCEPT, kinds: ['image'], only: 'image' },
+  videos: { accept: VIDEO_ACCEPT, kinds: ['video'], only: 'video' },
+};
+// The copy kept for lists and boxes when the file itself is kept too
+const SMALL_SIDE = 640;
+
+// What the prototype keeps of a file, by its Cloud Storage id
+const blobId = (assetId) => assetId.replace(/^file:/, '');
+const keepSmall = (assetId, file) => keepPreview(assetId, file, { maxSide: SMALL_SIDE });
 const PROVIDER = { youtube: 'YouTube', vimeo: 'Vimeo' };
 
 // Made-up upload speed, as on Cloud Storage
@@ -134,7 +148,7 @@ export function CourseAccess({
 }
 
 // An image or a video from the computer, into Cloud Storage, then then(asset, 'image' | 'video')
-function useUpload(keepVideos = false) {
+function useUpload(keepFiles = false) {
   const [upload, setUpload] = useState(null); // { name, bytes, sent, rate, file, kind, then }
   const [problem, setProblem] = useState(null);
 
@@ -147,7 +161,9 @@ function useUpload(keepVideos = false) {
     const kind = isImage ? 'image' : isVideo ? 'video' : null;
     if (!kind || !kinds.includes(kind)) {
       setProblem(
-        kinds.includes('video')
+        kinds.length === 1 && kinds[0] === 'video'
+          ? `“${file.name}” isn’t an MP4 or MOV video. You can pick one of those instead.`
+          : kinds.includes('video')
           ? `“${file.name}” isn’t an image (JPG, PNG, WEBP) or a video (MP4, MOV). You can pick one of those instead.`
           : `“${file.name}” isn’t a JPG, PNG or WEBP image. You can pick one of those instead.`,
       );
@@ -178,13 +194,16 @@ function useUpload(keepVideos = false) {
     if (!upload || upload.sent < upload.bytes) return;
     const { name, bytes, file, kind, then } = upload;
     setUpload(null);
-    const asset = addFile({ name, bytes, blob: keepVideos && kind === 'video' ? file : null });
+    const asset = addFile({ name, bytes });
     if (!asset) {
       setProblem('We couldn’t upload that just now. Try again.');
       return;
     }
-    if (kind === 'image') keepPreview(asset.id, file).then(() => then(asset, 'image'));
-    else then(asset, 'video');
+    // Kept first, then handed on, so it's there as soon as the page looks for it
+    Promise.all([
+      keepFiles && saveBlob(blobId(asset.id), file),
+      kind === 'image' && (keepFiles ? keepSmall(asset.id, file) : keepPreview(asset.id, file)),
+    ]).then(() => then(asset, kind));
   }, [upload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { upload, problem, setProblem, start, cancel: () => setUpload(null) };
@@ -201,14 +220,15 @@ const COVER_WORDS = {
   thumbHint: 'Shown on course cards and before the video plays.',
 };
 
-export default function CourseCover({ course, onSave, words = COVER_WORDS, imagesOnly = false, keepVideos = false, onBusy }) {
+export default function CourseCover({ course, onSave, words = COVER_WORDS, offers = 'both', keepFiles = false, onBusy }) {
   const image = course.cover ?? null;
   const video = coverVideoOf(course);
   const [linking, setLinking] = useState(false);
   const [picking, setPicking] = useState(null); // 'cover' | 'thumb'
   const [, setTick] = useState(0);
-  const main = useUpload(keepVideos);
-  const thumbUp = useUpload();
+  const main = useUpload(keepFiles);
+  const thumbUp = useUpload(keepFiles);
+  const offer = OFFERS[offers];
   const coverInput = useRef(null);
   const thumbInput = useRef(null);
   useEffect(() => onStorageChange(() => setTick((n) => n + 1)), []);
@@ -244,7 +264,7 @@ export default function CourseCover({ course, onSave, words = COVER_WORDS, image
   const coverItems = [
     { id: 'upload', icon: Upload, label: 'Upload from computer', onPick: () => coverInput.current?.click() },
     { id: 'cloud', icon: Cloud, label: 'Pick from Cloud Storage', onPick: () => setPicking('cover') },
-    !imagesOnly && { id: 'link', icon: PlayCircle, label: 'Paste a YouTube or Vimeo link', onPick: () => setLinking(true) },
+    offer.kinds.includes('video') && { id: 'link', icon: PlayCircle, label: 'Paste a YouTube or Vimeo link', onPick: () => setLinking(true) },
     has && { id: 'remove', icon: Trash2, label: `Remove ${words.name}`, danger: true, onPick: () => onSave({ cover: null, coverVideo: null }) },
   ].filter(Boolean);
 
@@ -311,7 +331,7 @@ export default function CourseCover({ course, onSave, words = COVER_WORDS, image
                 label={has ? 'Change' : `Add ${words.name}`}
                 adding={!has}
                 items={coverItems}
-                hint="16:9 works best"
+                hint={words.hint ?? '16:9 works best'}
                 name={has ? words.name : ''}
               />
             </>
@@ -360,10 +380,10 @@ export default function CourseCover({ course, onSave, words = COVER_WORDS, image
       <input
         ref={coverInput}
         type="file"
-        accept={imagesOnly ? IMAGE_ACCEPT : COVER_ACCEPT}
+        accept={offer.accept}
         hidden
         onChange={(e) => {
-          main.start(e.target.files?.[0], imagesOnly ? ['image'] : ['image', 'video'], setAsCover);
+          main.start(e.target.files?.[0], offer.kinds, setAsCover);
           e.target.value = '';
         }}
       />
@@ -380,7 +400,7 @@ export default function CourseCover({ course, onSave, words = COVER_WORDS, image
 
       {picking && (
         <CloudPicker
-          only={picking === 'cover' && !imagesOnly ? 'cover' : 'image'}
+          only={picking === 'cover' ? offer.only : 'image'}
           name={words.name}
           onCancel={() => setPicking(null)}
           onPick={(asset) => {
@@ -388,8 +408,13 @@ export default function CourseCover({ course, onSave, words = COVER_WORDS, image
             setPicking(null);
             main.setProblem(null);
             thumbUp.setProblem(null);
-            if (slot === 'thumb') setAsThumb(asset);
-            else setAsCover(asset, kindOfAsset(asset));
+            const use = () => (slot === 'thumb' ? setAsThumb(asset) : setAsCover(asset, kindOfAsset(asset)));
+            // An image uploaded on Cloud Storage has no small copy yet
+            if (keepFiles && kindOfAsset(asset) === 'image' && !previewOf(asset.id)) {
+              loadBlob(blobId(asset.id))
+                .then((file) => file && keepSmall(asset.id, file))
+                .then(use);
+            } else use();
           }}
         />
       )}
@@ -497,6 +522,7 @@ function Uploading({ upload, pct, onCancel }) {
 
 // Paste a YouTube or Vimeo link: one box, checked as it's pasted
 function LinkForm({ initial, onSave, onCancel }) {
+  const id = useId(); // several can be open at once, on the reviews step
   const [text, setText] = useState(initial);
   const [tried, setTried] = useState(false);
   const video = readVideoLink(text);
@@ -515,11 +541,11 @@ function LinkForm({ initial, onSave, onCancel }) {
 
   return (
     <form className="lp__form" onSubmit={submit} noValidate>
-      <label className="crs-field__label" htmlFor="cvx-link">
+      <label className="crs-field__label" htmlFor={id}>
         Video link
       </label>
       <input
-        id="cvx-link"
+        id={id}
         className="crs-input"
         type="url"
         inputMode="url"
@@ -528,14 +554,14 @@ function LinkForm({ initial, onSave, onCancel }) {
         placeholder="https://youtube.com/watch?v=…"
         autoComplete="off"
         autoFocus // eslint-disable-line jsx-a11y/no-autofocus
-        aria-describedby="cvx-link-said"
+        aria-describedby={`${id}-said`}
         aria-invalid={Boolean(error) || undefined}
         onChange={(e) => {
           setText(e.target.value);
           setTried(false);
         }}
       />
-      <p id="cvx-link-said" className={video ? 'lp__ok' : 'lp__error'} aria-live="polite">
+      <p id={`${id}-said`} className={video ? 'lp__ok' : 'lp__error'} aria-live="polite">
         {video ? (
           <>
             <Check size={15} strokeWidth={3} aria-hidden="true" /> {PROVIDER[video.provider]} video

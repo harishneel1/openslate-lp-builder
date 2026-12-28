@@ -13,6 +13,8 @@ import './CloudPicker.css';
 //        One file.
 //   only 'image'  (a cover video's thumbnail, CourseCover.jsx): their
 //        images. One file.
+//   only 'video'  (a webinar's video review, ReviewMediaInput.jsx): their
+//        videos. One file.
 //   only 'cover'  (the course's cover, CourseCover.jsx): their images and
 //        videos, with Images / Videos filters. One file.
 //   only 'any'    (Upload resources in a lesson, LessonExtras.jsx): any
@@ -43,7 +45,7 @@ import './CloudPicker.css';
 //
 // Webinar recordings aren't listed yet: they live with their sessions.
 //
-// only: 'lesson' | 'image' | 'cover' | 'any'
+// only: 'lesson' | 'image' | 'video' | 'cover' | 'any'
 // multiple: tick several (onPick gets a list)
 // name: what the file is for, in the title ('cover' only: "Pick a cover from…")
 // taken: file ids already used here (multiple only): shown, not pickable
@@ -64,6 +66,7 @@ const COVER_TYPES = [
 const KIND_OF = {
   any: (a) => a.type,
   image: (a) => (a.type === 'image' ? 'image' : null),
+  video: (a) => (a.type === 'video' ? 'video' : null),
   cover: (a) => (a.type === 'image' || a.type === 'video' ? a.type : null),
   lesson: (a) => lessonKindOfFile(a),
 };
@@ -112,6 +115,8 @@ export default function CloudPicker({ only = 'lesson', multiple = false, taken =
   const title =
     only === 'image'
       ? 'Pick an image from Cloud Storage'
+      : only === 'video'
+        ? 'Pick a video from Cloud Storage'
       : only === 'cover'
         ? `Pick a ${name} from Cloud Storage`
         : only === 'any'
@@ -144,6 +149,8 @@ export default function CloudPicker({ only = 'lesson', multiple = false, taken =
             <p className="cldp__empty-title">
               {only === 'image'
                 ? 'No images in your Cloud Storage yet'
+                : only === 'video'
+                  ? 'No videos in your Cloud Storage yet'
                 : only === 'cover'
                   ? 'No images or videos in your Cloud Storage yet'
                   : only === 'any'
@@ -153,7 +160,7 @@ export default function CloudPicker({ only = 'lesson', multiple = false, taken =
             <p className="cldp__empty-text">
               {only === 'image'
                 ? 'You can upload one with Upload image.'
-                : only === 'cover'
+                : only === 'cover' || only === 'video'
                   ? 'You can upload one with Upload.'
                   : only === 'any'
                   ? 'You can upload from your computer instead.'

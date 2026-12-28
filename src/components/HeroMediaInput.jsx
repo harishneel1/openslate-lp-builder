@@ -13,7 +13,7 @@ const CourseCover = lazy(() => import('../screens/CourseCover'));
 // Storage. Saved as one answer (data/heroMedia.js).
 //
 // Pictures only for now. The page can already show videos (HeroMedia.jsx):
-// take off imagesOnly, and change the wording, to offer them here too.
+// take off offers, and change the wording, to offer them here too.
 //
 // onBusy(why): words for the locked Next while an upload is on its way or a
 //   link isn't added yet, since moving on would lose it. null when it's fine.
@@ -33,8 +33,8 @@ export default function HeroMediaInput({ value, onChange, onBusy }) {
         <CourseCover
           course={{ title: video?.name ?? image?.name ?? 'Video', cover: image, coverVideo: video }}
           words={{ title: null, name: 'picture', thumbHint: 'Shown before the video plays.' }}
-          imagesOnly
-          keepVideos
+          offers="images"
+          keepFiles
           onBusy={onBusy}
           onSave={(change) => {
             const next = changeHeroMedia(latest.current, change);

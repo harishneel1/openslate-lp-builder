@@ -19,3 +19,14 @@
 }
 
 .hmi .cst__cover { margin-top: 0; }
+
+/* In a review's card (ReviewMediaInput.jsx) */
+.hmi--review { margin-top: 0; }
+.hmi--review .cst__cover-art { width: 220px; }
+.hmi--review .cst__cover-side { min-width: 180px; }
+
+/* A screenshot shows whole, whatever its shape */
+.hmi--picture .cvr__img { object-fit: contain; }
+
+/* A video's thumbnail waits behind "Add a thumbnail" (ReviewsInput.jsx) */
+.hmi--nothumb .cvx__thumb { display: none; }

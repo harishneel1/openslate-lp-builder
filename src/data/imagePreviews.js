@@ -10,7 +10,8 @@ import { readPhoto } from '../utils/readPhoto';
 // from Cloud Storage that were uploaded before this (the demo files).
 // The real product shows the file itself, from storage.
 //
-// keepPreview(fileId, file) → Promise of true if it was kept
+// keepPreview(fileId, file, { maxSide }) → Promise of true if it was kept
+//   maxSide: smaller, when the file itself is kept too (fileBlobs.js)
 // previewOf(fileId) → a data URL to show, or null
 // ------------------------------------------------------------
 
@@ -33,10 +34,10 @@ export function previewOf(fileId) {
   return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
 }
 
-export async function keepPreview(fileId, file) {
+export async function keepPreview(fileId, file, { maxSide = MAX_SIDE } = {}) {
   if (!file || !String(file.type).startsWith('image/')) return false;
   try {
-    const url = file.size > KEEP_BYTES ? await readPhoto(file, { maxSide: MAX_SIDE, maxMb: MAX_MB }) : await asDataUrl(file);
+    const url = file.size > KEEP_BYTES || maxSide < MAX_SIDE ? await readPhoto(file, { maxSide, maxMb: MAX_MB }) : await asDataUrl(file);
     localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [fileId]: url }));
     return true;
   } catch {

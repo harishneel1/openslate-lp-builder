@@ -18,12 +18,16 @@ import { previewOf } from './imagePreviews';
 // changeHeroMedia(now, { cover, coverVideo }) → the answer after a change
 //   from CourseCover, or undefined when it isn't a video we can use
 // pageMediaOf(answers) → what the page shows, or null:
-//   { kind: 'image', src, name }
-//   { kind: 'video', embedUrl or fileId, poster, name }
+//   { kind: 'image', src, fileId, name }
+//   { kind: 'video', embedUrl or fileId, poster, posterId, name }
+//   src and poster are the small copies; the files (fileId, posterId) take
+//   over once they've loaded (HeroMedia.jsx)
 //   A file since deleted from Cloud Storage counts as none, so visitors
 //   never see an empty box.
 // ------------------------------------------------------------
 
+// Reviews keep a video or picture the same way (videoMedia, pictureMedia on
+// the review, buildPageJson.js).
 export function heroMediaOf(answers) {
   const media = answers?.heroMedia;
   return { image: media?.image ?? null, video: cleanCoverVideo(media?.video ?? null) ?? null };
@@ -44,15 +48,17 @@ export function pageMediaOf(answers) {
   const { image, video } = heroMediaOf(answers);
   const picture = image ? image.src ?? previewOf(image.fileId) : null;
 
+  const pictureId = image?.fileId && fileById(image.fileId) ? image.fileId : null;
+
   if (video?.kind === 'embed') {
     const link = readVideoLink(video.url);
     if (!link) return null;
     const own = link.provider === 'youtube' ? `https://i.ytimg.com/vi/${link.id}/hqdefault.jpg` : null;
-    return { kind: 'video', embedUrl: link.embedUrl, poster: picture ?? own, name: 'Video' };
+    return { kind: 'video', embedUrl: link.embedUrl, poster: picture ?? own, posterId: pictureId, name: 'Video' };
   }
   if (video) {
-    return fileById(video.fileId) ? { kind: 'video', fileId: video.fileId, poster: picture, name: video.name } : null;
+    return fileById(video.fileId) ? { kind: 'video', fileId: video.fileId, poster: picture, posterId: pictureId, name: video.name } : null;
   }
-  if (!image || (!image.src && !fileById(image.fileId))) return null;
-  return { kind: 'image', src: picture, name: image.name };
+  if (!image || (!image.src && !pictureId)) return null;
+  return { kind: 'image', src: picture, fileId: pictureId, name: image.name };
 }

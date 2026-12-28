@@ -134,6 +134,16 @@ function buildPricing(a) {
   };
 }
 
+// Reviews of one format (older ones have none: text)
+const reviewsOf = (a, format) =>
+  (Array.isArray(a.testimonials) ? a.testimonials : []).filter((t) => (t?.format ?? 'text') === format);
+
+// Leaves out ones without a file, or whose file was deleted from Cloud Storage
+const mediaReviews = (a, format) =>
+  reviewsOf(a, format)
+    .map((t) => ({ name: text(t.name), media: pageMediaOf({ heroMedia: t[`${format}Media`] }) }))
+    .filter((t) => t.media && (format === 'picture' ? t.media.kind === 'image' : t.media.kind === 'video' && t.name));
+
 export function buildPageJson(a, themeId = null) {
   const event = buildEvent(a);
   const pricing = buildPricing(a);
@@ -200,7 +210,10 @@ export function buildPageJson(a, themeId = null) {
 
     testimonials: {
       title: 'Here’s What People Have to Say',
-      items: cleanItems(a.testimonials, 'quote', ['quote', 'name', 'from', 'before', 'after', 'photo', 'source']),
+      // Text ones; then the videos and pictures, each { name, media }
+      items: cleanItems(reviewsOf(a, 'text'), 'quote', ['quote', 'name', 'from', 'before', 'after', 'photo', 'source']),
+      videos: mediaReviews(a, 'video'),
+      pictures: mediaReviews(a, 'picture'),
     },
 
     // "Join Live and Get These Bonuses" (section headings are Title Case)

@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Play } from 'lucide-react';
-import { loadBlob } from '../../data/fileBlobs';
+import useStoredFile from '../../utils/useStoredFile';
 
 // ------------------------------------------------------------
-// The picture or video in the landing page's hero (SimpleDesign.jsx), 16:9.
+// Pictures and videos on the landing page (SimpleDesign.jsx): the one in the
+// hero (HeroMedia), and the ones in the reviews (ReviewMedia.jsx).
 // media: from pageMediaOf (data/heroMedia.js)
 //   A picture just shows. A video shows its thumbnail (an uploaded one
 //   without a thumbnail, its first moment) with a ▶, and plays right there.
-// Prototype: an uploaded video plays only in the browser it was uploaded
-// in (fileBlobs.js). The demo files in Cloud Storage have no real file
-// behind them, so a picture shows its name and a video says it can't play.
-// children: anything laid over it (edit mode's button)
+// Prototype: an uploaded file shows only in the browser it was uploaded in
+// (fileBlobs.js). The demo files in Cloud Storage have no real file behind
+// them, so a picture shows its name and a video says it can't play.
 // ------------------------------------------------------------
+
+// children: anything laid over it (edit mode's button)
 export default function HeroMedia({ media, children }) {
   return (
     <div className="hero-media">
@@ -21,14 +23,20 @@ export default function HeroMedia({ media, children }) {
   );
 }
 
-function Picture({ media }) {
-  return media.src ? <img src={media.src} alt="" /> : <span className="hero-media-note">{media.name}</span>;
+// The file itself once it's loaded; until then the small copy, if there's one
+export function Picture({ media, alt = '' }) {
+  const file = useStoredFile(media.fileId);
+  const src = file ?? media.src;
+  return src ? <img src={src} alt={alt} /> : <span className="hero-media-note">{media.name}</span>;
 }
 
-function Video({ media }) {
+export function Video({ media, title = 'Webinar video' }) {
   const [playing, setPlaying] = useState(false);
   const [broken, setBroken] = useState(false);
-  const file = useVideoFile(media.fileId);
+  const [upright, setUpright] = useState(false); // filmed upright: shown whole, not cropped to 16:9
+  const file = useStoredFile(media.fileId);
+  const ownPoster = useStoredFile(media.posterId);
+  const poster = ownPoster ?? media.poster;
   const player = useRef(null);
 
   const play = () => {
@@ -40,7 +48,7 @@ function Video({ media }) {
     return (
       <iframe
         src={`${media.embedUrl}${media.embedUrl.includes('?') ? '&' : '?'}autoplay=1`}
-        title="Webinar video"
+        title={title}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
@@ -59,20 +67,21 @@ function Video({ media }) {
       {file && !broken ? (
         <video
           ref={player}
-          className={playing ? 'hero-media-playing' : undefined}
+          className={playing || upright ? 'hero-media-playing' : undefined}
           // #t: without a thumbnail, the first moment shows instead of a blank box
-          src={media.poster ? file : `${file}#t=0.1`}
-          poster={media.poster ?? undefined}
+          src={poster ? file : `${file}#t=0.1`}
+          poster={poster ?? undefined}
           controls={playing}
           playsInline
           preload="metadata"
+          onLoadedMetadata={(e) => setUpright(!poster && e.currentTarget.videoHeight > e.currentTarget.videoWidth)}
           onError={() => setBroken(true)}
         />
       ) : (
-        media.poster && <img src={media.poster} alt="" />
+        poster && <img src={poster} alt="" />
       )}
       {!playing && (
-        <button type="button" className="hero-media-play" aria-label="Play the video" onClick={play}>
+        <button type="button" className="hero-media-play" aria-label={`Play: ${title}`} onClick={play}>
           <span>
             <Play size={28} fill="currentColor" aria-hidden="true" />
           </span>
@@ -80,24 +89,4 @@ function Video({ media }) {
       )}
     </>
   );
-}
-
-// An uploaded video's address in this browser, or null
-function useVideoFile(fileId) {
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    if (!fileId) return undefined;
-    let gone = false;
-    let made = null;
-    loadBlob(String(fileId).replace(/^file:/, '')).then((blob) => {
-      if (gone || !blob) return;
-      made = URL.createObjectURL(blob);
-      setUrl(made);
-    });
-    return () => {
-      gone = true;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [fileId]);
-  return url;
 }

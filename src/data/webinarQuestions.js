@@ -1,5 +1,6 @@
 import { getTurnaroundPairs } from './mockSuggestions';
 import { splitStats } from './hostStats';
+import { reviewCounts } from './reviews';
 import { urgencyOf, seatLimitOf, DEFAULT_SEAT_LIMIT, MIN_SEAT_LIMIT } from './urgency';
 // ------------------------------------------------------------
 // Sections of an opinionated webinar landing page, in order.
@@ -79,15 +80,6 @@ const pairsHint = (n, min, noun, pairs) => {
 };
 const oddNote = (noun, pairs) =>
   `Add 1 more or remove 1. ${noun[0].toUpperCase()}${noun.slice(1)}s show in pairs${pairs ? ` (${pairs})` : ''}.`;
-
-// Reviews: how many have anything typed (started) and how many have
-// both a name and what they said (done)
-const reviewCounts = (list) => {
-  const items = Array.isArray(list) ? list : [];
-  const has = (v) => String(v ?? '').trim() !== '';
-  const started = items.filter((t) => has(t?.name) || has(t?.quote) || has(t?.before) || has(t?.after) || has(t?.photo));
-  return { started: started.length, done: started.filter((t) => has(t.name) && has(t.quote)).length };
-};
 
 export const webinarQuestions = [
   // ---------- About you (context for AI + theme picks) ----------
@@ -578,41 +570,33 @@ export const webinarQuestions = [
     mainField: 'quote',
     type: 'items',
     question: 'Add your reviews',
-    helper: 'Add at least 2 real reviews from Google, WhatsApp or Instagram.',
-    addLabel: 'Add a review',
-    groupLink: 'Add their before → after (recommended)',
-    itemLabel: 'Review', // cards read "Review 1", "Review 2"
-       itemFields: [
-      { id: 'name', label: 'Name', example: 'Priya R.', besidePicture: true },
+    helper: 'Add at least 2 reviews. The more, the better.',
+    // One button, then Text, Video or Picture, then only that kind's boxes
+    // (ReviewsInput)
+    oneAtATime: true,
+    itemFields: [
+      { id: 'name', label: 'Name', example: 'Priya R.' },
       // No longer asked; older reviews keep it, and the page shows it when there's no before → now
       { id: 'from', label: 'Who they are', hidden: true },
       { id: 'quote', label: 'What they said', example: 'Within a month of moving the tijori, things felt calmer at home' },
-      // Optional "before → now" line under their name, behind groupLink
-      { id: 'before', label: 'Before', example: 'Money never stayed', maxLength: 40, group: 'change', focusPart: 'change' },
-      { id: 'after', label: 'Now', example: 'Saving every month', maxLength: 40, group: 'change', focusPart: 'change' },
+      // Optional "before → now" line under their name
+      { id: 'before', label: 'Before', example: 'Money never stayed', maxLength: 40, focusPart: 'change' },
+      { id: 'after', label: 'Now', example: 'Saving every month', maxLength: 40, focusPart: 'change' },
       { id: 'photo', label: 'Photo', type: 'image' },
     ],
-    // At least 2, and always an even number so the cards line up in pairs
-    // on the page. A review counts once it has a name and what they said.
-    startItems: 2,
+    // At least 2 of any kind; the page lays out any number (Reviews, SimpleDesign.jsx)
     minItems: 2,
-    maxItems: 6,
+    maxItems: 12,
     suggest: false, // never generate reviews: they must be real
     required: true,
     isComplete: (a) => {
       const r = reviewCounts(a.testimonials);
-      return r.started === r.done && r.done >= 2 && r.done % 2 === 0;
+      return !r.needs && r.done >= 2;
     },
     nextHint: (a) => {
       const r = reviewCounts(a.testimonials);
-      if (r.started > r.done) return 'Add a name and what they said to each review';
-      return pairsHint(r.done, 2, 'review');
-    },
-    listNote: (list) => {
-      const r = reviewCounts(list);
-      return r.started === r.done && r.done >= 2 && r.done % 2 === 1
-        ? oddNote('review')
-        : null;
+      if (r.needs) return `Finish or remove the review that still needs ${r.needs}`;
+      return r.done ? 'Add 1 more review to continue' : 'Add 2 reviews to continue';
     },
   },
 

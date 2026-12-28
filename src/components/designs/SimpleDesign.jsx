@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ImagePlus, Pencil } from 'lucide-react';
 import HeroMedia from './HeroMedia';
+import { PictureReview, ReviewZoom, VideoReview } from './ReviewMedia';
 import './SimpleDesign.css';
 import { loadThemeFont } from '../../data/themes';
 import { initials } from '../../utils/initials';
@@ -501,11 +502,48 @@ function Teacher({ instructor, edit }) {
   );
 }
 
+// How many reviews go in a row, so none is ever left alone in the last one:
+// 2 or 4 in twos, otherwise threes, with the last row centred (7 is 3 + 2 + 2)
+const rowsOf = (n) => {
+  if (n === 1) return 'tz-list--one';
+  if (n === 2 || n === 4) return '';
+  return n % 3 === 1 ? 'tz-list--threes tz-list--twos-last' : 'tz-list--threes';
+};
+
+// A long review is cut (.tz-words), with a button for the rest, so it
+// doesn't stretch its whole row
+function Quote({ text }) {
+  const ref = useRef(null);
+  const [long, setLong] = useState(false);
+  const [all, setAll] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (all || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 2);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, all]);
+  return (
+    <div className="tz-quote">
+      <p ref={ref} className={all ? undefined : 'tz-words'}>{`“${text}”`}</p>
+      {long && (
+        <button type="button" className="tz-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Read less' : 'Read more'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ---------- Reviews: centred cards, photo, name, before → now, quote ----------
 // Each card fades and slides up once it's well into the screen, then stays
 function Reviews({ testimonials, edit }) {
   const listRef = useRef(null);
-  const count = testimonials.items.length;
+  const [zoomed, setZoomed] = useState(null); // the screenshot open larger
+  const { items, videos, pictures } = testimonials;
+  const count = items.length + videos.length + pictures.length;
   const editing = Boolean(edit); // nothing moves in edit mode
   useLayoutEffect(() => {
     const cards = [...(listRef.current?.children ?? [])];
@@ -537,15 +575,19 @@ function Reviews({ testimonials, edit }) {
     };
   }, [count, editing]);
 
-  if (!testimonials.items.length) return null;
+  if (!count) return null;
   return (
     <section className="testimonials-section band band-soft band-pattern">
       <EditSpot edit={edit} id="testimonials" className="lp-edit--band" />
       <div className="section-header">
         <h2 className="section-title">{testimonials.title}</h2>
       </div>
-      <div className="tz-list" ref={listRef}>
-        {testimonials.items.map((t, i) => (
+      {/* Videos first, then text, then screenshots, so each kind keeps together */}
+      <div className={`tz-list ${rowsOf(count)}`} ref={listRef}>
+        {videos.map((v, i) => (
+          <VideoReview key={`v${i}`} review={v} />
+        ))}
+        {items.map((t, i) => (
           <article key={i} className="tz-card">
             {t.photo ? (
               <img className="tz-avatar" src={t.photo} alt="" />
@@ -563,10 +605,14 @@ function Reviews({ testimonials, edit }) {
             ) : (
               t.from && <p className="tz-change">{t.from}</p>
             )}
-            <p className="tz-quote">{`“${t.quote}”`}</p>
+            <Quote text={t.quote} />
           </article>
         ))}
+        {pictures.map((p, i) => (
+          <PictureReview key={`p${i}`} review={p} onZoom={() => setZoomed(p)} />
+        ))}
       </div>
+      {zoomed && <ReviewZoom review={zoomed} onClose={() => setZoomed(null)} />}
     </section>
   );
 }

@@ -36,8 +36,9 @@ const focusAtEnd = (id) => {
 // Clicking it opens a small menu: upload a photo, use the Google icon, remove.
 // photo: data URL for now; the real app should upload it and save the link.
 // source: 'google' when they chose the Google icon, otherwise ''.
-export function ItemPicture({ name, photo, source, onChange }) {
-  const [open, setOpen] = useState(false);
+// startOpen: opens with the menu showing (ReviewsInput's "Add their photo").
+export function ItemPicture({ name, photo, source, startOpen = false, onChange }) {
+  const [open, setOpen] = useState(startOpen);
   const [error, setError] = useState('');
   const wrapRef = useRef(null);
   const inputRef = useRef(null);

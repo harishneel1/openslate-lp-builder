@@ -5,6 +5,7 @@ import { EXAMPLE_FOCUS_EVENT } from '../data/referenceAnnotations';
 import './QuestionInput.css';
 import SuggestionPicker from './SuggestionPicker';
 import ItemsInput from './ItemsInput';
+import ReviewsInput from './ReviewsInput';
 import NumbersField from './NumbersField';
 import TidyTextField from './TidyTextField';
 import { defaultCtaLabel } from '../data/webinarQuestions';
@@ -658,7 +659,7 @@ export default function QuestionInput(props) {
     case 'group':
       return <GroupInput {...props} />;
     case 'items':
-      return <ItemsInput {...props} />;
+      return props.question.oneAtATime ? <ReviewsInput {...props} /> : <ItemsInput {...props} />;
     case 'ramble':
       return <RambleInput {...props} />;  
     case 'headlinePair':
