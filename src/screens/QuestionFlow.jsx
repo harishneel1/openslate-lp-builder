@@ -5,7 +5,7 @@ import './QuestionFlow.css';
 import { SHOW_MISSING_EVENT } from '../components/NumbersField';
 
 // Grows as we build each input type
-const SUPPORTED_TYPES = ['text', 'textarea', 'choice', 'sentence', 'group', 'items', 'number', 'ramble', 'headlinePair', 'handle', 'offerType', 'callDetails', 'priceDiscount', 'callAbout', 'weeklyHours', 'serviceSummary', 'calendar', 'callQuestions', 'trackRecord', 'testimonials', 'urgency'];
+const SUPPORTED_TYPES = ['text', 'textarea', 'choice', 'sentence', 'group', 'items', 'number', 'ramble', 'headlinePair', 'handle', 'offerType', 'callDetails', 'priceDiscount', 'callAbout', 'weeklyHours', 'serviceSummary', 'calendar', 'callQuestions', 'trackRecord', 'testimonials', 'urgency', 'heroMedia'];
 
 // Screens that move on with their own button (Use this and continue), so Next is hidden
 const OWN_NEXT_TYPES = ['ramble'];
@@ -90,9 +90,14 @@ export default function QuestionFlow({
   const typed = String(value ?? '').trim();
   const error = question.validate && typed ? question.validate(typed) : null;
 
+  // Why they can't move on yet although the answer is fine (a file still
+  // uploading), in words for the Next hint, or null. Told by the input.
+  const [busy, setBusy] = useState(null);
+
   // Sentence questions need every blank filled; groups need every required field
   // isComplete(answers): a screen's own rule for when it's done (e.g. price only if paid)
   const canContinue =
+    !busy &&
     !error &&
     (question.isComplete ? question.isComplete(answers) :
     !question.required ||
@@ -188,6 +193,7 @@ export default function QuestionFlow({
   // Shown on hover while Next is disabled. A question can set its own with `nextHint`:
   // a string, or a function of the answers when it depends on what's missing.
   const nextHint =
+    busy ??
     error ??
     (typeof question.nextHint === 'function' ? question.nextHint(answers) : question.nextHint) ??
     (question.type === 'items'
@@ -206,7 +212,7 @@ export default function QuestionFlow({
     ? question.nextLabel
     : isLast
     ? finishLabel
-    : !question.required && isEmptyAnswer
+    : !question.required && isEmptyAnswer && !busy
       ? 'Skip'
       : 'Next';
 
@@ -283,6 +289,7 @@ export default function QuestionFlow({
             error={error}
             onChange={(v, id = question.id) => onAnswer(id, v)}
             onSubmit={goNext}
+            onBusy={setBusy}
           />
           {/* footnote: a word in the title explained, under the answer (the asterisk jumps here) */}
           {question.footnote && (

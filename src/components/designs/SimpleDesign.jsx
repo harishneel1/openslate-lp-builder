@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { ImagePlus, Pencil } from 'lucide-react';
+import HeroMedia from './HeroMedia';
 import './SimpleDesign.css';
 import { loadThemeFont } from '../../data/themes';
 import { initials } from '../../utils/initials';
@@ -48,6 +49,7 @@ function useFonts(theme) {
 // edit: { active: the open screen's id or null, onPick(id) }, or null
 const EDIT_LABELS = {
   headline: 'headline',
+  heroMedia: 'picture',
   eventDetails: 'event details',
   pricing: 'price and button',
   painPoints: 'problems',
@@ -60,7 +62,7 @@ const EDIT_LABELS = {
   urgency: 'seats and pop-ups',
 };
 
-function EditSpot({ edit, id, className = '' }) {
+function EditSpot({ edit, id, className = '', label = EDIT_LABELS[id] }) {
   if (!edit) return null;
   const on = edit.active === id;
   return (
@@ -68,12 +70,12 @@ function EditSpot({ edit, id, className = '' }) {
       type="button"
       className={`lp-edit ${on ? 'lp-edit--on' : ''} ${className}`}
       data-edit={id}
-      aria-label={`Edit ${EDIT_LABELS[id]}`}
+      aria-label={`Edit ${label}`}
       aria-pressed={on}
       onClick={() => edit.onPick(id)}
     >
       <span className="lp-edit__label" aria-hidden="true">
-        <Pencil size={13} /> {on ? 'Editing' : 'Edit'} {EDIT_LABELS[id]}
+        <Pencil size={13} /> {on ? 'Editing' : 'Edit'} {label}
       </span>
     </button>
   );
@@ -219,21 +221,57 @@ function TopBar({ urgency, event, seats, edit }) {
 // ---------- Hero ----------
 // ctaRef: the button and the line under it (the bottom bar shows once they've
 // scrolled away). buttonRef: the button itself (the pop-up keeps clear of it).
+// With a picture or video (hero.media): the headline runs across the top,
+// the details sit on the left and the picture on the right (hero--media in
+// SimpleDesign.css). Without one, everything is centred.
+// A headline longer than about two lines there is set a little smaller.
+const titleFit = (title) => Math.max(0.7, Math.min(1, 82 / title.length));
+
 function Hero({ hero, event, pricing, signupHref, ctaRef, buttonRef, edit }) {
   return (
-    <section className="hero">
+    <section className={hero.media ? 'hero hero--media' : 'hero'}>
       <div className="hero-content">
         {hero.eyebrow && (
           <div className="hero-badges-container">
             <div className="hero-badge">{hero.eyebrow}</div>
           </div>
         )}
-        {/* One block in edit mode: the headline and the line under it */}
-        <div className="lp-hero-text">
-          <h1 className="hero-title">{withHighlight(hero.title, hero.highlight, 'gradient-text')}</h1>
-          {hero.subtitle && <p className="hero-subtitle">{hero.subtitle}</p>}
-          <EditSpot edit={edit} id="headline" />
-        </div>
+        {hero.media ? (
+          <>
+            {/* The headline and the line under it are apart here, so edit mode has a button on each */}
+            <div className="lp-hero-text lp-hero-text--title">
+              <h1 className="hero-title" style={{ '--title-fit': titleFit(hero.title) }}>
+                {withHighlight(hero.title, hero.highlight, 'gradient-text')}
+              </h1>
+              <EditSpot edit={edit} id="headline" />
+            </div>
+            <HeroMedia media={hero.media}>
+              <EditSpot edit={edit} id="heroMedia" />
+            </HeroMedia>
+            {hero.subtitle && (
+              <div className="lp-hero-text">
+                <p className="hero-subtitle">{hero.subtitle}</p>
+                <EditSpot edit={edit} id="headline" label="subheadline" />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* One block in edit mode: the headline and the line under it */}
+            <div className="lp-hero-text">
+              <h1 className="hero-title">{withHighlight(hero.title, hero.highlight, 'gradient-text')}</h1>
+              {hero.subtitle && <p className="hero-subtitle">{hero.subtitle}</p>}
+              <EditSpot edit={edit} id="headline" />
+            </div>
+            {/* It's optional, so edit mode gives it a place while there's none. Visitors never see this. */}
+            {edit && (
+              <div className="lp-edit-media">
+                <ImagePlus size={18} aria-hidden="true" /> Add a picture
+                <EditSpot edit={edit} id="heroMedia" />
+              </div>
+            )}
+          </>
+        )}
 
         <DetailChips
           chips={[

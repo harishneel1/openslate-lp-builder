@@ -8,13 +8,15 @@
 // made-up coach as mockProfile.js). Two versions:
 //   free  a 60-minute live session, free to join
 //   paid  a 90-minute hands-on workshop at ₹499 (₹999 before the
-//         discount), with a money-back guarantee
+//         discount), with a money-back guarantee, and a picture at the
+//         top of its page (the free one has none, to show both looks)
 //
 // sampleWebinarAnswers(paid, now) → the answers, as the flows save them
 // (flat, items with ids, a date 7 days from now at 7:00 pm IST)
 // ------------------------------------------------------------
 
 import { GROUP_OPTIONS } from './thankYouQuestions';
+import { exampleHeroPicture } from './exampleHero';
 
 let counter = 0;
 const newId = () => `item-${Date.now()}-${counter++}`;
@@ -126,6 +128,7 @@ export function sampleWebinarAnswers(paid, now = Date.now()) {
     ...SHARED,
     headline: 'The AI at Work Workshop: Save 5 Hours a Week',
     subheadline: 'A 90-minute hands-on workshop. Build your own prompt library on your real work, live with me.',
+    heroMedia: { image: exampleHeroPicture, video: null },
     date,
     duration: '90 min',
     pricing: 'Paid',

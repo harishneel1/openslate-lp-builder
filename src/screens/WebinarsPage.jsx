@@ -95,6 +95,8 @@ import './WebinarsPage.css';
 // onPreview() (just before a preview tab opens: App saves first),
 // onCreateSample(paid) (Prototype controls: makes a complete webinar,
 // returns it or null; App.jsx)
+// onSkipAbout() (Prototype controls: opens a new webinar on the landing
+// page steps, with the first 7 questions answered)
 // ------------------------------------------------------------
 
 const TYPE = funnelTypes.find((t) => t.id === 'webinar');
@@ -117,7 +119,7 @@ function useSignupsTick() {
   return tick;
 }
 
-export default function WebinarsPage({ webinars = [], onCreate, onOpen, onOpenOverview = onOpen, onDelete, onRunAgain, onPreview, onCreateSample }) {
+export default function WebinarsPage({ webinars = [], onCreate, onOpen, onOpenOverview = onOpen, onDelete, onRunAgain, onPreview, onCreateSample, onSkipAbout }) {
   const [deleting, setDeleting] = useState(null); // { ids, name, dates, live } while the pop-up asks
   const [said, setSaid] = useState(''); // for screen readers: what just changed
   const [sharing, setSharing] = useState(null); // the webinar (the date its row shows) while Share is open
@@ -256,6 +258,7 @@ export default function WebinarsPage({ webinars = [], onCreate, onOpen, onOpenOv
 
       {onCreateSample && (
         <WebinarTestControls
+          onSkipAbout={onSkipAbout}
           onCreate={(paid) => {
             const made = onCreateSample(paid);
             if (made) setSaid(`${funnelName(made, TYPE)} created, with its contract.`);
@@ -471,9 +474,11 @@ export function MeetingButton({ state, href, name, liveLabel = 'Live now' }) {
 // createSampleWebinar; answers in data/exampleWebinar.js), 7 days from
 // today at 7:00 pm IST, so sign-up, payment and the webinar's page can
 // be tried straight away.
+// Skip the first 7 questions opens a new webinar on the first landing page
+// step (Headline), with everything before it answered.
 const OPEN_KEY = 'pagebuilder:webinars-controls-open';
 
-function WebinarTestControls({ onCreate }) {
+function WebinarTestControls({ onCreate, onSkipAbout }) {
   const [open, setOpen] = useState(() => {
     try {
       return sessionStorage.getItem(OPEN_KEY) === '1';
@@ -523,6 +528,15 @@ function WebinarTestControls({ onCreate }) {
                     ? `Created “${result.name}”, published with its contract.`
                     : 'A published webinar 7 days from today at 7:00 pm IST: landing, sign-up and thank you pages done, and its own contract (free, or ₹499 with ₹999 crossed out).'}
               </p>
+            </div>
+          </div>
+          <div className="proto__row">
+            <span className="proto__label">New webinar</span>
+            <div className="proto__controls">
+              <button type="button" className="proto__btn" onClick={onSkipAbout}>
+                Skip the first 7 questions
+              </button>
+              <p className="proto__note">Fills them in with sample answers and opens the first landing page step, Headline.</p>
             </div>
           </div>
         </div>

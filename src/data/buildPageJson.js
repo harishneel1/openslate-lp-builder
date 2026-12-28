@@ -1,6 +1,7 @@
 import { urgencyOf } from './urgency';
 import { defaultCtaLabel } from './webinarQuestions';
 import { numbersOf, qualificationsOf } from './hostStats';
+import { pageMediaOf } from './heroMedia';
 import { highlightRange, keepBold } from '../utils/highlight';
 
 // ------------------------------------------------------------
@@ -153,6 +154,8 @@ export function buildPageJson(a, themeId = null) {
       // The phrase they marked, only while it's still in the headline
       highlight: highlightRange(text(a.headline), a.headlineHighlight) ? text(a.headlineHighlight) : null,
       subtitle: text(a.subheadline),
+      // Their picture or video, or null (data/heroMedia.js)
+      media: pageMediaOf(a),
       // duration, language and format all show as chips at the top
       details: [a.duration, a.language, a.format].map(text).filter(Boolean),
     },

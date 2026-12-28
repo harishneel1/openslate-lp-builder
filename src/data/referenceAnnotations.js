@@ -12,6 +12,8 @@
 //        for parts of the hero, so the bubble sits below the hero (at the
 //        start of "What you'll learn") instead of covering it. Without
 //        it, the bubble sits just under the box.
+// labelBelow: the pill goes under the box instead of above it.
+// image: another screenshot, for a part this example page doesn't have.
 // Keys match question ids in webinarQuestions.js.
 // finalCta is auto, so it has no entry.
 // Measured on Sudharsan's herbal page, cropped to 1501 × 8000
@@ -27,6 +29,13 @@ export const referenceImage = {
   // aspect ratio of the screenshot, for layout before it loads
   width: 1501,
   height: 8000,
+};
+
+// The same page with a picture beside its details: the top 3000px, 1501 wide
+const pictureImage = {
+  src: '/reference/webinar-example-picture.jpg',
+  width: 1501,
+  height: 3000,
 };
 
 export const referenceAnnotations = {
@@ -50,6 +59,13 @@ export const referenceAnnotations = {
         tip: 'It gives a reason to believe the headline. Keep it to two lines.',
       },
     },
+  },
+  heroMedia: {
+    image: pictureImage,
+    box: { x: 50.75, y: 12.53, w: 39.22, h: 11.04 },
+    label: 'This is your picture',
+    labelBelow: true, // above it is the headline
+    tip: 'It shows what your webinar is about before they read a word.',
   },
   eventDetails: {
     box: { x: 22.71, y: 7.62, w: 54.63, h: 0.94 },

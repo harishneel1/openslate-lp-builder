@@ -11,6 +11,7 @@ import { defaultCtaLabel } from '../data/webinarQuestions';
 import { readPhoto } from '../utils/readPhoto';
 import RambleInput from './RambleInput';
 import HeadlinePicker from './HeadlinePicker';
+import HeroMediaInput from './HeroMediaInput';
 import HandleInput from './HandleInput';
 import OfferTypeInput from './OfferTypeInput';
 import CallDetailsInput, { PriceWithDiscount } from './CallDetailsInput';
@@ -662,6 +663,9 @@ export default function QuestionInput(props) {
       return <RambleInput {...props} />;  
     case 'headlinePair':
       return <HeadlinePicker {...props} />;
+    // An optional picture or video (webinar landing page)
+    case 'heroMedia':
+      return <HeroMediaInput {...props} />;
     case 'handle':
       return <HandleInput {...props} />;
     case 'trackRecord':

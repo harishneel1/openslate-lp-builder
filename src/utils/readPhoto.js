@@ -9,12 +9,13 @@ const QUALITY = 0.85;  // JPEG quality
 
 // Throws an Error with a message that's safe to show the creator.
 // maxSide: longest side after shrinking (bigger for a contract's cover)
-export async function readPhoto(file, { maxSide = MAX_SIDE } = {}) {
+// maxMb: largest file we accept (bigger for Cloud Storage's pictures)
+export async function readPhoto(file, { maxSide = MAX_SIDE, maxMb = MAX_MB } = {}) {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose an image file (JPG or PNG).');
   }
-  if (file.size > MAX_MB * 1024 * 1024) {
-    throw new Error(`That photo is over ${MAX_MB} MB. Please choose a smaller one.`);
+  if (file.size > maxMb * 1024 * 1024) {
+    throw new Error(`That photo is over ${maxMb} MB. Please choose a smaller one.`);
   }
 
   const img = await loadImage(file);

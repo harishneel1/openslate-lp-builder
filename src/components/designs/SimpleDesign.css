@@ -1795,6 +1795,159 @@
   background: var(--accent-color);
 }
 
+/* ---------- Hero with a picture or video ----------
+   Wide: the headline across the top, the details on the left, the picture on
+   the right. Tablet and phone: one centred column, the picture under the
+   headline. */
+.lp .hero-media {
+  position: relative;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto 28px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-panel-lg);
+  background: var(--placeholder);
+  box-shadow: 0 16px 40px rgba(var(--shadow-rgb), 0.2);
+  animation: lp-fadeInUp 0.8s ease 0.2s both;
+}
+
+.lp .hero-media img,
+.lp .hero-media video,
+.lp .hero-media iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+
+/* Playing: the whole picture, whatever its shape */
+.lp .hero-media .hero-media-playing {
+  object-fit: contain;
+  background: #000;
+}
+
+.lp .hero-media-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  color: var(--accent-color);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.lp .hero-media-play span {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding-left: 4px; /* the triangle looks centred */
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.lp .hero-media-play:hover span { transform: scale(1.06); }
+
+.lp .hero-media-play:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
+.lp .hero-media-note {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 16px;
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+@container lp (min-width: 1000px) {
+  .lp .hero--media { padding: 40px 0 64px; }
+
+  .lp .hero--media .hero-content {
+    max-width: 1200px;
+    display: grid;
+    /* The picture runs from the top of the paragraph to the bottom of the button */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.17fr);
+    column-gap: 56px;
+    align-items: start;
+    text-align: left;
+  }
+
+  .lp .hero--media .hero-content > * { grid-column: 1; }
+
+  .lp .hero--media .hero-content > .hero-badges-container,
+  .lp .hero--media .hero-content > .lp-hero-text--title {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  /* Sized off the content's width (the page less its 40px sides), so two full lines line up with the columns
+     below. --title-fit: smaller for a long headline (SimpleDesign.jsx) */
+  .lp .hero--media .hero-title {
+    font-size: calc(min((100cqw - 80px) * 0.0503, 3.773rem) * var(--title-fit, 1));
+    line-height: 1.12;
+    margin: 0 -12px 40px; /* a little slack, so a line that just fills the row stays on it */
+  }
+
+  .lp .hero--media .hero-content > .hero-media {
+    grid-column: 2;
+    grid-row: 3 / span 3;
+    align-self: center;
+    max-width: none;
+    margin: 0;
+  }
+
+  .lp .hero--media .hero-subtitle {
+    font-size: 1.125rem;
+    line-height: 1.65;
+    margin: -6px 0 26px; /* its capitals line up with the picture's top edge */
+  }
+
+  .lp .hero--media .event-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: none;
+    margin: 0 0 26px;
+  }
+
+  .lp .hero--media .event-details .final-cta-detail { grid-template-columns: auto 1fr; }
+  .lp .hero--media .hero-cta-section { text-align: center; }
+  .lp .hero--media .hero-cta-button { width: 100%; justify-content: center; }
+}
+
+@container lp (min-width: 1200px) {
+  .lp .hero--media .hero-content > .hero-media { align-self: start; }
+}
+
+@container lp (min-width: 1280px) {
+  .lp .hero--media .hero-content { grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); }
+}
+
+@container lp (max-width: 768px) {
+  .lp .hero--media { padding-top: 24px; }
+  .lp .hero--media .hero-badges-container { margin-bottom: 14px; }
+  .lp .hero--media .hero-title { margin-bottom: 18px; }
+  .lp .hero-media { margin-bottom: 18px; }
+  .lp .hero--media .hero-subtitle { margin-bottom: 20px; line-height: 1.55; }
+  .lp .hero--media .event-details { margin-bottom: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp .hero-media { animation: none; }
+}
+
 /* ---------- Edit mode ----------
    A button over each block that has a setup screen (EditSpot). At rest a
    faint dashed line says "this can be changed"; hover and focus fill it in. */
@@ -1809,6 +1962,7 @@
 .lp--editing .hero-badge,
 .lp--editing .hero-title,
 .lp--editing .hero-subtitle,
+.lp--editing .hero-media,
 .lp--editing .hero-cta-section,
 .lp--editing .live-indicator {
   animation: none;
@@ -1829,6 +1983,38 @@
 }
 
 .lp .event-details .lp-edit { inset: -10px; }
+
+/* The picture clips what's outside it, so its outline and label sit inside */
+.lp .hero-media .lp-edit {
+  inset: 0;
+  border-radius: inherit;
+}
+
+.lp .hero .hero-media .lp-edit__label {
+  top: 12px;
+  right: 12px;
+  transform: none;
+}
+
+/* No picture or video yet: a slim box to add one, in edit mode only */
+.lp .lp-edit-media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 340px;
+  margin: 0 auto 32px;
+  padding: 12px 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--accent-color);
+  background: var(--tint);
+  border-radius: 12px;
+}
+
+.lp .lp-edit-media .lp-edit { inset: 0; }
+.lp .lp-edit-media .lp-edit__label { display: none; } /* the box says it */
 
 /* Whole sections: the full width of the page, just inside its edges */
 .lp .lp-edit--band {

@@ -1,0 +1,21 @@
+/* The colours CourseCover takes from the Courses page (.crs) */
+.hmi {
+  margin-top: 24px;
+  --crs-ink: #141414;
+  --crs-ink-2: #55555b;
+  --crs-ink-3: #7a7a80;
+  --crs-line: #ececee;
+  --crs-orange-ink: #b4520c;
+  --crs-danger: #c62828;
+}
+
+.hmi .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hmi .cst__cover { margin-top: 0; }

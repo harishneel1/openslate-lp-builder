@@ -503,6 +503,22 @@ function App() {
     return webinar;
   };
 
+  // Skip the first 7 questions (the same Prototype controls): a new webinar
+  // with the About you answers filled in from the sample, open on the first
+  // landing page step. Everything after that is left to fill in.
+  const startAtLanding = () => {
+    const sample = sampleWebinarAnswers(false);
+    const answers = {};
+    aboutQuestions.forEach((q) => {
+      answers[q.id] = sample[q.id];
+      // What they'd have written before it was tidied up
+      if (q.type === 'ramble') answers[`${q.id}Raw`] = sample[q.id];
+    });
+    const created = { ...createFunnel('webinar'), answers, step: 'landing' };
+    setFunnels((prev) => [created, ...prev]);
+    setOpenId(created.id);
+  };
+
   // Demo only: one ended session gets a ready recording, so the Recording
   // tab can be seen without running a meeting (data/recordings.js).
   // Remove for production.
@@ -714,6 +730,7 @@ function App() {
           onPreview={saveNow}
           // Prototype controls: a complete free or paid webinar in one click
           onCreateSample={createSampleWebinar}
+          onSkipAbout={startAtLanding}
         />
       );
     }

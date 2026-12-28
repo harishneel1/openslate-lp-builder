@@ -1,11 +1,13 @@
+import { readPhoto } from '../utils/readPhoto';
+
 // ------------------------------------------------------------
 // Prototype only: pictures of images the coach uploads (a course's cover),
 // so they can be seen. The prototype keeps no files, only their names
 // (cloudStorage.js), so a small copy of each uploaded image is kept in
 // this browser, by its Cloud Storage id, for every tab to show.
-// Images over MAX_BYTES aren't kept (the browser's room is small): they
-// show as a placeholder, as do images picked from Cloud Storage that were
-// uploaded before this (the demo files).
+// Images over KEEP_BYTES are shrunk first (the browser's room is small).
+// One that still can't be kept shows as a placeholder, as do images picked
+// from Cloud Storage that were uploaded before this (the demo files).
 // The real product shows the file itself, from storage.
 //
 // keepPreview(fileId, file) → Promise of true if it was kept
@@ -13,7 +15,9 @@
 // ------------------------------------------------------------
 
 const KEY = 'pagebuilder:image-previews';
-const MAX_BYTES = 1.5 * 1024 * 1024;
+const KEEP_BYTES = 300 * 1024; // kept as it is up to here
+const MAX_SIDE = 1280; // longest side of a shrunk one: sharp in the landing page's hero
+const MAX_MB = 50; // bigger than this isn't opened at all
 
 function readAll() {
   try {
@@ -29,19 +33,22 @@ export function previewOf(fileId) {
   return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
 }
 
-export function keepPreview(fileId, file) {
-  if (!file || file.size > MAX_BYTES || !String(file.type).startsWith('image/')) return Promise.resolve(false);
-  return new Promise((resolve) => {
+export async function keepPreview(fileId, file) {
+  if (!file || !String(file.type).startsWith('image/')) return false;
+  try {
+    const url = file.size > KEEP_BYTES ? await readPhoto(file, { maxSide: MAX_SIDE, maxMb: MAX_MB }) : await asDataUrl(file);
+    localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [fileId]: url }));
+    return true;
+  } catch {
+    return false; // no room, or not a picture we can read: it shows as a placeholder
+  }
+}
+
+function asDataUrl(file) {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [fileId]: reader.result }));
-        resolve(true);
-      } catch {
-        resolve(false); // no room: it shows as a placeholder
-      }
-    };
-    reader.onerror = () => resolve(false);
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
 }

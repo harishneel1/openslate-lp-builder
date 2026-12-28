@@ -32,8 +32,7 @@ export const defaultCtaLabel = (pricing) =>
 // ------------------------------------------------------------
 // Questions. Each answer is stored flat under its `id`.
 // section:  'about' (context) or a landingSections id
-// reviewLabel: its short name on review screens (the checkpoint,
-//           and the rows of "Edit your landing page")
+// reviewLabel: its short name on review screens (the checkpoint)
 // target:   where it ends up in the theme JSON (for buildPageJson)
 // suggest:  show the "Suggest for me" button (3 AI options)
 // prefill:  value we already know from the creator's account
@@ -225,6 +224,18 @@ export const webinarQuestions = [
       },
     ],
     required: true,
+  },
+
+  // ---------- Picture (optional) ----------
+  // Without one the page keeps its centred hero (data/heroMedia.js)
+  {
+    id: 'heroMedia',
+    reviewLabel: 'Picture',
+    section: 'hero',
+    target: 'hero.media',
+    type: 'heroMedia',
+    question: 'Add a picture',
+    helper: 'Optional. It shows at the top of your page, next to your event details.',
   },
 
   // ---------- 2. Event details ----------

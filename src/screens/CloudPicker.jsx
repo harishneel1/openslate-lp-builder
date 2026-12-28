@@ -45,6 +45,7 @@ import './CloudPicker.css';
 //
 // only: 'lesson' | 'image' | 'cover' | 'any'
 // multiple: tick several (onPick gets a list)
+// name: what the file is for, in the title ('cover' only: "Pick a cover from…")
 // taken: file ids already used here (multiple only): shown, not pickable
 // onPick(asset) (one) or onPick([assets]) (multiple), onCancel()
 // ------------------------------------------------------------
@@ -69,7 +70,7 @@ const KIND_OF = {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export default function CloudPicker({ only = 'lesson', multiple = false, taken = [], onPick, onCancel }) {
+export default function CloudPicker({ only = 'lesson', multiple = false, taken = [], name = 'cover', onPick, onCancel }) {
   // What a file counts as here (null: not offered), and its filter
   const kindOf = KIND_OF[only] ?? KIND_OF.lesson;
   const chipTypes = only === 'lesson' ? TYPES : only === 'cover' ? COVER_TYPES : only === 'any' ? ASSET_TYPES : [];
@@ -112,7 +113,7 @@ export default function CloudPicker({ only = 'lesson', multiple = false, taken =
     only === 'image'
       ? 'Pick an image from Cloud Storage'
       : only === 'cover'
-        ? 'Pick a cover from Cloud Storage'
+        ? `Pick a ${name} from Cloud Storage`
         : only === 'any'
           ? 'Pick resources from Cloud Storage'
           : 'Pick from Cloud Storage';

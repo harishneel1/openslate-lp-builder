@@ -55,6 +55,11 @@ import './CourseExtras.css';
 //
 // CourseCover: course, onSave(change) → true if it saved (CoursePage.jsx's
 //   save: says "Saved")
+//   Also the webinar landing page's picture or video (HeroMediaInput.jsx):
+//   words: { title (null: no heading), name, thumbHint } in place of the cover's
+//   imagesOnly: no videos offered (upload, Cloud Storage or link)
+//   keepVideos: the prototype keeps an uploaded video itself, so it can play
+//   onBusy(why): why they can't move on yet (uploading, a link not added), or null
 // CourseAccess: contracts (to list), counts (sign-ups per contract),
 //   onLink(): open Link contracts; onUnlink(contractId);
 //   title, sub, empty: its heading, the line under it, and what it says
@@ -129,7 +134,7 @@ export function CourseAccess({
 }
 
 // An image or a video from the computer, into Cloud Storage, then then(asset, 'image' | 'video')
-function useUpload() {
+function useUpload(keepVideos = false) {
   const [upload, setUpload] = useState(null); // { name, bytes, sent, rate, file, kind, then }
   const [problem, setProblem] = useState(null);
 
@@ -173,7 +178,7 @@ function useUpload() {
     if (!upload || upload.sent < upload.bytes) return;
     const { name, bytes, file, kind, then } = upload;
     setUpload(null);
-    const asset = addFile({ name, bytes });
+    const asset = addFile({ name, bytes, blob: keepVideos && kind === 'video' ? file : null });
     if (!asset) {
       setProblem('We couldn’t upload that just now. Try again.');
       return;
@@ -190,19 +195,33 @@ const kindOfAsset = (a) => (a?.type === 'image' ? 'image' : a?.type === 'video' 
 const asImage = (a) => ({ fileId: a.id, name: a.name, ext: a.ext, bytes: a.bytes });
 
 // ---------- The cover ----------
-export default function CourseCover({ course, onSave }) {
+const COVER_WORDS = {
+  title: 'Cover',
+  name: 'cover',
+  thumbHint: 'Shown on course cards and before the video plays.',
+};
+
+export default function CourseCover({ course, onSave, words = COVER_WORDS, imagesOnly = false, keepVideos = false, onBusy }) {
   const image = course.cover ?? null;
   const video = coverVideoOf(course);
   const [linking, setLinking] = useState(false);
   const [picking, setPicking] = useState(null); // 'cover' | 'thumb'
   const [, setTick] = useState(0);
-  const main = useUpload();
+  const main = useUpload(keepVideos);
   const thumbUp = useUpload();
   const coverInput = useRef(null);
   const thumbInput = useRef(null);
   useEffect(() => onStorageChange(() => setTick((n) => n + 1)), []);
 
   const has = Boolean(image || video);
+
+  const busy =
+    main.upload || thumbUp.upload
+      ? 'Wait for the upload to finish to continue'
+      : linking
+        ? 'Press “Use this video” to add your link, or Cancel'
+        : null;
+  useEffect(() => onBusy?.(busy), [busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An image as the cover: takes a video off. A video as the cover: an
   // image that was the cover stays, as its thumbnail.
@@ -225,8 +244,8 @@ export default function CourseCover({ course, onSave }) {
   const coverItems = [
     { id: 'upload', icon: Upload, label: 'Upload from computer', onPick: () => coverInput.current?.click() },
     { id: 'cloud', icon: Cloud, label: 'Pick from Cloud Storage', onPick: () => setPicking('cover') },
-    { id: 'link', icon: PlayCircle, label: 'Paste a YouTube or Vimeo link', onPick: () => setLinking(true) },
-    has && { id: 'remove', icon: Trash2, label: 'Remove cover', danger: true, onPick: () => onSave({ cover: null, coverVideo: null }) },
+    !imagesOnly && { id: 'link', icon: PlayCircle, label: 'Paste a YouTube or Vimeo link', onPick: () => setLinking(true) },
+    has && { id: 'remove', icon: Trash2, label: `Remove ${words.name}`, danger: true, onPick: () => onSave({ cover: null, coverVideo: null }) },
   ].filter(Boolean);
 
   const thumbItems = [
@@ -236,16 +255,23 @@ export default function CourseCover({ course, onSave }) {
   ].filter(Boolean);
 
   return (
-    <section className="cst__part" aria-labelledby="cst-cover">
-      <h3 className="cst__title" id="cst-cover">
-        Cover <span className="crs-field__optional">(optional)</span>
-      </h3>
-      <p className="cst__sub">An image or a video for your landing page.</p>
+    <section className="cst__part" aria-label={words.title ?? words.name}>
+      {words.title && (
+        <>
+          <h3 className="cst__title">
+            {words.title} <span className="crs-field__optional">(optional)</span>
+          </h3>
+          <p className="cst__sub">An image or a video for your landing page.</p>
+        </>
+      )}
 
       <div className="cst__cover">
-        <div className="cst__cover-art">
-          <CoverArt course={course} play />
-        </div>
+        {/* Without a heading there's no course to picture, so nothing shows until it's added */}
+        {(has || words.title) && (
+          <div className="cst__cover-art">
+            <CoverArt course={course} play />
+          </div>
+        )}
 
         <div className="cst__cover-side">
           {main.upload ? (
@@ -282,11 +308,11 @@ export default function CourseCover({ course, onSave }) {
                 </p>
               )}
               <ChoiceMenu
-                label={has ? 'Change' : 'Add cover'}
+                label={has ? 'Change' : `Add ${words.name}`}
                 adding={!has}
                 items={coverItems}
                 hint="16:9 works best"
-                name="cover"
+                name={has ? words.name : ''}
               />
             </>
           )}
@@ -304,7 +330,7 @@ export default function CourseCover({ course, onSave }) {
           <p className="cvx__thumb-title">
             Thumbnail <span className="crs-field__optional">(optional)</span>
           </p>
-          <p className="cst__hint">Shown on course cards and before the video plays.</p>
+          <p className="cst__hint">{words.thumbHint}</p>
           {thumbUp.upload ? (
             <Uploading upload={thumbUp.upload} pct={pct(thumbUp.upload)} onCancel={thumbUp.cancel} />
           ) : (
@@ -334,10 +360,10 @@ export default function CourseCover({ course, onSave }) {
       <input
         ref={coverInput}
         type="file"
-        accept={COVER_ACCEPT}
+        accept={imagesOnly ? IMAGE_ACCEPT : COVER_ACCEPT}
         hidden
         onChange={(e) => {
-          main.start(e.target.files?.[0], ['image', 'video'], setAsCover);
+          main.start(e.target.files?.[0], imagesOnly ? ['image'] : ['image', 'video'], setAsCover);
           e.target.value = '';
         }}
       />
@@ -354,7 +380,8 @@ export default function CourseCover({ course, onSave }) {
 
       {picking && (
         <CloudPicker
-          only={picking === 'cover' ? 'cover' : 'image'}
+          only={picking === 'cover' && !imagesOnly ? 'cover' : 'image'}
+          name={words.name}
           onCancel={() => setPicking(null)}
           onPick={(asset) => {
             const slot = picking;

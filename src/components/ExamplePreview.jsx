@@ -58,7 +58,8 @@ export default function ExamplePreview({ questionId }) {
   if (!note) return null;
 
   const { w, h } = size;
-  const stageH = (w * referenceImage.height) / referenceImage.width;
+  const image = note.image ?? referenceImage;
+  const stageH = (w * image.height) / image.width;
 
   // The dashed box: the measured area plus a little breathing room
   const box = {
@@ -79,7 +80,7 @@ export default function ExamplePreview({ questionId }) {
   // Where the bubble's top goes: just under the box, or further down when
   // the annotation says (tipY: hero parts, so the bubble sits below the
   // hero instead of covering it)
-  // labelBelow (the top bar): the pill goes under the box, the bubble under the pill
+  // labelBelow (the top bar, the picture): the pill goes under the box, the bubble under the pill
   const below_ = note.labelBelow;
   const tipTop = below_
     ? boxBottom + LABEL_GAP + LABEL_H + 18
@@ -136,17 +137,17 @@ export default function ExamplePreview({ questionId }) {
             <div className="ex__stage" style={{ height: stageH, transform: `translateY(${-scroll}px)` }}>
               <img
                 className="ex__image"
-                src={referenceImage.src}
+                src={image.src}
                 alt="An example webinar landing page"
                 draggable="false"
                 onLoad={(e) => {
                   // The boxes were measured on one exact screenshot; warn if this isn't it
                   const { naturalWidth: nw, naturalHeight: nh } = e.currentTarget;
-                  const expected = referenceImage.height / referenceImage.width;
+                  const expected = image.height / image.width;
                   if (Math.abs(nh / nw - expected) > 0.01) {
                     console.warn(
                       `Example image is ${nw}×${nh}, but the boxes were measured on ` +
-                        `${referenceImage.width}×${referenceImage.height}. Highlights will be in the wrong place.`
+                        `${image.width}×${image.height}. Highlights will be in the wrong place.`
                     );
                   }
                 }}

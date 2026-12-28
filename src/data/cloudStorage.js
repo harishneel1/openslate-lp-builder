@@ -376,7 +376,8 @@ export function uniqueName(name, taken = []) {
 // An upload finished: it's stored. Returns the stored file as an asset
 // (as fileById gives it), or null if it couldn't be saved.
 // blob: the file itself (a File from the picker). A PDF's is kept
-// (fileBlobs.js), so a PDF lesson can be read in the player.
+// (fileBlobs.js), so a PDF lesson can be read in the player, and a
+// video's, so a webinar's landing page can play it (HeroMedia.jsx).
 export function addFile({ name, bytes, blob = null }, now = Date.now()) {
   const format = formatOf(name);
   if (!format) return null;
@@ -389,7 +390,7 @@ export function addFile({ name, bytes, blob = null }, now = Date.now()) {
     at: now,
   };
   if (!saveFiles([...loadFiles(), file])) return null;
-  if (blob && file.ext === 'PDF') saveBlob(file.id, blob);
+  if (blob && (file.ext === 'PDF' || file.type === 'video')) saveBlob(file.id, blob);
   return fileAsset(file, coachZone());
 }
 
