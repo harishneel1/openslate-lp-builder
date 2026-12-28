@@ -2274,6 +2274,44 @@
   opacity: 1;
 }
 
+/* A section that can move: its label and Move to top side by side. They lie
+   over the edit button, not in it, so the hover is shared between the two. */
+.lp .lp-edit-tools {
+  position: absolute;
+  top: 18px;
+  right: calc(50% - 50cqw + 18px);
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  font-family: var(--font-sans);
+  pointer-events: none;
+}
+
+.lp .lp-edit-tools .lp-edit__label { position: static; }
+
+.lp .lp-edit:hover + .lp-edit-tools .lp-edit__label,
+.lp .lp-edit:focus-visible + .lp-edit-tools .lp-edit__label,
+.lp .lp-edit--on + .lp-edit-tools .lp-edit__label,
+.lp .lp-edit-tools:hover .lp-edit__label,
+.lp .lp-edit-tools:focus-within .lp-edit__label {
+  opacity: 1;
+}
+
+.lp .lp-edit__move {
+  color: var(--color-text);
+  background: #fff;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.lp .lp-edit__move:hover { background: #fff3e6; }
+
+.lp .lp-edit__move:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 /* Touch screens can't hover, so the labels always show */
 @media (hover: none) {
   .lp .lp-edit__label { opacity: 1; }

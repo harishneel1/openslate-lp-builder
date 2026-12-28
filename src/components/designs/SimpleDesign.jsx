@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ImagePlus, Pencil } from 'lucide-react';
+import { ArrowDown, ArrowUp, ImagePlus, Pencil } from 'lucide-react';
 import HeroMedia from './HeroMedia';
 import { PictureReview, ReviewZoom, VideoReview } from './ReviewMedia';
 import './SimpleDesign.css';
@@ -7,6 +7,7 @@ import { loadThemeFont } from '../../data/themes';
 import { initials } from '../../utils/initials';
 import { withHighlight, withBold } from '../../utils/highlight';
 import useSignupLoop from '../../utils/useSignupLoop';
+import { canMove, sectionOrder } from '../../data/pageOrder';
 import { seatPlan, seatsAfter, SAMPLE_NAMES, POPUP_TIMING } from '../../data/urgency';
 
 // The landing page. Renders ONLY from the page JSON (buildPageJson).
@@ -19,6 +20,8 @@ import { seatPlan, seatsAfter, SAMPLE_NAMES, POPUP_TIMING } from '../../data/urg
 //
 //   top bar → hero → problems → not your fault → steps → teacher
 //   → reviews → bonuses → FAQ → final call to action → bar at the bottom
+// The coach can move the reviews and the teacher up to right after the hero
+// (page.topSections, data/pageOrder.js).
 // A section with nothing in it is left out.
 
 const formatPrice = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
@@ -47,7 +50,10 @@ function useFonts(theme) {
 // Each block below stands for one setup screen. In edit mode a button is laid
 // over the whole block: it outlines on hover, and a click opens that screen.
 // (So links, questions and anything else under it can't be pressed.)
-// edit: { active: the open screen's id or null, onPick(id) }, or null
+// The sections that can move (data/pageOrder.js) get a second button beside
+// the label: Move to top, or Move back.
+// edit: { active: the open screen's id or null, onPick(id),
+//         topSections, onMove(id) }, or null
 const EDIT_LABELS = {
   headline: 'headline',
   heroMedia: 'picture',
@@ -66,7 +72,12 @@ const EDIT_LABELS = {
 function EditSpot({ edit, id, className = '', label = EDIT_LABELS[id] }) {
   if (!edit) return null;
   const on = edit.active === id;
-  return (
+  const text = (
+    <span className="lp-edit__label" aria-hidden="true">
+      <Pencil size={13} /> {on ? 'Editing' : 'Edit'} {label}
+    </span>
+  );
+  const button = (
     <button
       type="button"
       className={`lp-edit ${on ? 'lp-edit--on' : ''} ${className}`}
@@ -75,10 +86,29 @@ function EditSpot({ edit, id, className = '', label = EDIT_LABELS[id] }) {
       aria-pressed={on}
       onClick={() => edit.onPick(id)}
     >
-      <span className="lp-edit__label" aria-hidden="true">
-        <Pencil size={13} /> {on ? 'Editing' : 'Edit'} {label}
-      </span>
+      {!canMove(id) && text}
     </button>
+  );
+  if (!canMove(id)) return button;
+
+  const up = edit.topSections.includes(id);
+  return (
+    <>
+      {button}
+      <div className="lp-edit-tools">
+        <button
+          type="button"
+          className="lp-edit__label lp-edit__move"
+          data-move={id}
+          aria-label={up ? `Move ${label} back` : `Move ${label} to the top`}
+          onClick={() => edit.onMove(id)}
+        >
+          {up ? <ArrowDown size={13} aria-hidden="true" /> : <ArrowUp size={13} aria-hidden="true" />}
+          {up ? 'Move back' : 'Move to top'}
+        </button>
+        {text}
+      </div>
+    </>
   );
 }
 
@@ -853,6 +883,16 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, sea
       ? ago(person.registeredAt)
       : 'just now';
 
+  const sections = {
+    painPoints: <Pain pain={page.pain} edit={edit} />,
+    turnaround: <Turn turn={page.turn} edit={edit} />,
+    learnings: <Steps pillars={page.pillars} edit={edit} />,
+    hostDetails: <Teacher instructor={page.instructor} edit={edit} />,
+    testimonials: <Reviews testimonials={page.testimonials} edit={edit} />,
+    bonuses: <Bonuses bonuses={page.bonuses} edit={edit} />,
+    faqs: <Faq faq={page.faq} edit={edit} />,
+  };
+
   return (
     <div className="sd" style={themeStyle(theme)}>
       <div className={`lp ${edit ? 'lp--editing' : ''}`}>
@@ -866,13 +906,9 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, sea
         )}
         <div className="container">
           <Hero {...page} signupHref={signupHref} ctaRef={ctaRef} buttonRef={heroCtaRef} edit={edit} />
-          <Pain pain={page.pain} edit={edit} />
-          <Turn turn={page.turn} edit={edit} />
-          <Steps pillars={page.pillars} edit={edit} />
-          <Teacher instructor={page.instructor} edit={edit} />
-          <Reviews testimonials={page.testimonials} edit={edit} />
-          <Bonuses bonuses={page.bonuses} edit={edit} />
-          <Faq faq={page.faq} edit={edit} />
+          {sectionOrder(page.topSections).map((id) => (
+            <Fragment key={id}>{sections[id]}</Fragment>
+          ))}
           <FinalCta {...page} signupHref={signupHref} />
         </div>
         <div className="lp-sticky-wrap">

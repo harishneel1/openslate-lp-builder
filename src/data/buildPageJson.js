@@ -2,6 +2,7 @@ import { urgencyOf } from './urgency';
 import { defaultCtaLabel } from './webinarQuestions';
 import { numbersOf, qualificationsOf } from './hostStats';
 import { pageMediaOf } from './heroMedia';
+import { topSectionsOf } from './pageOrder';
 import { highlightRange, keepBold } from '../utils/highlight';
 
 // ------------------------------------------------------------
@@ -154,6 +155,9 @@ export function buildPageJson(a, themeId = null) {
       page: 'landing',
       theme: themeId, // its design (an id from themes.js)
     },
+
+    // The sections moved up to right after the hero (pageOrder.js)
+    topSections: topSectionsOf(a),
 
     hero: {
       // The small line above the headline: "Live webinar with Sudharsan"

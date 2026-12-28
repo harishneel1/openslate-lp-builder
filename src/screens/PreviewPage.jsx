@@ -14,6 +14,7 @@ import { DASHBOARD_URL } from '../data/coachLogin';
 import { productNameTaken } from '../data/uniqueNames';
 import { editGroup, withHeadlineCheck, withoutDate } from '../utils/editScreens';
 import { savePageEdit } from '../utils/pageEdits';
+import { moveSection, topSectionsOf } from '../data/pageOrder';
 import {
   currentRun,
   isCancelled,
@@ -60,7 +61,8 @@ import './PreviewPage.css';
 // the page that comes from a setup screen outlines on hover (EditSpot in
 // SimpleDesign.jsx), and a click opens that screen in a panel beside the
 // page (EditPanel). The page follows as they type, but nothing is saved, or
-// seen by visitors, until Save (utils/pageEdits.js).
+// seen by visitors, until Save (utils/pageEdits.js). Moving a section (Move
+// to top, on the two that can: data/pageOrder.js) saves right away.
 
 const MODES = [
   { id: 'mobile', label: 'Mobile', icon: Smartphone },
@@ -233,6 +235,31 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
     }
     closeScreen();
   };
+  // Move to top / Move back: saved at once, on its own. A screen that's open
+  // keeps its unsaved answers.
+  const [moveFailed, setMoveFailed] = useState(false);
+  const [moved, setMoved] = useState(null); // { id }, to scroll to where it went
+  const move = (id) => {
+    const after = moveSection(funnel.answers, id);
+    const ok = savePageEdit(funnelId, funnel.answers, after);
+    setMoveFailed(!ok);
+    setJustSaved(ok);
+    if (!ok) return;
+    const { topSections } = after;
+    const d = draftRef.current;
+    if (d) setDraftNow({ ...d, before: { ...d.before, topSections }, answers: { ...d.answers, topSections } });
+    setFunnel(readFunnel(funnelId));
+    setMoved({ id });
+  };
+  useLayoutEffect(() => {
+    const el = moved && spotOf(moved.id);
+    if (!el) return;
+    // A little of what's above it stays in view, so it's clear where it landed
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 240, behavior: still ? 'auto' : 'smooth' });
+    pageRef.current.querySelector(`[data-move="${moved.id}"]`)?.focus({ preventScroll: true });
+  }, [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const startEditing = () => {
     setEditing(true);
     showEditInAddress(true);
@@ -332,6 +359,8 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
             <span className="preview__saved">
               <Check size={16} strokeWidth={3} aria-hidden="true" /> Saved
             </span>
+          ) : moveFailed ? (
+            'We couldn’t move that. Your browser’s storage may be full.'
           ) : (
             'Click any part of the page to change it'
           )}
@@ -387,7 +416,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
             <SimpleDesign
               page={page}
               theme={getTheme(resolvedId)}
-              edit={editing ? { active: openId, onPick: pick } : null}
+              edit={editing ? { active: openId, onPick: pick, topSections: topSectionsOf(funnel.answers), onMove: move } : null}
               signupHref={canRegister ? pageHref('signup') : null}
               // Real sign-ups against the seat limit, once it's published
               seatsTaken={funnel.publishedAt ? attendingOf(funnelId).length : null}
