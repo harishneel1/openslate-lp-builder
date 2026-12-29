@@ -184,6 +184,47 @@
   .preview--panel.preview--mobile .preview__stage { padding-right: 0; }
 }
 
+/* Change theme: stays at the bottom right while they scroll. The page's own
+   bar isn't there in edit mode, so nothing is under it. */
+.preview__theme {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+
+.preview__theme svg {
+  color: var(--color-primary);
+}
+
+.preview__theme:hover {
+  background: var(--color-bg);
+}
+
+.preview__theme:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .preview__theme {
+    right: 16px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)); /* above the sign-up pop-up */
+  }
+}
+
 /* ---------- Nothing to preview ---------- */
 .preview__message {
   max-width: 420px;

@@ -118,7 +118,7 @@ function StatPicker({ value, usedElsewhere, onPick, label, bad = false }) {
 }
 
 // "Your numbers" on the host step (type: 'numbers').
-// Each row: the number on the left, "What it counts" on the right.
+// Each row: "What it counts" on the left, then the number on the right.
 // "What it counts" is a dropdown of ideas grouped by kind (Experience,
 // Reach…); its last option, "Something else…", turns it into a text box.
 // The app adds the ending a pick needs ("+", "★", "%"), shown inside the
@@ -142,11 +142,12 @@ export default function NumbersField({ field, value, onChange }) {
   useEffect(() => {
     const onMissing = () => {
       setShowMissing(true);
-      // Bring the first unfinished row into view and put the cursor there
+      // Bring the first unfinished row into view and put the cursor in
+      // its first empty box
       requestAnimationFrame(() => {
         const first = listRef.current?.querySelector('.nums__item--missing');
         first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        first?.querySelector('input, button')?.focus({ preventScroll: true });
+        first?.querySelector('.nums__pick--bad, .nums__numbox--bad input')?.focus({ preventScroll: true });
       });
     };
     window.addEventListener(SHOW_MISSING_EVENT, onMissing);
@@ -160,7 +161,7 @@ export default function NumbersField({ field, value, onChange }) {
     const num = has(r.raw);
     const what = has(r.label);
     if (num && what) return null;
-    if (!num && !what) return i < min ? 'Add a number and pick what it counts' : null;
+    if (!num && !what) return i < min ? 'Pick what it counts and add the number' : null;
     return num ? 'Pick what this number counts' : 'Add the number';
   };
 
@@ -201,34 +202,6 @@ export default function NumbersField({ field, value, onChange }) {
         return (
           <div key={r.id} className={`nums__item ${missing ? 'nums__item--missing' : ''}`}>
             <div className="qinput__listrow">
-              {/* The number, with the ending the pick needs */}
-              <div className={`nums__numbox ${problem || (missing && !has(r.raw)) ? 'nums__numbox--bad' : ''}`}>
-                <input
-                  className="nums__num"
-                  inputMode={r.kind === 'custom' ? 'text' : 'decimal'}
-                  value={r.raw}
-                  maxLength={12}
-                  placeholder={`e.g. ${idea?.example ?? (r.kind === 'custom' ? '12+' : '4,500')}`}
-                  aria-label={`Number ${i + 1}`}
-                  onChange={(e) => update(r.id, { raw: withoutEnding(e.target.value, r.kind) })}
-                  onBlur={() => {
-                    const tidy = tidyRaw(r.raw, r.kind);
-                    if (tidy !== r.raw) update(r.id, { raw: tidy });
-                  }}
-                />
-                {/* The ending sits right after their number ("4,500+") and moves as
-                    they type: an invisible copy of their text pushes it along.
-                    Shows once there's a number, so an empty box reads "e.g. 50". */}
-                {suffix && String(r.raw ?? '').trim() && (
-                  <span className="nums__ghost" aria-hidden="true">
-                    <span className="nums__ghost-text">{r.raw}</span>
-                    <span className="nums__suffix" title={SUFFIX_TIP[r.kind]}>
-                      {suffix}
-                    </span>
-                  </span>
-                )}
-              </div>
-
               {/* What it counts: the dropdown, or their own words */}
               {r.kind === 'custom' ? (
                 <div className="nums__own">
@@ -262,6 +235,34 @@ export default function NumbersField({ field, value, onChange }) {
                   onPick={(choice) => pick(r, choice)}
                 />
               )}
+
+              {/* The number, with the ending the pick needs */}
+              <div className={`nums__numbox ${problem || (missing && !has(r.raw)) ? 'nums__numbox--bad' : ''}`}>
+                <input
+                  className="nums__num"
+                  inputMode={r.kind === 'custom' ? 'text' : 'decimal'}
+                  value={r.raw}
+                  maxLength={12}
+                  placeholder={`e.g. ${idea?.example ?? (r.kind === 'custom' ? '12+' : '4,500')}`}
+                  aria-label={`Number ${i + 1}`}
+                  onChange={(e) => update(r.id, { raw: withoutEnding(e.target.value, r.kind) })}
+                  onBlur={() => {
+                    const tidy = tidyRaw(r.raw, r.kind);
+                    if (tidy !== r.raw) update(r.id, { raw: tidy });
+                  }}
+                />
+                {/* The ending sits right after their number ("4,500+") and moves as
+                    they type: an invisible copy of their text pushes it along.
+                    Shows once there's a number, so an empty box reads "e.g. 50". */}
+                {suffix && String(r.raw ?? '').trim() && (
+                  <span className="nums__ghost" aria-hidden="true">
+                    <span className="nums__ghost-text">{r.raw}</span>
+                    <span className="nums__suffix" title={SUFFIX_TIP[r.kind]}>
+                      {suffix}
+                    </span>
+                  </span>
+                )}
+              </div>
 
               {/* × only above the minimum; at 2 they change a row instead */}
               {rows.length > min && (

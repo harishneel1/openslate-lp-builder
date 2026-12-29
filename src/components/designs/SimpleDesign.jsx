@@ -29,6 +29,10 @@ const formatPrice = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 const themeStyle = (theme) =>
   Object.fromEntries(Object.entries(theme.tokens).map(([key, value]) => [`--sd-${key}`, value]));
 
+// The theme's look → the variables SimpleDesign.css is written with
+const lookStyle = (theme) =>
+  Object.fromEntries(Object.entries(theme.look).map(([key, value]) => [`--${key}`, value]));
+
 // The serif for the teacher's name, as on theme2.html
 const FRAUNCES = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap';
 
@@ -862,7 +866,7 @@ export default function SimpleDesign({ page, theme, signupHref: href = null, rec
 
   return (
     <div className="sd" style={themeStyle(theme)}>
-      <div className={`lp ${edit ? 'lp--editing' : ''}`}>
+      <div className={`lp ${edit ? 'lp--editing' : ''}`} style={lookStyle(theme)}>
         <TopBar urgency={page.urgency} event={page.event} />
         <div className="container">
           <Hero {...page} signupHref={signupHref} ctaRef={ctaRef} buttonRef={heroCtaRef} edit={edit} />

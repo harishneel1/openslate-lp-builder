@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------
-   SimpleDesign: the landing page look (one design for every webinar).
+   SimpleDesign: the landing page look, the same in every theme (data/themes.js).
    Part 1 is the stylesheet of the page it's made from (theme2.html),
    value for value. Only what living inside the app needs is different:
      - every selector starts with .lp, so nothing leaks into the app
@@ -17,50 +17,8 @@
 }
 
 /* ===================== Part 1: the page ===================== */
-.lp {
-  --bg-color: #f8f6ec;
-  --bg-top-wash: linear-gradient(180deg, #e9ead0 0%, #f8f6ec 520px);
-  --surface: #ffffff;
-  --surface-soft: #f4f5e8;
-  --text-color: #22281a;
-  --text-muted: #525843;
-  --label: #6f5410;
-  --accent-color: #4a6a2a;
-  --accent-dark: #3b5621;
-  --accent-2: #b8861b;
-  --on-accent: #ffffff;
-  --highlight-text: #46652a;
-  --highlight: #f3dc9a;
-  --tint: #eff1dd;
-  --shadow-rgb: 74, 106, 42;
-  --border: #e3e3cb;
-  --border-strong: #d0d19f;
-  --track: #d7d8ad;
-  --bar-highlight: #ffd27a;
-  --bar-highlight-hover: #ffc552;
-  --bar-button-text: #2b3a14;
-  --live: #ff4d4d;
-  --bg-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76' viewBox='0 0 76 76'%3E%3Cg transform='rotate(-38 38 38)' fill='none' stroke='%236b7f35' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M38 22 C48 29 48 43 38 54 C28 43 28 29 38 22 Z'/%3E%3Cpath d='M38 26 V52'/%3E%3Cpath d='M38 34 L42 31 M38 41 L43 37 M38 34 L34 31 M38 41 L33 37'/%3E%3C/g%3E%3Cg fill='%23b8861b'%3E%3Ccircle cx='0' cy='0' r='1.6'/%3E%3Ccircle cx='76' cy='0' r='1.6'/%3E%3Ccircle cx='0' cy='76' r='1.6'/%3E%3Ccircle cx='76' cy='76' r='1.6'/%3E%3C/g%3E%3C/svg%3E");
-  --bg-pattern-size: 76px 76px;
-  --bg-pattern-opacity: 0.11;
-  --bg-pattern-mask: radial-gradient(ellipse 60% 55% at 50% 45%, transparent 35%, #000 90%);
-  --radius-btn: 8px;
-  --radius-chip: 10px;
-  --radius-card: 12px;
-  --radius-tile: 12px;
-  --radius-panel: 14px;
-  --radius-panel-lg: 16px;
-  --tile-hover: rotate(-6deg) scale(1.08);
-  --heading-weight: 800;
-  --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 C18 7 18 15 12 21 C6 15 6 7 12 3 Z'/%3E%3Cpath d='M12 6 V19'/%3E%3C/svg%3E");
-  --band-soft: linear-gradient(180deg, #ecedd5 0%, #f2f2e2 100%);
-  --band-deep: radial-gradient(ellipse 70% 120% at 50% 0%, #5b7a34 0%, #445e25 60%, #36491c 100%);
-  --on-deep: #f8f4e2;
-  --deep-highlight: #ffd27a;
-  --band-ivory: #fffdf6;
-}
+/* The colours, background, corners and fonts (--accent-color, --radius-btn…)
+   are the theme's: data/themes.js, set on .lp by SimpleDesign.jsx */
 
 
 .lp * {

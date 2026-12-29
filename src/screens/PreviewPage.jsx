@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpDown, CalendarX, Check, Eye, Monitor, Pencil, Smartphone, X } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, CalendarX, Check, Eye, Monitor, Palette, Pencil, Smartphone, X } from 'lucide-react';
 import EditPanel from '../components/EditPanel';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ReorderDialog from '../components/ReorderDialog';
+import ThemePanel from '../components/ThemePanel';
 import SimpleDesign from '../components/designs/SimpleDesign';
 import ThankYouDesign from '../components/designs/ThankYouDesign';
 import SignupDesign from '../components/designs/SignupDesign';
 import { buildPageJson } from '../data/buildPageJson';
-import { getTheme, recommendedThemeId } from '../data/themes';
+import { getTheme, recommendedThemeId, themes } from '../data/themes';
 import { funnelTypes } from '../data/funnelTypes';
 import { loadSaved } from '../utils/storage';
 import { funnelName } from '../utils/funnelName';
@@ -64,7 +65,9 @@ import './PreviewPage.css';
 // page (EditPanel). The page follows as they type, but nothing is saved, or
 // seen by visitors, until Save (utils/pageEdits.js). "Reorder" in the bar
 // opens the page as blocks, to move the speaker and the reviews
-// (ReorderDialog.jsx, data/pageOrder.js).
+// (ReorderDialog.jsx, data/pageOrder.js). "Change theme", at the bottom right,
+// opens the themes (ThemePanel.jsx, data/themes.js): the page changes as they
+// click through them, and is saved with Save, like everything else.
 
 const MODES = [
   { id: 'mobile', label: 'Mobile', icon: Smartphone },
@@ -179,7 +182,14 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
     draftRef.current = next;
     setDraft(next);
   };
-  const unsaved = () => Boolean(draftRef.current) && typed.current && !same(draftRef.current.before, draftRef.current.answers);
+  // Change theme: the theme on show while its panel is open, or null
+  const [themeDraft, setThemeDraft] = useState(null);
+  const themeRef = useRef(null); // { before, now }, for the tab's closing check
+  const themeButton = useRef(null);
+  const themeChanged = () => Boolean(themeRef.current) && themeRef.current.before !== themeRef.current.now;
+  const unsaved = () =>
+    themeChanged() ||
+    (Boolean(draftRef.current) && typed.current && !same(draftRef.current.before, draftRef.current.answers));
 
   // Opening or closing the panel changes the page's width, so everything
   // moves. The part being edited is put back where it was, and in view.
@@ -217,7 +227,11 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
   // Asks first when there's something to lose
   const leaveScreen = (then) => (unsaved() ? setLeaving(() => then) : then());
   const pick = (id) => {
-    if (id !== draftRef.current?.id) leaveScreen(() => openScreen(id));
+    if (id !== draftRef.current?.id)
+      leaveScreen(() => {
+        showTheme(null);
+        openScreen(id);
+      });
   };
   const answer = (id, value) => {
     const d = draftRef.current;
@@ -236,6 +250,34 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
     }
     closeScreen();
   };
+  // ---------- Change theme ----------
+  // It and a screen are never open together (the button goes while one is).
+  const currentTheme = () => getTheme(funnel.themeId).id;
+  const showTheme = (id) => {
+    themeRef.current = id && { before: currentTheme(), now: id };
+    setThemeDraft(id);
+    setSaveError(null);
+  };
+  const openThemes = () => {
+    setJustSaved(false);
+    showTheme(currentTheme());
+  };
+  const closeThemes = () => {
+    showTheme(null);
+    setTimeout(() => themeButton.current?.focus({ preventScroll: true })); // it's back once the panel has gone
+  };
+  const saveTheme = () => {
+    if (themeChanged()) {
+      if (!savePageEdit(funnelId, funnel.answers, funnel.answers, themeRef.current.now)) {
+        setSaveError('We couldn’t save that. Your browser’s storage may be full. Try again.');
+        return;
+      }
+      setFunnel(readFunnel(funnelId));
+      setJustSaved(true);
+    }
+    closeThemes();
+  };
+
   // ---------- Reorder: the page as blocks, in a pop-up ----------
   // A screen that's open beside the page keeps its unsaved answers.
   const [reordering, setReordering] = useState(false);
@@ -275,6 +317,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
   const stopEditing = () =>
     leaveScreen(() => {
       setDraftNow(null);
+      showTheme(null);
       setEditing(false);
       setJustSaved(false);
       showEditInAddress(false);
@@ -318,7 +361,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
   }
 
   // Its design (data/themes.js)
-  const resolvedId = funnel.themeId ?? recommendedThemeId();
+  const resolvedId = themeDraft ?? getTheme(funnel.themeId).id;
   // While a screen is open the page shows its unsaved answers
   const page = buildPageJson(draft?.answers ?? funnel.answers, resolvedId);
   const screens = draft
@@ -452,6 +495,25 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
         />
       )}
 
+      {editing && !draft && themeDraft === null && themes.length > 1 && (
+        <button ref={themeButton} type="button" className="preview__theme" onClick={openThemes}>
+          <Palette size={18} aria-hidden="true" /> Change theme
+        </button>
+      )}
+
+      {themeDraft !== null && (
+        <ThemePanel
+          answers={funnel.answers}
+          themeId={themeDraft}
+          bestId={recommendedThemeId(funnel.answers.category)}
+          changed={themeChanged()}
+          onChange={showTheme}
+          onSave={saveTheme}
+          onCancel={closeThemes}
+          error={saveError}
+        />
+      )}
+
       {reordering && (
         <ReorderDialog page={page} error={orderError} onCancel={() => setReordering(false)} onSave={saveOrder} />
       )}
@@ -468,7 +530,7 @@ export default function PreviewPage({ funnelId: runId = null, linkId = null, pag
             leaving();
           }}
         >
-          You changed this section but haven’t saved it.
+          You changed {themeDraft !== null ? 'the theme' : 'this section'} but haven’t saved it.
         </ConfirmDialog>
       )}
     </div>

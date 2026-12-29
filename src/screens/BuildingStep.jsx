@@ -10,7 +10,8 @@ import './BuildingStep.css';
 // always dimmed a little with "Open preview" in the middle, so it's clear
 // it can be clicked. "Save & continue" goes back to the overview.
 // page: 'landing' (default) or 'thank-you'.
-// Both use the one design (data/themes.js).
+// Both are in the webinar's theme (data/themes.js), which is changed in the
+// landing page's edit mode, not here.
 
 const PAGES = {
   landing: {

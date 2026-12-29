@@ -1,0 +1,104 @@
+.tpanel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-height: calc(100vh - 56px - 48px); /* clear of the preview bar */
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+  outline: none;
+  animation: tpanel-in 0.18s ease;
+}
+
+@keyframes tpanel-in {
+  from { transform: translateY(12px); opacity: 0; }
+}
+
+.tpanel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px 0 20px;
+}
+
+.tpanel__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.tpanel__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.tpanel__close:hover {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.tpanel__close:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.tpanel__text {
+  padding: 0 20px;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+/* Scrolls once there are more themes than fit */
+.tpanel__list {
+  min-height: 0;
+  padding: 14px 20px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tpanel__error {
+  margin: 0 20px 14px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #8a1c1c;
+  background: #fdecec;
+  border-radius: var(--radius-sm);
+}
+
+.tpanel__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tpanel__actions .preview__edit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Phones: across the bottom, with the page still in view above it */
+@media (max-width: 700px) {
+  .tpanel {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 62vh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tpanel { animation: none; }
+}

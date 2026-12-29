@@ -393,18 +393,19 @@ function App() {
 
   // From the bell: a webinar's sign-up line, or a recording that's ready.
   // That session's details page, on Sessions, with it open in the side
-  // panel: on its people, or on its Recording tab ({ tab: 'recording' }).
+  // panel: on its people, or on its Recording tab ({ tab: 'recording' },
+  // with clip for one of several: 2 opens it on Recording 2).
   // The request is cleared once the page has opened the panel, so opening
   // the webinar again later (from its row) doesn't open the panel by itself.
   const [sessionRequest, setSessionRequest] = useState(null);
-  const openSignups = (id, { tab = 'people' } = {}) => {
+  const openSignups = (id, { tab = 'people', clip = null } = {}) => {
     if (!funnels.some((f) => f.id === id)) return;
     setFunnels((prev) =>
       prev.map((f) => (f.id === id ? { ...f, step: f.publishedAt ? 'details' : 'overview', detailsTab: 'sessions' } : f)),
     );
     setActiveNav('page-builder');
     setOpenId(id);
-    setSessionRequest({ id, n: Date.now(), tab });
+    setSessionRequest({ id, n: Date.now(), tab, clip });
   };
 
   // Edit webinar pages: the three page cards, where each page is edited
@@ -486,7 +487,7 @@ function App() {
       ...createFunnel('webinar'),
       step: 'details',
       answers,
-      themeId: recommendedThemeId(),
+      themeId: recommendedThemeId(answers.category),
       donePages: ['landing', 'registration', 'thank-you'],
       publishedAt: now,
       slug: makeSlug(answers.headline, taken),
@@ -1116,10 +1117,14 @@ function App() {
         startAt={positions.landing?.at}
         startFurthest={positions.landing?.furthest}
         onPositionChange={savePosition('landing')}
-        /* Finish: build the page straight away, in the one design (data/themes.js) */
+        /* Finish: build the page straight away, in the theme that suits their topic
+           best (data/themes.js). Finishing it again keeps the theme it has. */
         onComplete={() =>
           updateOpen((f) => ({
-            themeId: recommendedThemeId(),
+            themeId:
+              f.themeId && f.donePages.includes('landing')
+                ? f.themeId
+                : recommendedThemeId(f.answers?.category),
             donePages: f.donePages.includes('landing') ? f.donePages : [...f.donePages, 'landing'],
             step: 'building', // the "page is ready" moment, then the overview
           }))
@@ -1268,7 +1273,7 @@ function App() {
         // A recording's name opens its session on the Recording tab, or its 1:1 booking
         <CloudStoragePage
           webinars={funnels.filter((f) => f.type === 'webinar')}
-          onOpenRecording={(a) => (a.bookingId ? openBooking(a.bookingId) : openSignups(a.webinarId, { tab: 'recording' }))}
+          onOpenRecording={(a) => (a.bookingId ? openBooking(a.bookingId) : openSignups(a.webinarId, { tab: 'recording', clip: a.clip }))}
         />
       ) : (
         <p style={{ color: 'var(--color-text-muted)' }}>

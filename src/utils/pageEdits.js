@@ -21,8 +21,9 @@ export const PAGE_EDIT_KEY = 'pagebuilder:page-edit';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 // before: the answers when the screen opened. after: as they are now.
+// themeId: a new theme (data/themes.js), or left out to keep the one it has.
 // Returns false if it couldn't be saved.
-export function savePageEdit(funnelId, before, after) {
+export function savePageEdit(funnelId, before, after, themeId = null) {
   const saved = loadSaved();
   const funnels = withSeriesIds(Array.isArray(saved.funnels) ? saved.funnels.filter((f) => f && typeof f === 'object') : []);
   const old = funnels.find((f) => f.id === funnelId);
@@ -35,7 +36,7 @@ export function savePageEdit(funnelId, before, after) {
     else delete answers[key];
   });
 
-  const next = withSharedChanges(funnels, old, { ...old, answers, updatedAt: Date.now() });
+  const next = withSharedChanges(funnels, old, { ...old, answers, themeId: themeId ?? old.themeId, updatedAt: Date.now() });
   if (!saveProgress({ ...saved, funnels: next })) return false;
 
   next.forEach((f) => {
@@ -59,12 +60,14 @@ export function savePageEdit(funnelId, before, after) {
 }
 
 // In the dashboard, once it hears the note: its webinars, with the answers
-// of any that were saved more recently on their page
+// and theme of any that were saved more recently on their page
 export function takePageEdits(funnels) {
   const saved = loadSaved().funnels;
   const byId = new Map((Array.isArray(saved) ? saved : []).filter((f) => f?.id).map((f) => [f.id, f]));
   return funnels.map((f) => {
     const newer = byId.get(f.id);
-    return newer && newer.updatedAt > f.updatedAt ? { ...f, answers: newer.answers, updatedAt: newer.updatedAt } : f;
+    return newer && newer.updatedAt > f.updatedAt 
+      ? { ...f, answers: newer.answers, themeId: newer.themeId, updatedAt: newer.updatedAt }
+      : f;
   });
 }
