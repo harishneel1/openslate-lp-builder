@@ -1,4 +1,4 @@
-/* Sharing the screen in a 1:1 call (ShareScreen). Colours come from
+/* Sharing the screen in a 1:1 call or a class (ShareScreen). Colours come from
    ZoomMeetingPage.css (.zm). */
 
 /* Zoom's green while sharing */
@@ -27,49 +27,10 @@
   background: var(--zm-red-hover);
 }
 
-/* What's shared takes the room, with everyone in a column beside it */
-.zm__stage.shs__stage {
-  display: flex;
-  gap: 12px;
-  align-items: stretch;
-  min-width: 0;
-  padding: 16px;
-}
-
-/* Not sharing: the tiles sit in the room as if this weren't here */
-.shs__people {
-  display: contents;
-}
-
-.shs__stage .shs__people {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 12px;
-  width: 200px;
-}
-
-.shs__stage .zm__tile {
-  width: 100%;
-}
-
-.shs__stage .zm__avatar {
-  width: 56px;
-  font-size: 20px;
-}
-
-.shs__stage .zm__nameplate {
-  bottom: 6px;
-  left: 6px;
-  max-width: calc(100% - 12px);
-  font-size: 12px;
-}
-
 .shs__screen {
   position: relative;
   flex: 1;
   min-width: 0;
-  min-height: 240px;
   overflow: hidden;
   background: #000;
   border-radius: 10px;
@@ -101,19 +62,4 @@
   font-size: 18px;
   font-weight: 600;
   color: var(--zm-text);
-}
-
-@media (max-width: 720px) {
-  .zm__stage.shs__stage {
-    flex-direction: column;
-  }
-
-  .shs__stage .shs__people {
-    flex-direction: row;
-    width: 100%;
-  }
-
-  .shs__stage .zm__tile {
-    width: 140px;
-  }
 }

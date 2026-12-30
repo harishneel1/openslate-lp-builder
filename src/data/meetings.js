@@ -1,6 +1,7 @@
 import { funnelTypes } from './funnelTypes';
 import { isCancelled, webinarEnd, webinarStart, webinarWhen } from './webinar';
 import { classDay, classTime, dayOn, getBatch, nextClasses } from './batches';
+import { classRecId } from './classRecordings';
 import { getBooking, isActive } from './bookingsStore';
 import { coachZone, exactDay } from './buildBookingsJson';
 import { mockAccount } from './myPage';
@@ -19,6 +20,7 @@ import { loadSaved } from '../utils/storage';
 //   { kind: 'webinar' | 'batch' | 'call', id, name, start, end (ms, or null),
 //     whenLine ('Sat 24 Oct, 7:00 pm IST' / 'Tomorrow, 6:30 am'), cancelled,
 //     guest (a call's guest's first name), hostName,
+//     recId (what its recording is kept under, recordings.js),
 //     presenceKey (meetingPresence.js) }
 // or null when it's gone (or a phone call, which has no meeting)
 function readRaw(webinarId, batchId, bookingId) {
@@ -31,6 +33,7 @@ function readRaw(webinarId, batchId, bookingId) {
     return {
       kind: 'call',
       id: booking.id,
+      recId: booking.id,
       name: `${booking.title} with ${guest}`,
       start,
       end: Date.parse(booking.end),
@@ -47,6 +50,7 @@ function readRaw(webinarId, batchId, bookingId) {
     return {
       kind: 'batch',
       id: batch.id,
+      recId: classRecId(batch.id, c?.id), // each class has its own recording
       name: batch.title,
       start: c?.start ?? null,
       end: c?.end ?? null,
@@ -62,6 +66,7 @@ function readRaw(webinarId, batchId, bookingId) {
   return {
     kind: 'webinar',
     id: webinarId,
+    recId: webinarId,
     name: funnelName({ answers }, type),
     start: webinarStart(answers),
     end: webinarStart(answers) === null ? null : webinarEnd(answers),

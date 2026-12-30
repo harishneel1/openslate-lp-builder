@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { AlertTriangle, ArrowRight, Check, ChevronUp, Circle, Lock, MessageSquare, Mic, MicOff, MonitorUp, Pause, Users, Video, VideoOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronUp, Circle, Lock, MessageSquare, Mic, MicOff, MonitorUp, Pause, ShieldCheck, Users, Video, VideoOff, X } from 'lucide-react';
 import { mockAccount } from '../data/myPage';
 import {
   HEARTBEAT_MS,
@@ -22,23 +22,29 @@ import {
 import { zoomMeetingId } from '../data/webinar';
 import { callJoinLink, callMeetingId } from '../data/callMeetings';
 import { readMeeting } from '../data/meetings';
-import { clearChat } from '../data/meetingChat';
+import { classStudentHref } from '../data/batches';
+import { chatWhoOf, clearChat, setChatWho } from '../data/meetingChat';
 import MeetingChat, { useChatUnread } from './MeetingChat';
 import CoachJoinScreen, { DeviceProblem, LiveCamera, NotRecordingBar } from './CoachJoinScreen';
 import CallDeviceMenu from './CallDeviceMenu';
-import { AvStatus, CopyInvite, GuestActions } from './CallPeople';
-import { SharedScreen, SharingBar } from './ShareScreen';
+import { CopyInvite, GuestActions, PeoplePanel } from './CallPeople';
+import HostTools from './HostTools';
+import VideoStage from './VideoStage';
+import { ShareBlocked, SharedScreen, SharingBar, TheirScreen } from './ShareScreen';
 import {
   HEARTBEAT_MS as PRESENCE_BEAT,
   admit,
   admitAll,
   endForAll,
+  fillRoom,
   hostHere,
   hostLeft,
+  letTalk,
   muteGuest,
   onPresenceChange,
   presenceOf,
   removeGuest,
+  setAllow,
 } from '../data/meetingPresence';
 import { initials } from '../utils/initials';
 import { canShareScreen, useDevices, useMicCheck, useScreenShare } from '../utils/callDevices';
@@ -107,8 +113,8 @@ import './JoinMeetingPage.css'; // Zoom's preview look, shared with the students
 //
 // A batch's class (Live classes) opens here too, from Start class on the
 // batch's page: the same room, for the class on now or the next one.
-// Batches have one meeting for all their classes. No recording for
-// classes in this round.
+// Batches have one meeting for all their classes, and each class its own
+// recording (data/classRecordings.js).
 //
 // A 1:1 video call opens here too, from Join call on its booking (the
 // Bookings page, its side panel, or the call's own page): the booking's
@@ -120,6 +126,11 @@ import './JoinMeetingPage.css'; // Zoom's preview look, shared with the students
 // under the booking's id (data/recordings.js), as a session's is under
 // the webinar's. Only the coach sees it; the guest never gets it from us.
 // A cancelled booking's meeting is closed, as a cancelled session's is.
+//
+// Calls and classes are the same room: CoachJoinScreen, VideoStage (the
+// tiles), Participants (CallPeople), Chat, sharing (ShareScreen) and Host
+// tools (HostTools). In a class, members join muted and only the coach
+// shares at first.
 //
 // webinarId: the saved webinar's id; or batchId: the batch's; or
 // bookingId: the 1:1 booking's
@@ -158,16 +169,28 @@ function closeTab() {
   setTimeout(() => window.location.assign(window.location.pathname), 150);
 }
 
+// A new meeting in a room starts with an empty chat, open to everyone
+function freshChat(key) {
+  clearChat(key);
+  setChatWho(key, 'everyone');
+}
+
+// Prototype only: &people=11 at the end of a call's or class's address
+// fills the room with 11 pretend members
+const pretendPeople = Math.min(60, Math.max(0, Number(new URLSearchParams(window.location.search).get('people')) || 0));
+
 export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId = null }) {
   const [webinar] = useState(() => readMeeting(webinarId, batchId, bookingId));
   const isClass = webinar?.kind === 'batch';
   const isCall = webinar?.kind === 'call';
+  // 1:1 calls and group classes are the same room; webinars have their own
+  const isRoom = isCall || isClass;
   // What's recorded, and the id its recording is kept under (recordings.js)
-  const noun = isCall ? 'call' : 'session';
-  const recId = isCall ? bookingId : webinarId;
+  const noun = isCall ? 'call' : isClass ? 'class' : 'session';
+  const recId = webinar?.recId ?? null;
   const [now, setNow] = useState(() => Date.now());
   // A call starts with audio on, as Zoom's preview does. Video always starts off
-  const [muted, setMuted] = useState(!isCall);
+  const [muted, setMuted] = useState(!isRoom);
   const [videoOn, setVideoOn] = useState(false);
   // A call's microphone and camera, picked on its join screen ('' = the default)
   const [micId, setMicId] = useState('');
@@ -181,24 +204,25 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
   const [devices, refreshDevices] = useDevices();
   // The coach's screen, shared in a call
   const share = useScreenShare();
-  // The side panel: 'people' (Participants), 'chat' or none, one at a time as in Zoom
+  const sharing = Boolean(share.stream);
+  // The side panel: 'people' (Participants), 'chat', 'tools' (Host tools) or none, one at a time as in Zoom
   const [panel, setPanel] = useState(null);
   const listOpen = panel === 'people';
   const chatOpen = panel === 'chat';
+  const toolsOpen = panel === 'tools';
   const togglePanel = (name) => setPanel((p) => (p === name ? null : name));
   // End: Zoom's two choices; endedAll says which they took
   const [endOpen, setEndOpen] = useState(false);
   const [endedAll, setEndedAll] = useState(false);
-  // Webinars and calls start on "Ready to join?"; classes aren't recorded,
-  // so they go straight in. 'ready' | 'room' | 'left'
-  const [stage, setStage] = useState(() => (webinar && !isClass ? 'ready' : 'room'));
+  // Starts on the join screen (a webinar's "Ready to join?"). 'ready' | 'room' | 'left'
+  const [stage, setStage] = useState('ready');
   const left = stage === 'left';
   // Record this session (or call): what they chose last time here, ticked the first time
   const [record, setRecord] = useState(() => recordChoiceOf(recId) ?? true);
   // Whether this time in the room records: their choice, unless storage
   // was full when they joined. Set on Join meeting.
   const [recOn, setRecOn] = useState(false);
-  const recording = !isClass && recOn;
+  const recording = recOn;
   // Recording paused from the toolbar; never paused on joining
   const [paused, setPaused] = useState(false);
   // A call's "This call isn't being recorded" bar, until they close it
@@ -215,7 +239,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
   };
   // In a call with audio on: check the microphone works, and again when another's picked
   useMicCheck({
-    on: isCall && stage === 'room' && !muted,
+    on: isRoom && stage === 'room' && !muted,
     micId,
     onOpen: (id) => {
       setOpenMic(id);
@@ -265,7 +289,12 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
   const presenceKey = webinar?.presenceKey ?? null;
   const [, setPresenceTick] = useState(0);
   // In a call the guest also sees whether the coach's audio and video are on
-  const here = useEffectEvent(() => hostHere(presenceKey, isCall ? { muted, videoOn } : {}));
+  const here = useEffectEvent(() => {
+    const isNew = hostHere(presenceKey, isRoom ? { muted, videoOn, sharing } : {});
+    if (!isRoom) return;
+    if (isNew) freshChat(presenceKey);
+    if (pretendPeople > 0) fillRoom(presenceKey, pretendPeople);
+  });
   useEffect(() => onPresenceChange(() => setPresenceTick((n) => n + 1)), []);
   useEffect(() => {
     if (!webinar || webinar.cancelled || stage !== 'room') return undefined;
@@ -280,14 +309,35 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
     };
   }, [webinar, presenceKey, stage]);
   useEffect(() => {
-    if (isCall && !webinar.cancelled && stage === 'room') here();
-  }, [webinar, isCall, stage, muted, videoOn]);
+    if (isRoom && !webinar.cancelled && stage === 'room') here();
+  }, [webinar, isRoom, stage, muted, videoOn, sharing]);
   const presence = presenceKey ? presenceOf(presenceKey, now) : { hostIn: false, waiting: [], inRoom: [] };
   const { waiting, inRoom } = presence;
+  // What everyone else can do (Host tools)
+  const allow = presenceKey ? { ...presence.allow, chat: chatWhoOf(presenceKey) !== 'none' } : null;
+  // Everyone here, for the tiles and Participants
+  const people = [{ id: 'host', name: mockAccount.name, host: true, me: true, muted, videoOn, sharing }, ...inRoom];
+  // The guest sharing their screen, unless the coach is (theirs then stops)
+  const theirShare = inRoom.find((p) => p.sharing) ?? null;
 
   // The coach in the chat: the host, by their account name
   const chatMe = { id: 'host', name: mockAccount.name, host: true };
   const unread = useChatUnread(stage === 'room' ? presenceKey : null, chatMe, chatOpen);
+
+  const myCamera = (
+    <LiveCamera
+      deviceId={cameraId}
+      onOpen={(id) => {
+        setOpenCamera(id);
+        setCameraProblem(null);
+        refreshDevices();
+      }}
+      onProblem={(problem) => {
+        setCameraProblem(problem);
+        setVideoOn(false);
+      }}
+    />
+  );
 
   if (!webinar) {
     return (
@@ -348,9 +398,10 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
       setBarOpen(true);
       setStage('room');
     };
-    if (isCall) {
+    if (isRoom) {
       return (
         <CoachJoinScreen
+          noun={noun}
           name={webinar.name}
           when={webinar.whenLine}
           muted={muted}
@@ -395,23 +446,23 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
           </p>
           {recording && (
             <p className="zm__message-text zm__message-rec">
-              {isCall
-                ? "Recording stopped. Rejoin with Start and record and it carries on; otherwise you'll find it on this booking and in Cloud Storage, once Zoom has processed it."
+              {isRoom
+                ? `Recording stopped. Rejoin with Start and record and it carries on; otherwise you'll find it ${isCall ? 'on this booking and ' : ''}in Cloud Storage, once Zoom has processed it.`
                 : "Recording stopped. Rejoin with Record this session ticked and it carries on; otherwise you'll find it on this session's Recording tab and in Cloud Storage, once Zoom has processed it."}
             </p>
           )}
-          {!isClass && !recording && (
+          {!recording && (
             <p className="zm__message-text zm__message-rec">This {noun} wasn't recorded while you were in.</p>
           )}
           <div className="zm__message-actions">
-            {/* A webinar or call asks about recording again; a class goes straight back in */}
+            {/* Asks about recording again */}
             <button
               type="button"
               className="zm__primary"
               onClick={() => {
                 setEndedAll(false);
-                if (isCall) setVideoOn(false); // always starts off, on Rejoin too
-                setStage(isClass ? 'room' : 'ready');
+                if (isRoom) setVideoOn(false); // always starts off, on Rejoin too
+                setStage('ready');
               }}
             >
               Rejoin
@@ -426,7 +477,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
   }
 
   return (
-    <div className="zm">
+    <div className={isRoom ? 'zm zm--room' : 'zm'}>
       <header className="zm__bar">
         <span className="zm__brand">
           zoom <span className="zm__mock">Mock</span>
@@ -446,7 +497,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
               Recording paused
             </span>
           )}
-          {!isClass && !recording && (
+          {!recording && (
             <span className="zm__rec zm__rec--off">
               <VideoOff size={13} aria-hidden="true" />
               Not recording
@@ -472,15 +523,10 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
         </p>
       )}
 
-      {isCall && !recording && barOpen && <NotRecordingBar onStart={startRecording} onClose={() => setBarOpen(false)} />}
+      {isRoom && !recording && barOpen && <NotRecordingBar noun={noun} onStart={startRecording} onClose={() => setBarOpen(false)} />}
 
       {share.stream && <SharingBar surface={share.surface} onStop={share.stop} />}
-      {share.blocked && (
-        <p className="zm__notice" role="status">
-          Your computer isn’t letting this browser share the screen. Allow it in your computer’s privacy settings, under screen
-          recording, then click Share again.
-        </p>
-      )}
+      {share.blocked && <ShareBlocked />}
       {micProblem && (
         <p className="zm__notice" role="status">
           <DeviceProblem kind="microphone" problem={micProblem} />
@@ -509,27 +555,22 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
       )}
 
       <main className="zm__body">
-        <section
-          className={share.stream ? 'zm__stage shs__stage' : inRoom.length > 0 ? 'zm__stage zm__stage--grid' : 'zm__stage'}
-          aria-label="Video"
-        >
-          {share.stream && <SharedScreen stream={share.stream} surface={share.surface} />}
-          <div className="shs__people">
+        {isRoom ? (
+          <VideoStage
+            people={people.map((p) => (p.me && videoOn ? { ...p, camera: myCamera } : p))}
+            screen={
+              sharing ? (
+                <SharedScreen stream={share.stream} surface={share.surface} />
+              ) : (
+                theirShare && <TheirScreen name={theirShare.name} />
+              )
+            }
+            onMore={() => setPanel('people')}
+          />
+        ) : (
+          <section className={inRoom.length > 0 ? 'zm__stage zm__stage--grid' : 'zm__stage'} aria-label="Video">
             <div className={videoOn ? 'zm__tile zm__tile--video' : 'zm__tile'}>
-              {videoOn && isCall ? (
-                <LiveCamera
-                  deviceId={cameraId}
-                  onOpen={(id) => {
-                    setOpenCamera(id);
-                    setCameraProblem(null);
-                    refreshDevices();
-                  }}
-                  onProblem={(problem) => {
-                    setCameraProblem(problem);
-                    setVideoOn(false);
-                  }}
-                />
-              ) : videoOn ? (
+              {videoOn ? (
                 <p className="zm__tile-note">Your camera would show here. The prototype doesn’t use it.</p>
               ) : (
                 <span className="zm__avatar" aria-hidden="true">
@@ -547,16 +588,54 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                 <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
                   {initials(p.name)}
                 </span>
-                <span className="zm__nameplate">
-                  {isCall && <AvStatus muted={p.muted} />}
-                  {p.name}
-                </span>
+                <span className="zm__nameplate">{p.name}</span>
               </div>
             ))}
-          </div>
-        </section>
+          </section>
+        )}
 
-        {listOpen && (
+        {listOpen && isRoom && (
+          <PeoplePanel
+            people={people}
+            actions={(p) =>
+              p.me ? null : (
+                <GuestActions
+                  name={p.name}
+                  noun={noun}
+                  muted={p.muted}
+                  canTalk={allow.talk || Boolean(p.mayTalk)}
+                  talkOn={allow.talk}
+                  onMute={() => muteGuest(presenceKey, p.id)}
+                  onLetTalk={() => letTalk(presenceKey, p.id)}
+                  onRemove={() => removeGuest(presenceKey, p.id)}
+                />
+              )
+            }
+            note={
+              inRoom.length > 0 ? null : isCall ? `${webinar.guest} shows here when they join.` : 'Members show here as they join.'
+            }
+            onClose={() => setPanel(null)}
+          >
+            <CopyInvite
+              key={presenceKey}
+              link={isCall ? callJoinLink(webinar.id) : `${window.location.origin}${classStudentHref(webinar.id)}`}
+            />
+          </PeoplePanel>
+        )}
+
+        {toolsOpen && (
+          <HostTools
+            who={isClass ? 'Members' : 'Guests'}
+            allow={allow}
+            onSet={(what, on) => {
+              if (what === 'chat') setChatWho(presenceKey, on ? 'everyone' : 'none');
+              else setAllow(presenceKey, what, on);
+            }}
+            onClose={() => setPanel(null)}
+          />
+        )}
+
+        {listOpen && !isRoom && (
           <aside className="zm__panel" aria-labelledby="zm-panel-title">
             <div className="zm__panel-head">
               <h2 className="zm__panel-title" id="zm-panel-title">
@@ -601,42 +680,20 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                 <span className="zm__person-name">
                   {host} <span className="zm__person-role">(Host, me)</span>
                 </span>
-                {isCall ? (
-                  <AvStatus muted={muted} videoOn={videoOn} />
-                ) : muted ? (
-                  <MicOff size={15} aria-label="Muted" />
-                ) : (
-                  <Mic size={15} aria-label="Unmuted" />
-                )}
+                {muted ? <MicOff size={15} aria-label="Muted" /> : <Mic size={15} aria-label="Unmuted" />}
               </li>
               {inRoom.map((p) => (
-                <li key={p.id} className={isCall ? 'zm__person cpl__person' : 'zm__person'}>
+                <li key={p.id} className="zm__person">
                   <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
                     {initials(p.name)}
                   </span>
                   <span className="zm__person-name">{p.name}</span>
-                  {isCall && (
-                    <>
-                      <AvStatus muted={p.muted} videoOn={p.videoOn} />
-                      <GuestActions
-                        name={p.name}
-                        muted={p.muted}
-                        onMute={() => muteGuest(presenceKey, p.id)}
-                        onRemove={() => removeGuest(presenceKey, p.id)}
-                      />
-                    </>
-                  )}
                 </li>
               ))}
             </ul>
             {inRoom.length === 0 && (
-              <p className="zm__panel-note">
-                {isCall
-                  ? `${webinar.guest} shows here when they join.`
-                  : `${isClass ? 'Members' : 'People who signed up'} show here as they join.`}
-              </p>
+              <p className="zm__panel-note">People who signed up show here as they join.</p>
             )}
-            {isCall && <CopyInvite link={callJoinLink(webinar.id)} />}
           </aside>
         )}
 
@@ -647,7 +704,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
 
       <footer className="zm__tools">
         <div className="zm__tools-group">
-          {isCall ? (
+          {isRoom ? (
             <CallAudioVideo
               devices={devices}
               onOpen={refreshDevices}
@@ -698,7 +755,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
             />
           )}
           {/* A call that isn't recorded can start any time */}
-          {isCall && !recording && <ToolButton icon={Circle} label="Record" onClick={startRecording} />}
+          {isRoom && !recording && <ToolButton icon={Circle} label="Record" onClick={startRecording} />}
           <ToolButton
             icon={Users}
             label="Participants"
@@ -707,7 +764,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
             onClick={() => togglePanel('people')}
           />
           <ToolButton icon={MessageSquare} label="Chat" badge={unread} pressed={chatOpen} onClick={() => togglePanel('chat')} />
-          {isCall && canShareScreen() && (
+          {isRoom && canShareScreen() && (
             <ToolButton
               icon={share.stream ? X : MonitorUp}
               label={share.stream ? 'Stop share' : 'Share'}
@@ -715,6 +772,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
               onClick={share.stream ? share.stop : share.start}
             />
           )}
+          {isRoom && <ToolButton icon={ShieldCheck} label="Host tools" pressed={toolsOpen} onClick={() => togglePanel('tools')} />}
         </div>
         <div className="zm__tools-group zm__tools-group--end">
           <button type="button" className="zm__end" onClick={() => setEndOpen((o) => !o)} aria-expanded={endOpen}>
@@ -734,6 +792,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                   setStage('left'); // the room's own effects stop the recording and say the host left
                   endForAll(presenceKey);
                   clearChat(presenceKey); // live only: the chat ends with the meeting
+                  if (isRoom) freshChat(presenceKey);
                 }}
               >
                 End Meeting for All

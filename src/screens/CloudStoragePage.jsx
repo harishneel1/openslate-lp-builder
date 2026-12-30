@@ -570,7 +570,7 @@ export default function CloudStoragePage({ webinars = [], onOpenRecording }) {
                   onMenu={(open) => setMenuFor(open ? a.id : null)}
                   noteOpen={noteFor === a.id}
                   onDownload={() => setNoteFor(a.id)}
-                  onOpen={a.kind === 'recording' ? () => onOpenRecording?.(a) : null}
+                  onOpen={a.kind === 'recording' && !a.batchId ? () => onOpenRecording?.(a) : null}
                   onDelete={() => {
                     setMenuFor(null);
                     setDeleting(a);
@@ -593,7 +593,7 @@ export default function CloudStoragePage({ webinars = [], onOpenRecording }) {
                 onMenu={(open) => setMenuFor(open ? a.id : null)}
                 noteOpen={noteFor === a.id}
                 onDownload={() => setNoteFor(a.id)}
-                onOpen={a.kind === 'recording' ? () => onOpenRecording?.(a) : null}
+                onOpen={a.kind === 'recording' && !a.batchId ? () => onOpenRecording?.(a) : null}
                 onDelete={() => {
                   setMenuFor(null);
                   setDeleting(a);
@@ -724,7 +724,7 @@ function AssetRow({ asset, selected, onSelect, menuOpen, onMenu, noteOpen, onDow
   const isRecording = asset.kind === 'recording';
   // The format is on the tile, so the line doesn't repeat it
   const detail = isRecording
-    ? [asset.bookingId ? 'Call recording' : 'Webinar recording', asset.when, lengthOf(asset.duration)].filter(Boolean).join(' · ')
+    ? [asset.batchId ? 'Class recording' : asset.bookingId ? 'Call recording' : 'Webinar recording', asset.when, lengthOf(asset.duration)].filter(Boolean).join(' · ')
     : [typeOf(asset.type).one, `Added ${asset.day}`].join(' · ');
 
   const items = [
@@ -973,7 +973,11 @@ function DeleteManyDialog({ assets, onCancel, onConfirm }) {
   const bytes = assets.reduce((sum, a) => sum + a.bytes, 0);
   const recordings = assets.filter((a) => a.kind === 'recording').length;
   // What stays: a session (and its people) or a 1:1 booking
-  const stays = assets.some((a) => a.kind === 'recording' && a.bookingId)
+  const stays = assets.some((a) => a.kind === 'recording' && a.batchId)
+    ? recordings === 1
+      ? 'its class stays'
+      : 'what they were recorded from stays'
+    : assets.some((a) => a.kind === 'recording' && a.bookingId)
     ? recordings === 1
       ? 'its session or booking stays'
       : 'their sessions and bookings stay'
@@ -1014,8 +1018,8 @@ function DeleteDialog({ asset, onCancel, onConfirm }) {
       {isRecording ? (
         <p>
           The recording of <strong>“{asset.name}”</strong>
-          {asset.when ? ` from the ${asset.when} ${asset.bookingId ? 'call' : 'session'}` : ''} will be deleted for good, freeing
-          up {formatBytes(asset.bytes)}. {asset.bookingId ? 'The booking stays.' : 'The session and its people stay.'} This can’t
+          {asset.when ? ` from the ${asset.when} ${asset.batchId ? 'class' : asset.bookingId ? 'call' : 'session'}` : ''} will be deleted for good, freeing
+          up {formatBytes(asset.bytes)}. {asset.batchId ? 'The class and its students stay.' : asset.bookingId ? 'The booking stays.' : 'The session and its people stay.'} This can’t
           be undone.
         </p>
       ) : (

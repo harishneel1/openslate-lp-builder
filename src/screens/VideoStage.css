@@ -1,0 +1,173 @@
+/* Everyone in a 1:1 call or a group class (VideoStage). Colours, tiles and
+   nameplates come from ZoomMeetingPage.css (.zm). */
+
+/* The room is exactly the window's height, so the tiles know how much
+   there is and the lists beside them scroll */
+.zm--room {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.zm--room .zm__body {
+  min-height: 220px;
+}
+
+.vs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 24px;
+}
+
+.vs__area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+/* The largest 16:9 tiles that fit both ways */
+.vs__tiles {
+  --gap: 12px;
+  --wide: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  --high: calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows) * 16 / 9);
+  --tile: calc(min(var(--wide), var(--high), 880px) - 1px);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  align-content: center;
+  justify-content: center;
+  max-width: calc(var(--cols) * (var(--tile) + var(--gap)));
+  height: 100%;
+  margin: 0 auto;
+}
+
+.vs .vs__tile {
+  flex: none;
+  width: var(--tile);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.vs .vs__tile[hidden] {
+  display: none;
+}
+
+.vs__tile .zm__avatar {
+  width: clamp(30px, 21cqw, 128px);
+  font-size: clamp(12px, 7.2cqw, 44px);
+}
+
+.vs__tile .zm__nameplate {
+  bottom: clamp(4px, 2cqw, 10px);
+  left: clamp(4px, 2cqw, 10px);
+  max-width: calc(100% - 2 * clamp(4px, 2cqw, 10px));
+}
+
+.vs__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vs__pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--zm-muted);
+}
+
+.vs__page {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--zm-text);
+  background: var(--zm-tile);
+  border: 0;
+  border-radius: 50%;
+}
+
+.vs__page:hover:not(:disabled) {
+  background: #444;
+}
+
+.vs__page:disabled {
+  color: #6a6a6a;
+  cursor: default;
+}
+
+/* Someone's sharing: their screen, with a column of tiles beside it */
+.vs--share {
+  flex-direction: row;
+  padding: 16px;
+}
+
+.vs--share .vs__area {
+  flex: 0 0 200px;
+}
+
+.vs--share .vs__tiles {
+  --tile: min(100cqw, calc((100cqh - 3 * var(--gap)) / 4 * 16 / 9));
+
+  flex-flow: column nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  max-width: none;
+}
+
+.vs--share .zm__nameplate {
+  font-size: 12px;
+}
+
+.vs__more {
+  font-weight: 600;
+  color: var(--zm-text);
+  border: 0;
+}
+
+.vs__more:hover {
+  background: #444;
+}
+
+@media (max-width: 720px) {
+  .vs {
+    padding: 12px;
+  }
+
+  .vs--share {
+    flex-direction: column;
+  }
+
+  .vs--share .vs__area {
+    flex: 0 0 68px;
+  }
+
+  .vs--share .vs__tiles {
+    --tile: min(calc((100cqw - 2 * var(--gap)) / 3), 120px);
+
+    flex-flow: row nowrap;
+    justify-content: center;
+  }
+}
+
+/* Phones: the coach's toolbar has the most buttons, and must still fit */
+@media (max-width: 600px) {
+  .zm--room .zm__tools {
+    gap: 2px;
+    padding: 6px 4px;
+  }
+
+  .zm--room .zm__tools-group {
+    gap: 0;
+  }
+
+  .zm--room .zm__end {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}

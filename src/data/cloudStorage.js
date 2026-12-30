@@ -6,6 +6,7 @@ import { coachZone, exactDay } from './buildBookingsJson';
 import { zoned } from '../utils/slots';
 import { deleteBlob, saveBlob } from './fileBlobs';
 import { readyCallRecordings } from './callRecordings';
+import { readyClassRecordings } from './classRecordings';
 
 // ------------------------------------------------------------
 // Cloud Storage: everything a coach keeps with us, and how much of their
@@ -30,7 +31,8 @@ import { readyCallRecordings } from './callRecordings';
 //           upload),
 //     ext ('PDF', 'MP4'), name, bytes, at (ms, when it was added),
 //     day ('Sat 7 Nov', when it was added),
-//     webinarId (a session's) or bookingId (a 1:1 call's),
+//     webinarId (a session's), bookingId (a 1:1 call's) or batchId and
+//     recId (a group class's),
 //     when ('Sat 7 Nov, 7:00 pm IST'), duration (ms)   recordings only }
 //
 // A recording's size is worked out from its length (sizeOfRecording),
@@ -209,9 +211,24 @@ export function assetsOf({ webinars = [], now = Date.now() } = {}) {
     duration: rec.duration,
   }));
 
+  const classes = readyClassRecordings(now).map(({ batchId, recId, rec, name, when }) => ({
+    id: `recording:${recId}`,
+    kind: 'recording',
+    type: 'video',
+    ext: 'MP4',
+    name,
+    bytes: sizeOfRecording(rec.duration),
+    at: rec.readyAt,
+    day: dayOf(rec.readyAt, zone),
+    batchId,
+    recId,
+    when,
+    duration: rec.duration,
+  }));
+
   const files = loadFiles().map((f) => fileAsset(f, zone));
 
-  return [...recordings, ...calls, ...files];
+  return [...recordings, ...calls, ...classes, ...files];
 }
 
 // One uploaded file by its asset id ('file:f-…'), or null if it's gone
@@ -300,7 +317,7 @@ export function setPretendStorage(percent, now = Date.now()) {
 
 // Deletes one asset for good. Returns true once it's gone.
 export function deleteAsset(asset) {
-  if (asset.kind === 'recording') return deleteRecording(asset.bookingId ?? asset.webinarId);
+  if (asset.kind === 'recording') return deleteRecording(asset.recId ?? asset.bookingId ?? asset.webinarId);
   const fileId = asset.id.replace(/^file:/, '');
   const gone = saveFiles(loadFiles().filter((f) => f.id !== fileId));
   if (gone) deleteBlob(fileId);

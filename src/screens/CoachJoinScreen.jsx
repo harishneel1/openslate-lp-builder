@@ -7,7 +7,7 @@ import { loadSaved } from '../utils/storage';
 import './CoachJoinScreen.css'; // after ZoomMeetingPage.css, whose colours (.zm) it uses
 
 // ------------------------------------------------------------
-// The coach's join screen for a 1:1 video call, laid out like Zoom's own
+// The coach's join screen for a 1:1 video call or a group class, laid out like Zoom's own
 // preview. Join call on a booking opens it (ZoomMeetingPage, stage
 // 'ready'); Start goes into the call. Webinars keep "Ready to join?".
 //
@@ -101,7 +101,9 @@ function useStorageUsage() {
 // muted, videoOn, micId, cameraId and their setters live in
 // ZoomMeetingPage, so the call starts as it was left here.
 // onJoin({ record, full }): full says it couldn't record because storage is full
+// noun: 'call' or 'class', for its words
 export default function CoachJoinScreen({
+  noun = 'call',
   name,
   when,
   muted,
@@ -206,7 +208,7 @@ export default function CoachJoinScreen({
             value={cameraId || openCamera}
             onPick={onCamera}
           />
-          <StartMenu usage={usage} onJoin={onJoin} />
+          <StartMenu noun={noun} usage={usage} onJoin={onJoin} />
         </div>
 
         <div role="status">
@@ -220,7 +222,7 @@ export default function CoachJoinScreen({
 
 // Start, and the choice it opens just above it: record or not, with how
 // full their storage is. Esc, or a click anywhere else, closes it.
-function StartMenu({ usage, onJoin }) {
+function StartMenu({ noun, usage, onJoin }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const button = useRef(null);
@@ -250,7 +252,7 @@ function StartMenu({ usage, onJoin }) {
       {open && (
         <div className="cj__choice" role="dialog" aria-labelledby="cj-choice-title">
           <h2 className="cj__choice-title" id="cj-choice-title">
-            {full ? 'This call can’t be recorded' : 'Do you want to record this call?'}
+            {full ? `This ${noun} can’t be recorded` : `Do you want to record this ${noun}?`}
           </h2>
           <p className={`cj__storage cj__storage--${usage.level}`}>
             {full
@@ -306,12 +308,12 @@ const UpgradeLink = () => (
 // In the call, while it isn't recorded: says so, with Start recording, so
 // a coach who forgot needn't leave and join again. Closing it leaves the
 // top bar's "Not recording" and the toolbar's Record.
-export function NotRecordingBar({ onStart, onClose }) {
+export function NotRecordingBar({ noun = 'call', onStart, onClose }) {
   const full = useStorageUsage().level === 'full';
   return (
     <div className="cj__bar" role="status">
       <span className="cj__bar-text">
-        <strong>This call isn’t being recorded.</strong>
+        <strong>This {noun} isn’t being recorded.</strong>
         {full && ' Your storage is full.'}
       </span>
       {full ? (

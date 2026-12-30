@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Link, Mic, MicOff, Video, VideoOff } from 'lucide-react';
+import { Check, Link, Mic, MicOff, Search, Video, VideoOff, X } from 'lucide-react';
+import { initials } from '../utils/initials';
+import { roleOf } from '../utils/roomPeople';
 import './CallPeople.css';
 
 // ------------------------------------------------------------
-// People in a 1:1 call's Participants list: whether each one's audio and
-// video are on, and what the coach can do about the guest.
+// Participants in a 1:1 call or a group class: whether each one's audio
+// and video are on, and what the coach can do about a guest.
 //
 //   ┌ Participants (2) ───────────── ✕ ┐
 //   │ HN  Harish Neel (Host, me)  🎤 📷 │
@@ -15,7 +17,8 @@ import './CallPeople.css';
 //   └──────────────────────────────────┘
 //
 // Mute turns the guest's audio off; only they can turn it back on, as in
-// Zoom. Remove asks first, since they can't come back to this call.
+// Zoom. With Talk off (HostTools), Let them talk stands in its place.
+// Remove asks first, since they can't come back to this meeting.
 // Copy invite link is for a guest who can't find theirs: the same link
 // they got when they booked.
 // ------------------------------------------------------------
@@ -32,14 +35,29 @@ export function AvStatus({ muted, videoOn }) {
   );
 }
 
-export function GuestActions({ name, muted, onMute, onRemove }) {
+// canTalk: they can unmute (Talk is on, or they were let talk while it's off)
+// talkOn: the Talk switch (HostTools)
+export function GuestActions({ name, noun = 'call', muted, canTalk = true, talkOn = true, onMute, onLetTalk, onRemove }) {
   const dialog = useRef(null);
   return (
     <div className="cpl__actions">
-      {/* Stays in place once pressed, so Remove never slides under the pointer */}
-      <button type="button" className="cpl__action" disabled={muted} onClick={onMute} aria-label={muted ? `${name} is muted` : `Mute ${name}`}>
-        {muted ? 'Muted' : 'Mute'}
-      </button>
+      {canTalk ? (
+        // Stays in place once pressed, so Remove never slides under the pointer.
+        // Let talk but still muted: Mute takes that back
+        <button
+          type="button"
+          className="cpl__action"
+          disabled={muted && talkOn}
+          onClick={onMute}
+          aria-label={muted && talkOn ? `${name} is muted` : `Mute ${name}`}
+        >
+          {muted && talkOn ? 'Muted' : 'Mute'}
+        </button>
+      ) : (
+        <button type="button" className="cpl__action" onClick={onLetTalk} aria-label={`Let ${name} talk`}>
+          Let them talk
+        </button>
+      )}
       <button
         type="button"
         className="cpl__action cpl__action--remove"
@@ -49,8 +67,10 @@ export function GuestActions({ name, muted, onMute, onRemove }) {
         Remove
       </button>
       <dialog className="cpl__dialog" ref={dialog} aria-label={`Remove ${name}?`}>
-        <h2 className="cpl__dialog-title">Remove {name} from this call?</h2>
-        <p className="cpl__dialog-text">They can’t rejoin unless you end the call for everyone and start it again.</p>
+        <h2 className="cpl__dialog-title">
+          Remove {name} from this {noun}?
+        </h2>
+        <p className="cpl__dialog-text">They can’t rejoin unless you end the {noun} for everyone and start it again.</p>
         <div className="cpl__dialog-actions">
           <button type="button" className="zm__secondary" autoFocus onClick={() => dialog.current.close()}>
             Cancel
@@ -61,6 +81,67 @@ export function GuestActions({ name, muted, onMute, onRemove }) {
         </div>
       </dialog>
     </div>
+  );
+}
+
+// The Participants panel, the coach's and the guests' alike. The list
+// scrolls; search shows once there are more than SEARCH_FROM people.
+// people:     [{ id, name, host, me, muted, videoOn }], in the order shown
+// actions(p): what goes under a person (the coach's GuestActions), or nothing
+// note:       said under the list
+// children:   the foot of the panel (CopyInvite)
+const SEARCH_FROM = 10;
+
+export function PeoplePanel({ people, actions, note, onClose, children }) {
+  const [text, setText] = useState('');
+  const searchable = people.length > SEARCH_FROM;
+  const query = searchable ? text.trim().toLowerCase() : '';
+  const shown = query ? people.filter((p) => p.name.toLowerCase().includes(query)) : people;
+  return (
+    <aside className="zm__panel cpl" aria-labelledby="cpl-title">
+      <div className="zm__panel-head">
+        <h2 className="zm__panel-title" id="cpl-title">
+          Participants ({people.length})
+        </h2>
+        <button type="button" className="zm__icon" onClick={onClose} aria-label="Close participants">
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      {searchable && (
+        <label className="cpl__search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Find a participant"
+            aria-label="Find a participant"
+          />
+        </label>
+      )}
+      <div className="cpl__scroll">
+        <ul className="zm__people">
+          {shown.map((p) => {
+            const under = actions?.(p);
+            return (
+              <li key={p.id} className={under ? 'zm__person cpl__person' : 'zm__person'}>
+                <span className={p.host ? 'zm__person-avatar' : 'zm__person-avatar zm__person-avatar--guest'} aria-hidden="true">
+                  {initials(p.name)}
+                </span>
+                <span className="zm__person-name">
+                  {p.name} {roleOf(p) && <span className="zm__person-role">{roleOf(p)}</span>}
+                </span>
+                <AvStatus muted={p.muted} videoOn={p.videoOn} />
+                {under}
+              </li>
+            );
+          })}
+        </ul>
+        {query && shown.length === 0 && <p className="zm__panel-note">No one called “{text.trim()}” is here.</p>}
+        {!query && note && <p className="zm__panel-note">{note}</p>}
+      </div>
+      {children}
+    </aside>
   );
 }
 
