@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
-import { MessageSquare, Mic, MicOff, Pause, Users, Video, VideoOff } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { MessageSquare, Mic, MicOff, Pause, Users, Video, VideoOff, X } from 'lucide-react';
 import { readMeeting } from '../data/meetings';
 import { HEARTBEAT_MS, guestHere, guestLeft, onPresenceChange, presenceOf } from '../data/meetingPresence';
 import { onRecordingsChange, recordingOf } from '../data/recordings';
 import { getBooking } from '../data/bookingsStore';
 import { isRemoved, peopleOf } from '../data/webinarSignups';
 import { initials } from '../utils/initials';
+import { useDevices, useMicCheck } from '../utils/callDevices';
+import { AvStatus } from './CallPeople';
+import { DevicePicker, DeviceProblem, LiveCamera, Problem } from './CoachJoinScreen';
 import MeetingChat, { useChatUnread } from './MeetingChat';
-import { ToolButton } from './ZoomMeetingPage';
+import { CallAudioVideo, ToolButton } from './ZoomMeetingPage';
 import './ZoomMeetingPage.css';
 import './JoinMeetingPage.css'; // Zoom's join preview, waiting screens and dialogs
 
@@ -33,6 +36,9 @@ import './JoinMeetingPage.css'; // Zoom's join preview, waiting screens and dial
 //                              Zoom's red "Recording" badge while the coach
 //                              records. No pop-up asking them to agree.
 //    A 1:1 call has Chat with the coach (MeetingChat), beside Participants.
+//    The guest's camera, microphone and pickers there are the browser's own,
+//    from the preview on, as the coach's are (CoachJoinScreen). The coach
+//    can mute them (they unmute themselves) or remove them.
 //    Leave, then Rejoin straight back (no preview again).
 // Cancelled, ended and broken links each say so instead.
 // ------------------------------------------------------------
@@ -103,8 +109,23 @@ export default function JoinMeetingPage({ kind, id, params }) {
   const [now, setNow] = useState(() => Date.now());
   const [name, setName] = useState(() => join.knownName || rememberedName());
   const [remember, setRemember] = useState(() => rememberedName() !== '');
-  const [muted, setMuted] = useState(true);
+  const isCall = kind === 'call';
+  // A call starts as the coach's does: audio on, video off
+  const [muted, setMuted] = useState(!isCall);
   const [videoOn, setVideoOn] = useState(false);
+  // A call's microphone, speaker and camera ('' = the default), what the
+  // browser opened when nothing was picked, and why one wouldn't open
+  const [devices, refreshDevices] = useDevices();
+  const [micId, setMicId] = useState('');
+  const [speakerId, setSpeakerId] = useState('');
+  const [cameraId, setCameraId] = useState('');
+  const [openMic, setOpenMic] = useState('');
+  const [openCamera, setOpenCamera] = useState('');
+  const [micProblem, setMicProblem] = useState(null);
+  const [cameraProblem, setCameraProblem] = useState(null);
+  // The coach muted them, until they unmute
+  const [mutedByHost, setMutedByHost] = useState(false);
+  const lastMutedAt = useRef(null);
   // The side panel: 'people' (Participants), 'chat' or none, one at a time as in Zoom
   const [panel, setPanel] = useState(null);
   const listOpen = panel === 'people';
@@ -123,17 +144,29 @@ export default function JoinMeetingPage({ kind, id, params }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => onPresenceChange(() => setTick((n) => n + 1)), []);
+  const presenceChanged = useEffectEvent(() => {
+    setTick((n) => n + 1);
+    if (!isCall || !key) return;
+    const mutedAt = presenceOf(key).inRoom.find((p) => p.id === join.guestId)?.mutedAt ?? null;
+    if (mutedAt === lastMutedAt.current) return;
+    lastMutedAt.current = mutedAt;
+    if (mutedAt === null) return;
+    setMuted(true);
+    setMutedByHost(true);
+  });
+  useEffect(() => onPresenceChange(() => presenceChanged()), []);
   useEffect(() => onRecordingsChange(() => setTick((n) => n + 1)), []);
 
   useEffect(() => {
     document.title = meeting ? `Join · ${join.title}` : 'Join meeting';
   }, [meeting, join.title]);
 
+  const here = useEffectEvent(() =>
+    guestHere(key, join.guestId, name.trim(), { waitingRoom: join.waitingRoom, ...(isCall ? { muted, videoOn } : {}) }),
+  );
   // Joined: say they're here every few seconds; leaving or closing the tab takes them out
   useEffect(() => {
     if (!key || stage !== 'joined') return undefined;
-    const here = () => guestHere(key, join.guestId, name.trim(), { waitingRoom: join.waitingRoom });
     here();
     const beat = setInterval(here, HEARTBEAT_MS);
     const gone = () => guestLeft(key, join.guestId);
@@ -143,18 +176,66 @@ export default function JoinMeetingPage({ kind, id, params }) {
       window.removeEventListener('pagehide', gone);
       gone();
     };
-  }, [key, stage, join.guestId, join.waitingRoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, stage, join.guestId]);
+  // In a call, the coach sees their audio and video go on and off
+  useEffect(() => {
+    if (isCall && key && stage === 'joined') here();
+  }, [isCall, key, stage, muted, videoOn]);
 
   // Chat, in a 1:1 call: the guest's side of it
-  const hasChat = kind === 'call';
   const chatMe = { id: join.guestId, name: name.trim(), host: false };
-  const unread = useChatUnread(hasChat && stage === 'joined' ? key : null, chatMe, chatOpen);
+  const unread = useChatUnread(isCall && stage === 'joined' ? key : null, chatMe, chatOpen);
 
   // The host chose End Meeting for All after they joined: they're out
-  const endedAt = key ? presenceOf(key, now).endedAt : null;
+  const presence = key ? presenceOf(key, now) : null;
+  const endedAt = presence?.endedAt ?? null;
   useEffect(() => {
     if (stage === 'joined' && endedAt !== null && joinedAt !== null && endedAt >= joinedAt) setStage('ended');
   }, [stage, endedAt, joinedAt]);
+
+  // The coach removed them from this call
+  const removed = isCall && Boolean(presence?.removed.includes(join.guestId));
+  const ended = Boolean(meeting) && meeting.end !== null && now > meeting.end + ENDED_AFTER_MS && !presence.hostIn;
+
+  // A call with audio on: check the microphone works, and again when another's picked
+  useMicCheck({
+    on:
+      isCall && Boolean(meeting) && !meeting.cancelled && !removed && !muted && (stage === 'joined' || (stage === 'preview' && !ended)),
+    micId,
+    onOpen: (id) => {
+      setOpenMic(id);
+      setMicProblem(null);
+      refreshDevices();
+    },
+    onProblem: (problem) => {
+      setMicProblem(problem);
+      setMuted(true);
+    },
+  });
+  const toggleAudio = () => {
+    setMicProblem(null);
+    setMutedByHost(false);
+    setMuted((m) => !m);
+  };
+  const toggleVideo = () => {
+    setCameraProblem(null);
+    setVideoOn((v) => !v);
+  };
+  // Their own camera, in a call: the preview's, then their tile's
+  const myCamera = (
+    <LiveCamera
+      deviceId={cameraId}
+      onOpen={(id) => {
+        setOpenCamera(id);
+        setCameraProblem(null);
+        refreshDevices();
+      }}
+      onProblem={(problem) => {
+        setCameraProblem(problem);
+        setVideoOn(false);
+      }}
+    />
+  );
 
   // ---------- Links that can't be joined ----------
   if (join.problem === 'missing') {
@@ -164,7 +245,7 @@ export default function JoinMeetingPage({ kind, id, params }) {
       </Notice>
     );
   }
-  if (join.problem === 'removed') {
+  if (join.problem === 'removed' || removed) {
     return <Notice title="You can’t join this meeting">You have been removed from this meeting by the host.</Notice>;
   }
   // Times on the student's own clock (their device's), with its zone
@@ -188,8 +269,6 @@ export default function JoinMeetingPage({ kind, id, params }) {
     );
   }
 
-  const presence = presenceOf(key, now);
-  const ended = meeting.end !== null && now > meeting.end + ENDED_AFTER_MS && !presence.hostIn;
   if (ended && stage !== 'joined') {
     return (
       <Notice title="This meeting has been ended by host">
@@ -218,18 +297,19 @@ export default function JoinMeetingPage({ kind, id, params }) {
           <h1 className="jz__topic">{join.title}</h1>
 
           <div className={videoOn ? 'jz__video jz__video--on' : 'jz__video'}>
-            {videoOn ? (
+            {videoOn && !isCall ? (
               <p className="jz__video-note">Your camera would show here. The prototype doesn’t use it.</p>
             ) : (
               <span className="jz__video-name">{name.trim() || 'Your name'}</span>
             )}
+            {videoOn && isCall && myCamera}
           </div>
 
           <div className="jz__av">
             <button
               type="button"
               className={muted ? 'jz__av-btn jz__av-btn--off' : 'jz__av-btn'}
-              onClick={() => setMuted((m) => !m)}
+              onClick={toggleAudio}
               aria-pressed={!muted}
             >
               <span className="jz__av-icon">
@@ -240,7 +320,7 @@ export default function JoinMeetingPage({ kind, id, params }) {
             <button
               type="button"
               className={videoOn ? 'jz__av-btn' : 'jz__av-btn jz__av-btn--off'}
-              onClick={() => setVideoOn((v) => !v)}
+              onClick={toggleVideo}
               aria-pressed={videoOn}
             >
               <span className="jz__av-icon">
@@ -249,6 +329,33 @@ export default function JoinMeetingPage({ kind, id, params }) {
               {videoOn ? 'Stop Video' : 'Start Video'}
             </button>
           </div>
+
+          {isCall && (
+            <>
+              <div className="jz__devices">
+                <DevicePicker
+                  icon={Mic}
+                  kind="microphone"
+                  devices={devices.mics}
+                  loaded={devices.loaded}
+                  value={micId || openMic}
+                  onPick={setMicId}
+                />
+                <DevicePicker
+                  icon={Video}
+                  kind="camera"
+                  devices={devices.cameras}
+                  loaded={devices.loaded}
+                  value={cameraId || openCamera}
+                  onPick={setCameraId}
+                />
+              </div>
+              <div className="jz__problems" role="status">
+                {micProblem && <Problem kind="microphone" problem={micProblem} />}
+                {cameraProblem && <Problem kind="camera" problem={cameraProblem} />}
+              </div>
+            </>
+          )}
 
           <label className="jz__label" htmlFor="jm-name">
             Your Name
@@ -296,7 +403,10 @@ export default function JoinMeetingPage({ kind, id, params }) {
 
   // ---------- 2. Joined: waiting, or in ----------
   const me = [...presence.inRoom, ...presence.waiting].find((p) => p.id === join.guestId) ?? null;
-  const leave = () => setStage('left');
+  const leave = () => {
+    if (isCall) setVideoOn(false); // off on Rejoin, so nobody's seen before they mean to be
+    setStage('left');
+  };
 
   if (!presence.hostIn) {
     return (
@@ -337,24 +447,48 @@ export default function JoinMeetingPage({ kind, id, params }) {
         </p>
       </header>
 
+      {mutedByHost && muted && (
+        <p className="zm__notice" role="status">
+          The host muted you. Click Audio to unmute yourself.
+        </p>
+      )}
+      {micProblem && (
+        <p className="zm__notice" role="status">
+          <DeviceProblem kind="microphone" problem={micProblem} />
+        </p>
+      )}
+      {cameraProblem && (
+        <p className="zm__notice" role="status">
+          <DeviceProblem kind="camera" problem={cameraProblem} />
+        </p>
+      )}
+
       <main className="zm__body">
         <section className="zm__stage zm__stage--grid" aria-label="Video">
           <div className="zm__tile">
             <span className="zm__avatar" aria-hidden="true">
               {initials(meeting.hostName)}
             </span>
-            <span className="zm__nameplate">{meeting.hostName} (Host)</span>
+            <span className="zm__nameplate">
+              {isCall && <AvStatus muted={presence.host.muted} />}
+              {meeting.hostName} (Host)
+            </span>
           </div>
           {others.map((p) => (
             <div key={p.id} className="zm__tile">
               <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
                 {initials(p.name)}
               </span>
-              <span className="zm__nameplate">{p.name}</span>
+              <span className="zm__nameplate">
+                {isCall && <AvStatus muted={p.muted} />}
+                {p.name}
+              </span>
             </div>
           ))}
           <div className={videoOn ? 'zm__tile zm__tile--video' : 'zm__tile'}>
-            {videoOn ? (
+            {videoOn && isCall ? (
+              myCamera
+            ) : videoOn ? (
               <p className="zm__tile-note">Your camera would show here. The prototype doesn’t use it.</p>
             ) : (
               <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
@@ -370,7 +504,16 @@ export default function JoinMeetingPage({ kind, id, params }) {
 
         {listOpen && (
           <aside className="zm__panel" aria-label="Participants">
-            <h2 className="zm__panel-title jm__panel-title">Participants ({2 + others.length})</h2>
+            {isCall ? (
+              <div className="zm__panel-head">
+                <h2 className="zm__panel-title">Participants ({2 + others.length})</h2>
+                <button type="button" className="zm__icon" onClick={() => setPanel(null)} aria-label="Close participants">
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <h2 className="zm__panel-title jm__panel-title">Participants ({2 + others.length})</h2>
+            )}
             <ul className="zm__people">
               <li className="zm__person">
                 <span className="zm__person-avatar" aria-hidden="true">
@@ -379,6 +522,7 @@ export default function JoinMeetingPage({ kind, id, params }) {
                 <span className="zm__person-name">
                   {meeting.hostName} <span className="zm__person-role">(Host)</span>
                 </span>
+                {isCall && <AvStatus {...presence.host} />}
               </li>
               {others.map((p) => (
                 <li key={p.id} className="zm__person">
@@ -386,6 +530,7 @@ export default function JoinMeetingPage({ kind, id, params }) {
                     {initials(p.name)}
                   </span>
                   <span className="zm__person-name">{p.name}</span>
+                  {isCall && <AvStatus muted={p.muted} videoOn={p.videoOn} />}
                 </li>
               ))}
               <li className="zm__person">
@@ -395,26 +540,46 @@ export default function JoinMeetingPage({ kind, id, params }) {
                 <span className="zm__person-name">
                   {myName} <span className="zm__person-role">(me)</span>
                 </span>
+                {isCall && <AvStatus muted={muted} videoOn={videoOn} />}
               </li>
             </ul>
           </aside>
         )}
 
-        {hasChat && chatOpen && (
+        {isCall && chatOpen && (
           <MeetingChat chatKey={key} me={chatMe} hostName={meeting.hostName} onClose={() => setPanel(null)} />
         )}
       </main>
 
       <footer className="zm__tools">
         <div className="zm__tools-group">
-          <ToolButton icon={muted ? MicOff : Mic} label={muted ? 'Unmute' : 'Mute'} off={muted} menu onClick={() => setMuted((m) => !m)} />
-          <ToolButton
-            icon={videoOn ? Video : VideoOff}
-            label={videoOn ? 'Stop Video' : 'Start Video'}
-            menu
-            off={!videoOn}
-            onClick={() => setVideoOn((v) => !v)}
-          />
+          {isCall ? (
+            <CallAudioVideo
+              devices={devices}
+              onOpen={refreshDevices}
+              muted={muted}
+              onAudio={toggleAudio}
+              videoOn={videoOn}
+              onVideo={toggleVideo}
+              micId={micId || openMic}
+              onMic={setMicId}
+              speakerId={speakerId}
+              onSpeaker={setSpeakerId}
+              cameraId={cameraId || openCamera}
+              onCamera={setCameraId}
+            />
+          ) : (
+            <>
+              <ToolButton icon={muted ? MicOff : Mic} label={muted ? 'Unmute' : 'Mute'} off={muted} menu onClick={toggleAudio} />
+              <ToolButton
+                icon={videoOn ? Video : VideoOff}
+                label={videoOn ? 'Stop Video' : 'Start Video'}
+                menu
+                off={!videoOn}
+                onClick={toggleVideo}
+              />
+            </>
+          )}
         </div>
         <div className="zm__tools-group">
           <ToolButton
@@ -424,7 +589,7 @@ export default function JoinMeetingPage({ kind, id, params }) {
             pressed={listOpen}
             onClick={() => togglePanel('people')}
           />
-          {hasChat && (
+          {isCall && (
             <ToolButton
               icon={MessageSquare}
               label="Chat"

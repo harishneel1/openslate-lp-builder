@@ -34,6 +34,7 @@
 }
 
 .jz__video {
+  position: relative; /* a call's live camera fills it */
   display: grid;
   place-items: center;
   aspect-ratio: 16 / 9;
@@ -99,6 +100,18 @@
 
 .jz__av-btn--off .jz__av-icon {
   color: #ff4d4f;
+}
+
+/* A 1:1 call's microphone and camera (DevicePicker, CoachJoinScreen.css) */
+.jz__devices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.jz__problems:not(:empty) {
+  margin-bottom: 16px;
 }
 
 .jz__label {
@@ -290,6 +303,10 @@
 
 /* ---------- Phones ---------- */
 @media (max-width: 600px) {
+  .jz__devices {
+    grid-template-columns: 1fr;
+  }
+
   .jz__preview {
     margin-top: 8px;
   }

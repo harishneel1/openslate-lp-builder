@@ -329,7 +329,7 @@ export function NotRecordingBar({ onStart, onClose }) {
   );
 }
 
-function Problem({ kind, problem }) {
+export function Problem({ kind, problem }) {
   return (
     <p className="cj__problem">
       <AlertTriangle size={16} aria-hidden="true" />
@@ -341,7 +341,7 @@ function Problem({ kind, problem }) {
 }
 
 // kind: 'microphone' | 'camera'
-function DevicePicker({ icon: Icon, kind, devices, loaded, value, onPick }) {
+export function DevicePicker({ icon: Icon, kind, devices, loaded, value, onPick }) {
   const none = loaded && devices.length === 0;
   return (
     <label className="cj__device">

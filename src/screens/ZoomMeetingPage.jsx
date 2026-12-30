@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { AlertTriangle, ArrowRight, Check, ChevronUp, Circle, Lock, MessageSquare, Mic, MicOff, MonitorUp, Pause, Users, Video, VideoOff, X } from 'lucide-react';
 import { mockAccount } from '../data/myPage';
 import {
@@ -20,12 +20,13 @@ import {
   usageOf,
 } from '../data/cloudStorage';
 import { zoomMeetingId } from '../data/webinar';
-import { callMeetingId } from '../data/callMeetings';
+import { callJoinLink, callMeetingId } from '../data/callMeetings';
 import { readMeeting } from '../data/meetings';
 import { clearChat } from '../data/meetingChat';
 import MeetingChat, { useChatUnread } from './MeetingChat';
 import CoachJoinScreen, { DeviceProblem, LiveCamera, NotRecordingBar } from './CoachJoinScreen';
 import CallDeviceMenu from './CallDeviceMenu';
+import { AvStatus, CopyInvite, GuestActions } from './CallPeople';
 import { SharedScreen, SharingBar } from './ShareScreen';
 import {
   HEARTBEAT_MS as PRESENCE_BEAT,
@@ -34,8 +35,10 @@ import {
   endForAll,
   hostHere,
   hostLeft,
+  muteGuest,
   onPresenceChange,
   presenceOf,
+  removeGuest,
 } from '../data/meetingPresence';
 import { initials } from '../utils/initials';
 import { canShareScreen, useDevices, useMicCheck, useScreenShare } from '../utils/callDevices';
@@ -261,11 +264,13 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
   // webinar's people wait in the waiting room until they're admitted.
   const presenceKey = webinar?.presenceKey ?? null;
   const [, setPresenceTick] = useState(0);
+  // In a call the guest also sees whether the coach's audio and video are on
+  const here = useEffectEvent(() => hostHere(presenceKey, isCall ? { muted, videoOn } : {}));
   useEffect(() => onPresenceChange(() => setPresenceTick((n) => n + 1)), []);
   useEffect(() => {
     if (!webinar || webinar.cancelled || stage !== 'room') return undefined;
-    hostHere(presenceKey);
-    const beat = setInterval(() => hostHere(presenceKey), PRESENCE_BEAT);
+    here();
+    const beat = setInterval(here, PRESENCE_BEAT);
     const gone = () => hostLeft(presenceKey);
     window.addEventListener('pagehide', gone);
     return () => {
@@ -274,6 +279,9 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
       gone();
     };
   }, [webinar, presenceKey, stage]);
+  useEffect(() => {
+    if (isCall && !webinar.cancelled && stage === 'room') here();
+  }, [webinar, isCall, stage, muted, videoOn]);
   const presence = presenceKey ? presenceOf(presenceKey, now) : { hostIn: false, waiting: [], inRoom: [] };
   const { waiting, inRoom } = presence;
 
@@ -539,7 +547,10 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                 <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
                   {initials(p.name)}
                 </span>
-                <span className="zm__nameplate">{p.name}</span>
+                <span className="zm__nameplate">
+                  {isCall && <AvStatus muted={p.muted} />}
+                  {p.name}
+                </span>
               </div>
             ))}
           </div>
@@ -590,14 +601,31 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                 <span className="zm__person-name">
                   {host} <span className="zm__person-role">(Host, me)</span>
                 </span>
-                {muted ? <MicOff size={15} aria-label="Muted" /> : <Mic size={15} aria-label="Unmuted" />}
+                {isCall ? (
+                  <AvStatus muted={muted} videoOn={videoOn} />
+                ) : muted ? (
+                  <MicOff size={15} aria-label="Muted" />
+                ) : (
+                  <Mic size={15} aria-label="Unmuted" />
+                )}
               </li>
               {inRoom.map((p) => (
-                <li key={p.id} className="zm__person">
+                <li key={p.id} className={isCall ? 'zm__person cpl__person' : 'zm__person'}>
                   <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
                     {initials(p.name)}
                   </span>
                   <span className="zm__person-name">{p.name}</span>
+                  {isCall && (
+                    <>
+                      <AvStatus muted={p.muted} videoOn={p.videoOn} />
+                      <GuestActions
+                        name={p.name}
+                        muted={p.muted}
+                        onMute={() => muteGuest(presenceKey, p.id)}
+                        onRemove={() => removeGuest(presenceKey, p.id)}
+                      />
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -608,6 +636,7 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
                   : `${isClass ? 'Members' : 'People who signed up'} show here as they join.`}
               </p>
             )}
+            {isCall && <CopyInvite link={callJoinLink(webinar.id)} />}
           </aside>
         )}
 
@@ -619,64 +648,26 @@ export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId =
       <footer className="zm__tools">
         <div className="zm__tools-group">
           {isCall ? (
-            <>
-              {/* A call's ▲ open menus, to switch microphone, speaker or camera without leaving */}
-              <CallDeviceMenu
-                label="Audio options"
-                onOpen={refreshDevices}
-                sections={[
-                  {
-                    title: 'Select a microphone',
-                    items: devices.mics,
-                    value: micId || openMic,
-                    empty: 'No microphone found',
-                    onPick: setMicId,
-                  },
-                  {
-                    title: 'Select a speaker',
-                    // Safari and Firefox don't list speakers: the computer's own setting decides
-                    items: devices.speakers.length > 0 ? devices.speakers : [{ id: '', label: 'Same as system' }],
-                    value: speakerId,
-                    onPick: setSpeakerId,
-                  },
-                ]}
-              >
-                <ToolButton
-                  icon={muted ? MicOff : Mic}
-                  label="Audio"
-                  off={muted}
-                  pressed={!muted}
-                  onClick={() => {
-                    setMicProblem(null);
-                    setMuted((m) => !m);
-                  }}
-                />
-              </CallDeviceMenu>
-              <CallDeviceMenu
-                label="Video options"
-                onOpen={refreshDevices}
-                sections={[
-                  {
-                    title: 'Select a camera',
-                    items: devices.cameras,
-                    value: cameraId || openCamera,
-                    empty: 'No camera found',
-                    onPick: setCameraId,
-                  },
-                ]}
-              >
-                <ToolButton
-                  icon={videoOn ? Video : VideoOff}
-                  label="Video"
-                  off={!videoOn}
-                  pressed={videoOn}
-                  onClick={() => {
-                    setCameraProblem(null);
-                    setVideoOn((v) => !v);
-                  }}
-                />
-              </CallDeviceMenu>
-            </>
+            <CallAudioVideo
+              devices={devices}
+              onOpen={refreshDevices}
+              muted={muted}
+              onAudio={() => {
+                setMicProblem(null);
+                setMuted((m) => !m);
+              }}
+              videoOn={videoOn}
+              onVideo={() => {
+                setCameraProblem(null);
+                setVideoOn((v) => !v);
+              }}
+              micId={micId || openMic}
+              onMic={setMicId}
+              speakerId={speakerId}
+              onSpeaker={setSpeakerId}
+              cameraId={cameraId || openCamera}
+              onCamera={setCameraId}
+            />
           ) : (
             <>
               <ToolButton
@@ -893,5 +884,77 @@ export function ToolButton({ icon: Icon, label, off = false, paused = false, pre
       </span>
       <span className="zm__tool-label">{label}</span>
     </button>
+  );
+}
+
+// Audio and Video in a 1:1 call's toolbar, the coach's and the guest's
+// alike. Their ▲ open menus, to switch microphone, speaker or camera
+// without leaving. devices, onOpen: from useDevices; the ids: what's in use
+export function CallAudioVideo({
+  devices,
+  onOpen,
+  muted,
+  onAudio,
+  videoOn,
+  onVideo,
+  micId,
+  onMic,
+  speakerId,
+  onSpeaker,
+  cameraId,
+  onCamera,
+}) {
+  return (
+    <>
+      <CallDeviceMenu
+        label="Audio options"
+        onOpen={onOpen}
+        sections={[
+          {
+            title: 'Select a microphone',
+            items: devices.mics,
+            value: micId,
+            empty: 'No microphone found',
+            onPick: onMic,
+          },
+          {
+            title: 'Select a speaker',
+            // Safari and Firefox don't list speakers: the computer's own setting decides
+            items: devices.speakers.length > 0 ? devices.speakers : [{ id: '', label: 'Same as system' }],
+            value: speakerId,
+            onPick: onSpeaker,
+          },
+        ]}
+      >
+        <ToolButton
+          icon={muted ? MicOff : Mic}
+          label="Audio"
+          off={muted}
+          pressed={!muted}
+          onClick={onAudio}
+        />
+      </CallDeviceMenu>
+      <CallDeviceMenu
+        label="Video options"
+        onOpen={onOpen}
+        sections={[
+          {
+            title: 'Select a camera',
+            items: devices.cameras,
+            value: cameraId,
+            empty: 'No camera found',
+            onPick: onCamera,
+          },
+        ]}
+      >
+        <ToolButton
+          icon={videoOn ? Video : VideoOff}
+          label="Video"
+          off={!videoOn}
+          pressed={videoOn}
+          onClick={onVideo}
+        />
+      </CallDeviceMenu>
+    </>
   );
 }

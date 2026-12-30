@@ -1,0 +1,128 @@
+/* People in a 1:1 call's Participants list (CallPeople). Colours and the
+   dialog's buttons come from ZoomMeetingPage.css (.zm). */
+
+.cpl__status {
+  display: inline-flex;
+  flex: none;
+  gap: 10px;
+  color: var(--zm-text);
+}
+
+.cpl__off {
+  color: #ff6b6b;
+}
+
+/* The guest's row: Mute and Remove on a line of their own, under the name */
+.cpl__person {
+  flex-wrap: wrap;
+}
+
+.cpl__actions {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+  padding-left: 38px; /* under the name, past the avatar */
+}
+
+.cpl__action {
+  min-width: 72px;
+  padding: 6px 12px;
+  font-weight: 600;
+  color: var(--zm-text);
+  background: var(--zm-tile);
+  border: 1px solid #4a4a4a;
+  border-radius: 6px;
+}
+
+.zm .cpl__action {
+  font-size: 13px;
+}
+
+.cpl__action:hover:not(:disabled) {
+  background: #444;
+}
+
+.cpl__action:disabled {
+  color: var(--zm-muted);
+  cursor: default;
+  background: none;
+}
+
+.cpl__action--remove {
+  color: #ff8a8a;
+}
+
+/* Copy invite link, at the foot of the panel as Zoom's Invite is */
+.cpl__invite {
+  padding: 16px;
+  margin-top: auto;
+  border-top: 1px solid var(--zm-line);
+}
+
+.cpl__copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+}
+
+.cpl__by-hand {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #ffd27a;
+}
+
+.cpl__link {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  margin-top: 8px;
+  color: var(--zm-text);
+  background: #1a1a1a;
+  border: 1px solid #6a6a6a;
+  border-radius: 6px;
+}
+
+.cpl__dialog {
+  width: min(100% - 32px, 400px);
+  padding: 24px;
+  margin: auto;
+  color: var(--zm-text);
+  background: var(--zm-bar);
+  border: 1px solid #4a4a4a;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
+}
+
+.cpl__dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.cpl__dialog-title {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cpl__dialog-text {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--zm-muted);
+}
+
+.cpl__dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.zm .cpl__dialog-remove,
+.zm .cpl__dialog-remove:hover {
+  background: var(--zm-red);
+}
