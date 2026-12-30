@@ -1,0 +1,131 @@
+/* The ▲ beside Audio and Video in a 1:1 call, and its menu
+   (CallDeviceMenu). Colours come from ZoomMeetingPage.css (.zm). */
+
+/* The button and its ▲ read as one, as in Zoom: close together, and
+   hovering either lights up both */
+.cdm {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: 8px;
+}
+
+.cdm:hover,
+.cdm:has(.cdm__open[aria-expanded='true']) {
+  background: var(--zm-tile);
+}
+
+.cdm .zm__tool {
+  min-width: 0;
+  padding: 6px 4px 6px 12px;
+}
+
+/* On or off shows in the icon, and the light behind is the pair's */
+.cdm .zm__tool,
+.cdm .zm__tool:hover,
+.cdm .zm__tool[aria-pressed='true'] {
+  background: none;
+}
+
+.cdm__open {
+  display: grid;
+  place-items: start center;
+  width: 26px;
+  padding: 8px 0 0; /* level with the icon, not the label */
+  color: var(--zm-text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.cdm__open:hover,
+.cdm__open[aria-expanded='true'] {
+  background: rgb(255 255 255 / 12%);
+}
+
+.cdm__menu {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  z-index: 6;
+  width: 320px;
+  max-height: calc(100dvh - 140px);
+  padding: 6px 0;
+  overflow-y: auto;
+  background: var(--zm-bar);
+  border: 1px solid #4a4a4a;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
+}
+
+.cdm__section {
+  padding: 8px 0;
+}
+
+.cdm__section + .cdm__section {
+  border-top: 1px solid var(--zm-line);
+}
+
+.cdm__title {
+  padding: 4px 16px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cdm__empty {
+  padding: 4px 16px 6px 44px;
+  font-size: 13px;
+  color: var(--zm-muted);
+}
+
+.cdm__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 16px;
+  line-height: 1.35;
+  color: var(--zm-text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+}
+
+.zm .cdm__item {
+  font-size: 14px;
+}
+
+.cdm__item:hover,
+.cdm__item:focus-visible {
+  background: var(--zm-line);
+}
+
+.zm .cdm__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.cdm__tick {
+  flex: none;
+  width: 20px;
+  height: 18px;
+}
+
+/* Phones: across the screen, above the toolbar */
+@media (max-width: 600px) {
+  .cdm .zm__tool {
+    padding: 6px 2px 6px 6px;
+  }
+
+  .cdm__open {
+    width: 20px;
+  }
+
+  .cdm__menu {
+    position: fixed;
+    right: 12px;
+    bottom: 88px;
+    left: 12px;
+    width: auto;
+  }
+}

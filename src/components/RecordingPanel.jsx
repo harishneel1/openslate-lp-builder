@@ -28,7 +28,8 @@ import './RecordingPanel.css';
 //   recording now  they're in the meeting
 //   paused         they're in the meeting, with the recording paused
 //   not recorded   the session ended and nobody joined from OpenSlate
-//   turned off     they joined with "Record this session" unticked
+//   turned off     they joined with "Record this session" unticked, or
+//                  started a call without recording
 //   deleted        the coach deleted it from Cloud Storage: when, and the
 //                  space it freed
 //
@@ -115,8 +116,12 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
         title={`You chose not to record this ${noun}`}
         text={
           ended
-            ? `You unticked Record this ${noun} when you joined, so there’s no recording.`
-            : `You unticked Record this ${noun} when you joined. To record it, leave the meeting, join again and keep Record this ${noun} ticked.`
+            ? isCall
+              ? 'You started it without recording, so there’s no recording.'
+              : `You unticked Record this ${noun} when you joined, so there’s no recording.`
+            : isCall
+              ? 'You started it without recording. To record the rest, go to the call and click Record.'
+              : `You unticked Record this ${noun} when you joined. To record it, leave the meeting, join again and keep Record this ${noun} ticked.`
         }
       />
     );
@@ -131,7 +136,9 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
         text={
           status === 'processing'
             ? `Zoom can take a few hours, sometimes a few days, to get it ready after the ${noun}. Check back here later.`
-            : `When you join with ${isCall ? 'Join call' : 'Join meeting'}, Record this ${noun} is ticked, so it records unless you untick it. Once it’s over, Zoom can take a few hours or days to get the recording ready, so check back here later.`
+            : isCall
+              ? 'Open the call with Join call and choose Start and record. Once it’s over, Zoom can take a few hours or days to get the recording ready, so check back here later.'
+              : `When you join with Join meeting, Record this ${noun} is ticked, so it records unless you untick it. Once it’s over, Zoom can take a few hours or days to get the recording ready, so check back here later.`
         }
       />
     );
@@ -167,7 +174,7 @@ export default function RecordingPanel({ recording, ended = true, cancelled = fa
         title={`This ${noun} wasn't recorded`}
         text={
           isCall
-            ? 'You didn’t join it with Join call, so nothing was recorded. Next time, join from here and keep Record this call ticked, and the recording will show up here.'
+            ? 'You didn’t join it with Join call, so nothing was recorded. Next time, join from here and choose Start and record, and the recording will show up here.'
             : 'Nobody joined with Join meeting, so nothing was recorded. Next time, join from here and keep Record this session ticked, and the recording will show up in this tab.'
         }
       />

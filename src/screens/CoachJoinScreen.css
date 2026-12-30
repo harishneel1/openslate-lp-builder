@@ -1,0 +1,308 @@
+/* The coach's join screen for a 1:1 call (CoachJoinScreen), laid out like
+   Zoom's own preview. Colours and the buttons come from
+   ZoomMeetingPage.css (.zm). */
+
+.cj {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.cj__top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 20px;
+}
+
+.cj__call {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.cj__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cj__when {
+  color: var(--zm-muted);
+}
+
+.cj__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 0 20px 20px;
+}
+
+/* ---------- Camera preview: takes whatever height is left ---------- */
+.cj__preview {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 220px;
+  overflow: hidden;
+  background: #000;
+  border-radius: 10px;
+}
+
+/* Camera off, or still opening */
+.cj__me {
+  max-width: 90%;
+  font-size: clamp(24px, 4vw, 40px);
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Also the coach's tile in the call (ZoomMeetingPage) */
+.cj__camera {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  transform: scaleX(-1);
+}
+
+.cj__av {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  background: rgb(34 38 43 / 92%);
+  border-radius: 10px;
+  transform: translateX(-50%);
+}
+
+.cj__av-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 84px;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: #fff;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+}
+
+.zm .cj__av-btn {
+  font-size: 13px;
+}
+
+.cj__av-btn:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.cj__av-btn--off svg {
+  color: #ff6b6b;
+}
+
+/* ---------- Microphone and camera ---------- */
+.cj__devices {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+}
+
+.cj__device {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--zm-muted);
+}
+
+.cj__device > svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+
+.cj__device > .cj__device-arrow {
+  right: 12px;
+  left: auto;
+}
+
+.cj__device select {
+  width: 100%;
+  height: 42px;
+  padding: 0 38px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 14px;
+  color: var(--zm-text);
+  text-overflow: ellipsis;
+  appearance: none;
+  background: var(--zm-bar);
+  border: 1px solid #6a6a6a;
+  border-radius: 8px;
+}
+
+.cj__device select:focus-visible {
+  outline: 2px solid #6b9bff;
+  outline-offset: 2px;
+}
+
+.cj__device select:disabled {
+  color: var(--zm-muted);
+  opacity: 1;
+}
+
+.cj__problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #ffd27a;
+}
+
+.cj__problem svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.cj__problem + .cj__problem {
+  margin-top: 6px;
+}
+
+/* ---------- Start, and the choice it opens: record it or not ---------- */
+.cj__start-wrap {
+  position: relative;
+}
+
+.cj__start {
+  justify-content: center;
+  width: 100%;
+  min-width: 140px;
+  height: 42px; /* as the pickers beside it */
+}
+
+.cj__choice {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  z-index: 5;
+  width: 320px;
+  padding: 20px;
+  background: var(--zm-bar);
+  border: 1px solid #4a4a4a;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
+}
+
+.cj__choice-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cj__choice-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.cj__choice-buttons button {
+  justify-content: center;
+}
+
+.cj__storage {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--zm-muted);
+}
+
+.cj__storage--almost {
+  color: #ffd27a;
+}
+
+.cj__storage--full {
+  color: #ffb4b4;
+}
+
+.cj__upgrade {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b9bff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The usual red sign for "record", ringed so it shows on the blue */
+.cj__rec-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--zm-red);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+/* ---------- In the call: it isn't being recorded ---------- */
+.cj__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  font-size: 14px;
+  background: #4a3410;
+  border-bottom: 1px solid #6e4e18;
+}
+
+.cj__bar-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  font-weight: 600;
+  color: #232333;
+  background: #fff;
+  border: 0;
+  border-radius: 6px;
+}
+
+.cj__bar-start:hover {
+  background: #e8e8ee;
+}
+
+.cj__bar .cj__rec-dot {
+  border: 0;
+}
+
+.cj__bar .zm__icon {
+  color: var(--zm-text);
+}
+
+@media (max-width: 600px) {
+  .cj__top {
+    padding: 8px 12px;
+  }
+
+  .cj__main {
+    padding: 0 12px 16px;
+  }
+
+  .cj__devices {
+    grid-template-columns: 1fr;
+  }
+
+  .cj__choice {
+    width: 100%;
+  }
+}

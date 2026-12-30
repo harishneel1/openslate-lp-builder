@@ -1,306 +1,395 @@
 import { useEffect, useState } from 'react';
-import { Mic, MicOff, Pause, Users, Video, VideoOff } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronUp, Circle, Lock, MessageSquare, Mic, MicOff, Pause, Users, Video, VideoOff, X } from 'lucide-react';
+import { mockAccount } from '../data/myPage';
+import {
+  HEARTBEAT_MS,
+  endSegment,
+  heartbeat,
+  pauseRecording,
+  recordChoiceOf,
+  resumeRecording,
+  setRecordChoice,
+  startSegment,
+} from '../data/recordings';
+import {
+  FREE_BYTES,
+  PLANS_HREF,
+  RECORDING_BYTES_PER_HOUR,
+  assetsOf,
+  formatBytes,
+  usageOf,
+} from '../data/cloudStorage';
+import { zoomMeetingId } from '../data/webinar';
+import { callMeetingId } from '../data/callMeetings';
 import { readMeeting } from '../data/meetings';
-import { HEARTBEAT_MS, guestHere, guestLeft, onPresenceChange, presenceOf } from '../data/meetingPresence';
-import { onRecordingsChange, recordingOf } from '../data/recordings';
-import { getBooking } from '../data/bookingsStore';
-import { isRemoved, peopleOf } from '../data/webinarSignups';
+import { clearChat } from '../data/meetingChat';
+import MeetingChat, { useChatUnread } from './MeetingChat';
+import CoachJoinScreen, { DeviceProblem, LiveCamera, NotRecordingBar } from './CoachJoinScreen';
+import {
+  HEARTBEAT_MS as PRESENCE_BEAT,
+  admit,
+  admitAll,
+  endForAll,
+  hostHere,
+  hostLeft,
+  onPresenceChange,
+  presenceOf,
+} from '../data/meetingPresence';
 import { initials } from '../utils/initials';
-import { ToolButton } from './ZoomMeetingPage';
+import { loadSaved } from '../utils/storage';
 import './ZoomMeetingPage.css';
-import './JoinMeetingPage.css'; // Zoom's join preview, waiting screens and dialogs
+import './JoinMeetingPage.css'; // Zoom's preview look, shared with the students' join page
 
 // ------------------------------------------------------------
-// The students' way into a meeting: the link in their emails, WhatsApp,
-// booked page and Community. No login with us and no Zoom account: a
-// name is enough. In the real product this page is ours and the meeting
-// in it is the Zoom Meeting SDK, joined as an attendee (never as host,
-// whatever the link says); here it's a mock beside the coach's room
-// (ZoomMeetingPage), and the two see each other through
-// data/meetingPresence.js.
+// A stand-in for the webinar's Zoom meeting, at ?mock=zoom&webinar=<id>
+// (see main.jsx). The real product starts the coach's Zoom meeting
+// through the Zoom connection; this is the room that opens in its place,
+// from the meeting button on the Webinars tab and the overview's Start.
 //
-//   /join/call/<booking id>                 a 1:1 video call
-//   /join/webinar/<session id>?person=<id>  a webinar session, as that person
-//   /join/class/<batch id>?name=<name>      a batch's live classes
+//   ┌ Zoom  Fix the Vasthu mistakes…        Meeting ID 845 2193 0761 · ● Live 12:04 ┐
+//   │ (before it starts) Starts at 7:00 pm IST. People who signed up get in…         │
+//   │                ┌──────────────────────┐                     ┌ Participants ┐  │
+//   │                │          HN          │                     │ Harish (Host)│  │
+//   │                └ Harish Neel (Host, me) ┘                   └──────────────┘  │
+//   └ [Mute] [Start video]            [Participants 1]                    [End]   ┘
 //
-// 1. Preview (our page, light): what it is and when, who's hosting,
-//    their name (filled in when we know it), mic and camera, Join.
-// 2. Then, in the meeting's own dark view:
-//      the host isn't in yet   "Waiting for the host to start this meeting"
-//      webinar, host in        the waiting room, until the coach admits them
-//      otherwise               the meeting: the host's tile and theirs, and
-//                              Zoom's red "Recording" badge while the coach
-//                              records. No pop-up asking them to agree.
-//    Leave, then Rejoin straight back (no preview again).
-// Cancelled, ended and broken links each say so instead.
+// Looks like Zoom on purpose (its dark room and blue), not like our app:
+// this is where the coach thinks they've gone. Mute, video and the
+// participants list work; End leaves, with Rejoin to come back.
+//
+// Before a webinar's room, "Ready to join?" (JoinScreen): whether to
+// record, ticked by default, with how much of their free storage they've
+// used and what an hour of recording takes. It's asked every time they
+// join (Rejoin too), starting from what they chose last time for this
+// session, so leaving and coming back never quietly changes it.
+//
+//   ┌──────────────── Ready to join? ────────────────┐
+//   │ Fix the Vasthu mistakes…                       │
+//   │ Sat 7 Nov, 7:00 pm IST                         │
+//   │ ┌────────────────────────────────────────────┐ │
+//   │ │ [✓] Record this session                    │ │
+//   │ │     Recordings use your free storage.      │ │
+//   │ │     ▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░    │ │
+//   │ │     4.4 GB of 20 GB used · about 500 MB…   │ │
+//   │ └────────────────────────────────────────────┘ │
+//   │                [Join meeting]                  │
+//   └────────────────────────────────────────────────┘
+//
+// Ticked: recording starts when they're in the room and stops when they
+// End (or close the tab), and the red "Recording" in the top bar says
+// so. Unticked: nothing is recorded, and the top bar says "Not
+// recording", so they always know which. The recording then shows on the
+// session's Recording tab and in Cloud Storage (data/recordings.js).
+//
+// While recording, Pause recording in the toolbar stops it for a while
+// and Resume recording carries on, in the same recording: paused time is
+// left out of it, and of its size. The top bar's red "Recording" turns
+// to an amber "Recording paused" meanwhile. End while paused just leaves;
+// Rejoin starts unpaused (asked on "Ready to join?" as always).
+//
+// When their storage is almost full (80%+), "Ready to join?" says how
+// much is left. When it's full, it says just that, and the box is
+// unticked and locked: the session can't be recorded, but Join meeting
+// still works, so a full account never stops a live session. Upgrade
+// plan opens the plans page in a new tab (PLANS_HREF). A recording
+// under way is never stopped for being over: it's kept
+// (data/cloudStorage.js).
+//
+// A cancelled session's meeting is closed (in the real product, the Zoom
+// meeting is deleted): the room says so, nobody gets in, and nothing is
+// recorded.
+//
+// A batch's class (Live classes) opens here too, from Start class on the
+// batch's page: the same room, for the class on now or the next one.
+// Batches have one meeting for all their classes. No recording for
+// classes in this round.
+//
+// A 1:1 video call opens here too, from Join call on its booking (the
+// Bookings page, its side panel, or the call's own page): the booking's
+// own Zoom meeting (data/callMeetings.js). It has its own join screen,
+// laid out like Zoom's preview (CoachJoinScreen): the coach's real camera,
+// microphone and camera pickers, then Start and record or Start without
+// recording. What they choose there carries into the room, where a bar
+// offers Start recording while it isn't. Its recording is kept
+// under the booking's id (data/recordings.js), as a session's is under
+// the webinar's. Only the coach sees it; the guest never gets it from us.
+// A cancelled booking's meeting is closed, as a cancelled session's is.
+//
+// webinarId: the saved webinar's id; or batchId: the batch's; or
+// bookingId: the 1:1 booking's
 // ------------------------------------------------------------
 
-const ENDED_AFTER_MS = 30 * 60_000; // past its end by this long, with no host: over
-
-// This tab's own id in the meeting, kept while the tab is open
-function tabGuestId(key) {
-  const k = `pagebuilder:guest-id:${key}`;
-  try {
-    const saved = sessionStorage.getItem(k);
-    if (saved) return saved;
-    const made = `g_${Math.random().toString(36).slice(2, 9)}`;
-    sessionStorage.setItem(k, made);
-    return made;
-  } catch {
-    return `g_${Math.random().toString(36).slice(2, 9)}`;
-  }
+// 754 s → '12:34', 3_754 s → '1:02:34'
+function elapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-// The meeting from the address, with what this student needs:
-//   { meeting, title, recId, waitingRoom, knownName, guestId, problem }
-// problem: 'missing' | 'removed' | null
-function readJoin(kind, id, params) {
-  const meeting =
-    kind === 'call'
-      ? readMeeting(null, null, id)
-      : kind === 'webinar'
-        ? readMeeting(id)
-        : kind === 'class'
-          ? readMeeting(null, id)
-          : null;
-  if (!meeting) return { problem: 'missing' };
-
-  let knownName = '';
-  let guestId = null;
-  let problem = null;
-  if (kind === 'call') {
-    knownName = getBooking(id)?.guest?.name ?? '';
-  } else if (kind === 'webinar') {
-    const personId = params.get('person');
-    const person = personId ? peopleOf(id).find((p) => p.id === personId) : null;
-    if (person && isRemoved(person)) problem = 'removed';
-    if (person) {
-      knownName = person.name ?? '';
-      guestId = `p_${person.id}`;
-    }
-  } else {
-    knownName = params.get('name') ?? '';
-  }
-
-  return {
-    meeting,
-    // A call is with the coach, from the student's side
-    title: kind === 'call' ? `${getBooking(id)?.title ?? 'Your call'} with ${meeting.hostName}` : meeting.name,
-    recId: kind === 'class' ? null : meeting.id,
-    waitingRoom: kind === 'webinar',
-    knownName: knownName.trim(),
-    guestId: guestId ?? tabGuestId(meeting.presenceKey),
-    problem,
-  };
+// Where the session is, for the top bar: { live, text }
+function sessionLine(meeting, now) {
+  const { start, end } = meeting;
+  if (start === null) return { live: false, text: 'No date set' };
+  if (now >= start && now < end) return { live: true, text: `Live ${elapsed(now - start)}` };
+  if (now >= end) return { live: false, text: { batch: 'Class over', call: 'Call over' }[meeting.kind] ?? 'Session over' };
+  const mins = Math.ceil((start - now) / 60_000);
+  if (mins <= 60) return { live: false, text: `Starts in ${mins} min` };
+  return { live: false, text: `Starts ${meeting.whenLine ?? 'later'}` };
 }
 
-export default function JoinMeetingPage({ kind, id, params }) {
-  const [join] = useState(() => readJoin(kind, id, params));
-  const { meeting } = join;
-  const key = meeting?.presenceKey ?? null;
+// How full their storage is right now
+function readUsage() {
+  const { funnels } = loadSaved();
+  const webinars = (Array.isArray(funnels) ? funnels : []).filter((f) => f?.type === 'webinar');
+  return usageOf(assetsOf({ webinars }));
+}
+
+// Tabs opened from the Webinars tab can close themselves; a typed address goes back there
+function closeTab() {
+  window.close();
+  setTimeout(() => window.location.assign(window.location.pathname), 150);
+}
+
+export default function ZoomMeetingPage({ webinarId, batchId = null, bookingId = null }) {
+  const [webinar] = useState(() => readMeeting(webinarId, batchId, bookingId));
+  const isClass = webinar?.kind === 'batch';
+  const isCall = webinar?.kind === 'call';
+  // What's recorded, and the id its recording is kept under (recordings.js)
+  const noun = isCall ? 'call' : 'session';
+  const recId = isCall ? bookingId : webinarId;
   const [now, setNow] = useState(() => Date.now());
-  const [name, setName] = useState(() => join.knownName || rememberedName());
-  const [remember, setRemember] = useState(() => rememberedName() !== '');
-  const [muted, setMuted] = useState(true);
+  // A call starts with audio on, as Zoom's preview does. Video always starts off
+  const [muted, setMuted] = useState(!isCall);
   const [videoOn, setVideoOn] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
-  // 'preview' | 'joined' | 'left' | 'ended' (the host ended it for all while they were in)
-  const [stage, setStage] = useState('preview');
-  const [joinedAt, setJoinedAt] = useState(null);
-  const enter = () => {
-    setJoinedAt(Date.now());
-    setStage('joined');
+  // A call's microphone and camera, picked on its join screen ('' = the default)
+  const [micId, setMicId] = useState('');
+  const [cameraId, setCameraId] = useState('');
+  const [cameraProblem, setCameraProblem] = useState(null); // in the room
+  // The side panel: 'people' (Participants), 'chat' or none, one at a time as in Zoom
+  const [panel, setPanel] = useState(null);
+  const listOpen = panel === 'people';
+  const chatOpen = panel === 'chat';
+  const togglePanel = (name) => setPanel((p) => (p === name ? null : name));
+  // End: Zoom's two choices; endedAll says which they took
+  const [endOpen, setEndOpen] = useState(false);
+  const [endedAll, setEndedAll] = useState(false);
+  // Webinars and calls start on "Ready to join?"; classes aren't recorded,
+  // so they go straight in. 'ready' | 'room' | 'left'
+  const [stage, setStage] = useState(() => (webinar && !isClass ? 'ready' : 'room'));
+  const left = stage === 'left';
+  // Record this session (or call): what they chose last time here, ticked the first time
+  const [record, setRecord] = useState(() => recordChoiceOf(recId) ?? true);
+  // Whether this time in the room records: their choice, unless storage
+  // was full when they joined. Set on Join meeting.
+  const [recOn, setRecOn] = useState(false);
+  const recording = !isClass && recOn;
+  // Recording paused from the toolbar; never paused on joining
+  const [paused, setPaused] = useState(false);
+  // A call's "This call isn't being recorded" bar, until they close it
+  const [barOpen, setBarOpen] = useState(true);
+  // A call can start recording while it's on. Storage full: the bar says so instead
+  const startRecording = () => {
+    if (readUsage().level === 'full') {
+      setBarOpen(true);
+      return;
+    }
+    setRecordChoice(recId, true);
+    setPaused(false);
+    setRecOn(true);
   };
-  const [, setTick] = useState(0);
+  const togglePause = () => {
+    if (paused) resumeRecording(recId);
+    else pauseRecording(recId);
+    setPaused((p) => !p);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => onPresenceChange(() => setTick((n) => n + 1)), []);
-  useEffect(() => onRecordingsChange(() => setTick((n) => n + 1)), []);
 
   useEffect(() => {
-    document.title = meeting ? `Join · ${join.title}` : 'Join meeting';
-  }, [meeting, join.title]);
+    document.title = webinar ? `Zoom · ${webinar.name}` : 'Zoom';
+  }, [webinar]);
 
-  // Joined: say they're here every few seconds; leaving or closing the tab takes them out
+  // In the room with Record this session ticked: recording. Every so
+  // often it says it's still there, so a tab closed without End still
+  // ends its recording (at the last check). Leaving (End), closing the
+  // tab or going elsewhere stops it.
   useEffect(() => {
-    if (!key || stage !== 'joined') return undefined;
-    const here = () => guestHere(key, join.guestId, name.trim(), { waitingRoom: join.waitingRoom });
-    here();
-    const beat = setInterval(here, HEARTBEAT_MS);
-    const gone = () => guestLeft(key, join.guestId);
+    if (!webinar || webinar.cancelled || stage !== 'room' || !recording) return undefined;
+    startSegment(recId);
+    const beat = setInterval(() => heartbeat(recId), HEARTBEAT_MS);
+    const stop = () => endSegment(recId);
+    window.addEventListener('pagehide', stop);
+    return () => {
+      clearInterval(beat);
+      window.removeEventListener('pagehide', stop);
+      stop();
+    };
+  }, [webinar, recId, stage, recording]);
+
+  // Who's here: the coach is the host while in the room, and students
+  // (their own join page, JoinMeetingPage) show up as they join. A
+  // webinar's people wait in the waiting room until they're admitted.
+  const presenceKey = webinar?.presenceKey ?? null;
+  const [, setPresenceTick] = useState(0);
+  useEffect(() => onPresenceChange(() => setPresenceTick((n) => n + 1)), []);
+  useEffect(() => {
+    if (!webinar || webinar.cancelled || stage !== 'room') return undefined;
+    hostHere(presenceKey);
+    const beat = setInterval(() => hostHere(presenceKey), PRESENCE_BEAT);
+    const gone = () => hostLeft(presenceKey);
     window.addEventListener('pagehide', gone);
     return () => {
       clearInterval(beat);
       window.removeEventListener('pagehide', gone);
       gone();
     };
-  }, [key, stage, join.guestId, join.waitingRoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [webinar, presenceKey, stage]);
+  const presence = presenceKey ? presenceOf(presenceKey, now) : { hostIn: false, waiting: [], inRoom: [] };
+  const { waiting, inRoom } = presence;
 
-  // The host chose End Meeting for All after they joined: they're out
-  const endedAt = key ? presenceOf(key, now).endedAt : null;
-  useEffect(() => {
-    if (stage === 'joined' && endedAt !== null && joinedAt !== null && endedAt >= joinedAt) setStage('ended');
-  }, [stage, endedAt, joinedAt]);
+  // The coach in the chat: the host, by their account name
+  const chatMe = { id: 'host', name: mockAccount.name, host: true };
+  const unread = useChatUnread(stage === 'room' ? presenceKey : null, chatMe, chatOpen);
 
-  // ---------- Links that can't be joined ----------
-  if (join.problem === 'missing') {
+  if (!webinar) {
     return (
-      <Notice title="Invalid meeting ID">
-        This meeting link is not valid. Please check the link in your email or WhatsApp message, or ask your host for a new one.
-      </Notice>
-    );
-  }
-  if (join.problem === 'removed') {
-    return <Notice title="You can’t join this meeting">You have been removed from this meeting by the host.</Notice>;
-  }
-  // Times on the student's own clock (their device's), with its zone
-  const when = studentWhen(meeting.start);
-
-  if (meeting.cancelled) {
-    return (
-      <Notice title="This meeting has been cancelled">
-        {join.title}
-        {when ? `, ${when}` : ''}, was cancelled by the host.
-      </Notice>
-    );
-  }
-
-  if (stage === 'ended') {
-    return (
-      <Notice title="This meeting has been ended by host">
-        {join.title}
-        {when ? `, ${when}` : ''}
-      </Notice>
-    );
-  }
-
-  const presence = presenceOf(key, now);
-  const ended = meeting.end !== null && now > meeting.end + ENDED_AFTER_MS && !presence.hostIn;
-  if (ended && stage !== 'joined') {
-    return (
-      <Notice title="This meeting has been ended by host">
-        {join.title}
-        {when ? `, ${when}` : ''}
-      </Notice>
-    );
-  }
-
-  // ---------- 1. Preview: Zoom's own join preview ----------
-  if (stage === 'preview') {
-    const ready = name.trim() !== '';
-    return (
-      <div className="zm jz">
-        <ZoomTop />
-        <form
-          className="jz__preview"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (ready) {
-              rememberName(name.trim(), remember);
-              enter();
-            }
-          }}
-        >
-          <h1 className="jz__topic">{join.title}</h1>
-
-          <div className={videoOn ? 'jz__video jz__video--on' : 'jz__video'}>
-            {videoOn ? (
-              <p className="jz__video-note">Your camera would show here. The prototype doesn’t use it.</p>
-            ) : (
-              <span className="jz__video-name">{name.trim() || 'Your name'}</span>
-            )}
-          </div>
-
-          <div className="jz__av">
-            <button
-              type="button"
-              className={muted ? 'jz__av-btn jz__av-btn--off' : 'jz__av-btn'}
-              onClick={() => setMuted((m) => !m)}
-              aria-pressed={!muted}
-            >
-              <span className="jz__av-icon">
-                {muted ? <MicOff size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
-              </span>
-              {muted ? 'Unmute' : 'Mute'}
-            </button>
-            <button
-              type="button"
-              className={videoOn ? 'jz__av-btn' : 'jz__av-btn jz__av-btn--off'}
-              onClick={() => setVideoOn((v) => !v)}
-              aria-pressed={videoOn}
-            >
-              <span className="jz__av-icon">
-                {videoOn ? <Video size={20} aria-hidden="true" /> : <VideoOff size={20} aria-hidden="true" />}
-              </span>
-              {videoOn ? 'Stop Video' : 'Start Video'}
-            </button>
-          </div>
-
-          <label className="jz__label" htmlFor="jm-name">
-            Your Name
-          </label>
-          <input
-            id="jm-name"
-            className="jz__input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="name"
-            maxLength={60}
-          />
-          <label className="jz__remember">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Remember my name for future meetings
-          </label>
-
-          <button type="submit" className="jz__join" disabled={!ready}>
-            Join
-          </button>
-          <p className="jz__legal">
-            By clicking "Join", you agree to our <span className="jz__link">Terms of Service</span> and{' '}
-            <span className="jz__link">Privacy Statement</span>
+      <div className="zm zm--center">
+        <div className="zm__message">
+          <h1 className="zm__message-title">This meeting doesn’t exist</h1>
+          <p className="zm__message-text">
+            {batchId
+              ? 'Its class may have been deleted. Open it again from Live classes.'
+              : bookingId
+                ? 'Its booking may have been deleted. Open it again from Bookings.'
+                : 'Its webinar may have been deleted. Open it again from your Webinars.'}
           </p>
-        </form>
-      </div>
-    );
-  }
-
-  // ---------- Left ----------
-  if (stage === 'left') {
-    return (
-      <div className="zm jz">
-        <ZoomTop />
-        <div className="jz__wait">
-          <h1 className="jz__wait-title">You have left the meeting.</h1>
-          <p className="jz__wait-topic">{join.title}</p>
-          <button type="button" className="jz__join jz__rejoin" onClick={enter}>
-            Rejoin
-          </button>
+          <a className="zm__primary" href={window.location.pathname}>
+            {batchId ? 'Go to Live classes' : bookingId ? 'Go to Bookings' : 'Go to Webinars'}{' '}
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
         </div>
       </div>
     );
   }
 
-  // ---------- 2. Joined: waiting, or in ----------
-  const me = [...presence.inRoom, ...presence.waiting].find((p) => p.id === join.guestId) ?? null;
-  const leave = () => setStage('left');
-
-  if (!presence.hostIn) {
+  if (webinar.cancelled) {
+    const when = webinar.whenLine ? { line: webinar.whenLine } : null;
     return (
-      <Waiting title="Waiting for the host to start this meeting." name={join.title} when={when} onLeave={leave} />
+      <div className="zm zm--center">
+        <div className="zm__message">
+          <h1 className="zm__message-title">This meeting was cancelled</h1>
+          <p className="zm__message-text">
+            The {noun}{when ? ` on ${when.line}` : ''} was cancelled, so its meeting is closed and nobody can join.
+          </p>
+          <div className="zm__message-actions">
+            <button type="button" className="zm__secondary" onClick={closeTab}>
+              Close tab
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
-  if (me?.state === 'waiting' || (!me && join.waitingRoom)) {
+
+  const host = mockAccount.name;
+  const meetingId = isCall ? callMeetingId(webinar.id) : zoomMeetingId(webinar.id);
+  const session = sessionLine(webinar, now);
+  const start = webinar.start;
+  const early = start !== null && now < start;
+  const when = webinar.whenLine ? { line: webinar.whenLine } : null;
+
+  if (stage === 'ready') {
+    // Full: not recorded, and saved as blocked rather than as their
+    // choice, so a webinar's box next time starts as they'd want it
+    const join = (wanted, full) => {
+      setRecordChoice(recId, wanted && !full, Date.now(), { full: full && wanted });
+      setRecOn(wanted && !full);
+      setPaused(false);
+      setCameraProblem(null);
+      setBarOpen(true);
+      setStage('room');
+    };
+    if (isCall) {
+      return (
+        <CoachJoinScreen
+          name={webinar.name}
+          when={webinar.whenLine}
+          muted={muted}
+          onMuted={setMuted}
+          videoOn={videoOn}
+          onVideoOn={setVideoOn}
+          micId={micId}
+          onMic={setMicId}
+          cameraId={cameraId}
+          onCamera={setCameraId}
+          // Full: recording wasn't theirs to pick, so it counts as blocked
+          onJoin={({ record: wanted, full }) => join(wanted || full, full)}
+        />
+      );
+    }
     return (
-      <Waiting title="Please wait, the meeting host will let you in soon." name={join.title} when={when} room onLeave={leave} />
+      <JoinScreen
+        name={webinar.name}
+        when={webinar.whenLine}
+        early={early}
+        noun={noun}
+        record={record}
+        onRecord={setRecord}
+        onJoin={({ full }) => join(record, full)}
+      />
     );
   }
 
-  const rec = join.recId ? recordingOf(join.recId, now).status : 'none';
-  const others = presence.inRoom.filter((p) => p.id !== join.guestId);
-  const myName = name.trim();
+  if (left) {
+    return (
+      <div className="zm zm--center">
+        <div className="zm__message">
+          <h1 className="zm__message-title">{endedAll ? 'You ended the meeting for everyone' : 'You left the meeting'}</h1>
+          <p className="zm__message-text">
+            {endedAll
+              ? `Everyone was taken out. Meeting ID ${meetingId}: start it again with Rejoin.`
+              : session.live
+              ? isCall
+                ? `Your call is still on. ${webinar.guest} may be waiting for you.`
+                : `Your ${isClass ? 'class' : 'webinar'} is still on. People who joined are waiting for you.`
+              : `Meeting ID ${meetingId}. You can come back to it any time.`}
+          </p>
+          {recording && (
+            <p className="zm__message-text zm__message-rec">
+              {isCall
+                ? "Recording stopped. Rejoin with Start and record and it carries on; otherwise you'll find it on this booking and in Cloud Storage, once Zoom has processed it."
+                : "Recording stopped. Rejoin with Record this session ticked and it carries on; otherwise you'll find it on this session's Recording tab and in Cloud Storage, once Zoom has processed it."}
+            </p>
+          )}
+          {!isClass && !recording && (
+            <p className="zm__message-text zm__message-rec">This {noun} wasn't recorded while you were in.</p>
+          )}
+          <div className="zm__message-actions">
+            {/* A webinar or call asks about recording again; a class goes straight back in */}
+            <button
+              type="button"
+              className="zm__primary"
+              onClick={() => {
+                setEndedAll(false);
+                if (isCall) setVideoOn(false); // always starts off, on Rejoin too
+                setStage(isClass ? 'room' : 'ready');
+              }}
+            >
+              Rejoin
+            </button>
+            <button type="button" className="zm__secondary" onClick={closeTab}>
+              Close tab
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="zm">
@@ -308,33 +397,96 @@ export default function JoinMeetingPage({ kind, id, params }) {
         <span className="zm__brand">
           zoom <span className="zm__mock">Mock</span>
         </span>
-        <h1 className="zm__title">{join.title}</h1>
+        <h1 className="zm__title">{webinar.name}</h1>
         <p className="zm__meta">
-          {/* Zoom always shows everyone that it's recording; no pop-up to agree to */}
-          {rec === 'recording' && (
+          {/* A webinar always says whether it's recording, either way */}
+          {recording && !paused && (
             <span className="zm__rec">
               <span className="zm__rec-dot" aria-hidden="true" />
               Recording
             </span>
           )}
-          {rec === 'paused' && (
+          {recording && paused && (
             <span className="zm__rec zm__rec--paused">
               <Pause size={12} fill="currentColor" aria-hidden="true" />
               Recording paused
             </span>
           )}
+          {!isClass && !recording && (
+            <span className="zm__rec zm__rec--off">
+              <VideoOff size={13} aria-hidden="true" />
+              Not recording
+            </span>
+          )}
+          <span>Meeting ID {meetingId}</span>
+          <span className={session.live ? 'zm__status zm__status--live' : 'zm__status'}>
+            {session.live && <span className="zm__live-dot" aria-hidden="true" />}
+            {session.text}
+          </span>
         </p>
       </header>
 
+      {early && when && (
+        <p className="zm__notice">
+          Your {isClass ? 'class' : isCall ? 'call' : 'webinar'} starts at {when.line.split(', ').at(-1)}.{' '}
+          {isClass
+            ? 'Members can get in from 15 minutes before.'
+            : isCall
+              ? `${webinar.guest} can get in from 15 minutes before.`
+              : 'People who signed up can get in from 15 minutes before.'}{' '}
+          Use the time to check your mic and camera.
+        </p>
+      )}
+
+      {isCall && !recording && barOpen && <NotRecordingBar onStart={startRecording} onClose={() => setBarOpen(false)} />}
+
+      {cameraProblem && (
+        <p className="zm__notice" role="status">
+          <DeviceProblem kind="camera" problem={cameraProblem} />
+        </p>
+      )}
+
+      {/* Someone's in the waiting room (webinars): as Zoom tells the host */}
+      {waiting.length > 0 && !listOpen && (
+        <div className="zm__alert" role="status">
+          <span>
+            <strong>{waiting[0].name}</strong>
+            {waiting.length > 1 ? ` and ${waiting.length - 1} more` : ''} entered the waiting room.
+          </span>
+          <button type="button" className="zm__admit" onClick={() => admit(presenceKey, waiting[0].id)}>
+            Admit
+          </button>
+          <button type="button" className="zm__secondary zm__alert-more" onClick={() => setPanel('people')}>
+            See waiting room
+          </button>
+        </div>
+      )}
+
       <main className="zm__body">
-        <section className="zm__stage zm__stage--grid" aria-label="Video">
-          <div className="zm__tile">
-            <span className="zm__avatar" aria-hidden="true">
-              {initials(meeting.hostName)}
+        <section className={inRoom.length > 0 ? 'zm__stage zm__stage--grid' : 'zm__stage'} aria-label="Video">
+          <div className={videoOn ? 'zm__tile zm__tile--video' : 'zm__tile'}>
+            {videoOn && isCall ? (
+              <LiveCamera
+                deviceId={cameraId}
+                onProblem={(problem) => {
+                  setCameraProblem(problem);
+                  setVideoOn(false);
+                }}
+              />
+            ) : videoOn ? (
+              <p className="zm__tile-note">Your camera would show here. The prototype doesn’t use it.</p>
+            ) : (
+              <span className="zm__avatar" aria-hidden="true">
+                {initials(host)}
+              </span>
+            )}
+            <span className="zm__nameplate">
+              {muted ? <MicOff size={14} aria-label="Muted" /> : <Mic size={14} aria-label="Unmuted" />}
+              {host} (Host, me)
             </span>
-            <span className="zm__nameplate">{meeting.hostName} (Host)</span>
           </div>
-          {others.map((p) => (
+          {/* Students in the meeting, cameras off in the mock */}
+          {inRoom.map((p) => (
             <div key={p.id} className="zm__tile">
               <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
                 {initials(p.name)}
@@ -342,34 +494,56 @@ export default function JoinMeetingPage({ kind, id, params }) {
               <span className="zm__nameplate">{p.name}</span>
             </div>
           ))}
-          <div className={videoOn ? 'zm__tile zm__tile--video' : 'zm__tile'}>
-            {videoOn ? (
-              <p className="zm__tile-note">Your camera would show here. The prototype doesn’t use it.</p>
-            ) : (
-              <span className="zm__avatar zm__avatar--guest" aria-hidden="true">
-                {initials(myName)}
-              </span>
-            )}
-            <span className="zm__nameplate">
-              {muted ? <MicOff size={14} aria-label="Muted" /> : <Mic size={14} aria-label="Unmuted" />}
-              {myName} (me)
-            </span>
-          </div>
         </section>
 
         {listOpen && (
-          <aside className="zm__panel" aria-label="Participants">
-            <h2 className="zm__panel-title jm__panel-title">Participants ({2 + others.length})</h2>
+          <aside className="zm__panel" aria-labelledby="zm-panel-title">
+            <div className="zm__panel-head">
+              <h2 className="zm__panel-title" id="zm-panel-title">
+                Participants ({1 + inRoom.length})
+              </h2>
+              <button type="button" className="zm__icon" onClick={() => setPanel(null)} aria-label="Close participants">
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            {/* A webinar's waiting room: people wait here until admitted */}
+            {waiting.length > 0 && (
+              <div className="zm__waiting">
+                <div className="zm__waiting-head">
+                  <h3 className="zm__waiting-title">Waiting room ({waiting.length})</h3>
+                  {waiting.length > 1 && (
+                    <button type="button" className="zm__admit" onClick={() => admitAll(presenceKey)}>
+                      Admit all
+                    </button>
+                  )}
+                </div>
+                <ul className="zm__people">
+                  {waiting.map((p) => (
+                    <li key={p.id} className="zm__person">
+                      <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
+                        {initials(p.name)}
+                      </span>
+                      <span className="zm__person-name">{p.name}</span>
+                      <button type="button" className="zm__admit" onClick={() => admit(presenceKey, p.id)}>
+                        Admit
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <h3 className="zm__waiting-title zm__in-title">In the meeting ({1 + inRoom.length})</h3>
             <ul className="zm__people">
               <li className="zm__person">
                 <span className="zm__person-avatar" aria-hidden="true">
-                  {initials(meeting.hostName)}
+                  {initials(host)}
                 </span>
                 <span className="zm__person-name">
-                  {meeting.hostName} <span className="zm__person-role">(Host)</span>
+                  {host} <span className="zm__person-role">(Host, me)</span>
                 </span>
+                {muted ? <MicOff size={15} aria-label="Muted" /> : <Mic size={15} aria-label="Unmuted" />}
               </li>
-              {others.map((p) => (
+              {inRoom.map((p) => (
                 <li key={p.id} className="zm__person">
                   <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
                     {initials(p.name)}
@@ -377,133 +551,228 @@ export default function JoinMeetingPage({ kind, id, params }) {
                   <span className="zm__person-name">{p.name}</span>
                 </li>
               ))}
-              <li className="zm__person">
-                <span className="zm__person-avatar zm__person-avatar--guest" aria-hidden="true">
-                  {initials(myName)}
-                </span>
-                <span className="zm__person-name">
-                  {myName} <span className="zm__person-role">(me)</span>
-                </span>
-              </li>
             </ul>
+            {inRoom.length === 0 && (
+              <p className="zm__panel-note">
+                {isCall
+                  ? `${webinar.guest} shows here when they join.`
+                  : `${isClass ? 'Members' : 'People who signed up'} show here as they join.`}
+              </p>
+            )}
           </aside>
+        )}
+
+        {chatOpen && presenceKey && (
+          <MeetingChat chatKey={presenceKey} me={chatMe} hostName={host} onClose={() => setPanel(null)} />
         )}
       </main>
 
       <footer className="zm__tools">
         <div className="zm__tools-group">
-          <ToolButton icon={muted ? MicOff : Mic} label={muted ? 'Unmute' : 'Mute'} off={muted} menu onClick={() => setMuted((m) => !m)} />
+          <ToolButton
+            icon={muted ? MicOff : Mic}
+            label={muted ? 'Unmute' : 'Mute'}
+            off={muted}
+            menu
+            onClick={() => setMuted((m) => !m)}
+          />
           <ToolButton
             icon={videoOn ? Video : VideoOff}
             label={videoOn ? 'Stop Video' : 'Start Video'}
-            menu
             off={!videoOn}
-            onClick={() => setVideoOn((v) => !v)}
+            menu
+            onClick={() => {
+              setCameraProblem(null);
+              setVideoOn((v) => !v);
+            }}
           />
         </div>
         <div className="zm__tools-group">
+          {/* Only while recording: there's nothing to pause otherwise */}
+          {recording && (
+            <ToolButton
+              icon={paused ? Circle : Pause}
+              label={paused ? 'Resume recording' : 'Pause recording'}
+              paused={paused}
+              onClick={togglePause}
+            />
+          )}
+          {/* A call that isn't recorded can start any time */}
+          {isCall && !recording && <ToolButton icon={Circle} label="Record" onClick={startRecording} />}
           <ToolButton
             icon={Users}
             label="Participants"
-            count={2 + others.length}
+            count={1 + inRoom.length}
             pressed={listOpen}
-            onClick={() => setListOpen((o) => !o)}
+            onClick={() => togglePanel('people')}
           />
+          <ToolButton icon={MessageSquare} label="Chat" badge={unread} pressed={chatOpen} onClick={() => togglePanel('chat')} />
         </div>
         <div className="zm__tools-group zm__tools-group--end">
-          <button type="button" className="zm__end" onClick={leave}>
-            Leave
+          <button type="button" className="zm__end" onClick={() => setEndOpen((o) => !o)} aria-expanded={endOpen}>
+            End
           </button>
+          {/* Zoom asks the host which they mean */}
+          {endOpen && (
+            <div className="zm__end-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="zm__end-all"
+                onClick={() => {
+                  setEndOpen(false);
+                  setEndedAll(true);
+                  setStage('left'); // the room's own effects stop the recording and say the host left
+                  endForAll(presenceKey);
+                  clearChat(presenceKey); // live only: the chat ends with the meeting
+                }}
+              >
+                End Meeting for All
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="zm__end-leave"
+                onClick={() => {
+                  setEndOpen(false);
+                  setEndedAll(false);
+                  setStage('left');
+                }}
+              >
+                Leave Meeting
+              </button>
+            </div>
+          )}
         </div>
       </footer>
     </div>
   );
 }
 
-// Waiting for the host, or in the waiting room: Zoom's own screens, as
-// the Meeting SDK shows them: its words, the topic and when, nothing else
-function Waiting({ title, name, when, room = false, onLeave }) {
-  const [tested, setTested] = useState(false);
+// ---------- Ready to join? ----------
+// The one question before a webinar's (or a call's) room: record it or not. Ticked by
+// default. Under it, how full their free storage is, since a recording
+// counts toward it, and what an hour takes, so they can judge.
+// The storage figures are read once, when the screen opens.
+// onJoin({ full }): full says the box was locked because storage is full
+// noun: 'session' or 'call', for its words
+function JoinScreen({ name, when, early, noun = 'session', record, onRecord, onJoin }) {
+  const [usage] = useState(readUsage);
+  const sharePct = Math.round(usage.share * 100);
+  const full = usage.level === 'full';
+  const almost = usage.level === 'almost';
+  const ticked = record && !full;
+
   return (
     <div className="zm jz">
-      <ZoomTop onLeave={onLeave} />
-      <div className="jz__wait">
-        <h1 className="jz__wait-title">{title}</h1>
-        <p className="jz__wait-topic">{name}</p>
-        {when && <p className="jz__wait-when">{when}</p>}
-        {!room && (
-          <button type="button" className="jz__test" onClick={() => setTested(true)}>
-            {tested ? 'Speaker and microphone look good' : 'Test Computer Audio'}
-          </button>
-        )}
+      {/* Zoom's join preview, as the student's (JoinMeetingPage), with the one question for the host */}
+      <header className="jz__top">
+        <span className="zm__brand">
+          zoom <span className="zm__mock">Mock</span>
+        </span>
+      </header>
+      <div className="zm-join zm-join--zoom">
+        <h1 className="zm-join__title">Ready to join?</h1>
+        <p className="zm-join__name">{name}</p>
+        {when && <p className="zm-join__when">{when}</p>}
+
+        <div className="jz__video zm-join__video">
+          <span className="jz__video-name">{mockAccount.name}</span>
+        </div>
+
+        <div
+          className={['zm-join__rec', ticked && 'zm-join__rec--on', full && 'zm-join__rec--full'].filter(Boolean).join(' ')}
+        >
+          <label className="zm-join__check">
+            <input
+              type="checkbox"
+              checked={ticked}
+              disabled={full}
+              onChange={(e) => onRecord(e.target.checked)}
+              aria-describedby="zm-join-storage"
+            />
+            <span className="zm-join__box" aria-hidden="true">
+              {ticked && <Check size={14} strokeWidth={3} />}
+              {full && <Lock size={12} strokeWidth={2.5} />}
+            </span>
+            <span className="zm-join__label">Record this {noun}</span>
+          </label>
+
+          <div className="zm-join__storage" id="zm-join-storage">
+            {full ? (
+              <p className="zm-join__line zm-join__line--full">Your storage is full.</p>
+            ) : (
+              <p className="zm-join__line">
+                {ticked
+                  ? 'Recordings use your free storage.'
+                  : `This ${noun} won’t be recorded. To change that later, leave and join again.`}
+              </p>
+            )}
+            <div
+              className="zm-join__bar"
+              role="meter"
+              aria-label="Free storage used"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={sharePct}
+              aria-valuetext={`${formatBytes(usage.used)} of ${formatBytes(FREE_BYTES)} used`}
+            >
+              <span style={{ width: `${usage.used > 0 ? Math.max(1, usage.share * 100) : 0}%` }} />
+            </div>
+            <p className="zm-join__figures">
+              {formatBytes(usage.used)} of {formatBytes(FREE_BYTES)} used
+              {usage.over > 0
+                ? ` · ${formatBytes(usage.over)} over`
+                : ` · about ${formatBytes(RECORDING_BYTES_PER_HOUR)} for each hour recorded`}
+            </p>
+            {almost && ticked && (
+              <p className="zm-join__almost">
+                <AlertTriangle size={14} aria-hidden="true" />
+                Almost full: {formatBytes(usage.left)} left.
+              </p>
+            )}
+            {(full || almost) && (
+              <a className="zm-join__more" href={PLANS_HREF} target="_blank" rel="noopener">
+                Upgrade plan
+              </a>
+            )}
+          </div>
+        </div>
+
+        <button type="button" className="zm__primary zm-join__go" onClick={() => onJoin({ full })}>
+          Join meeting
+        </button>
+        {early && <p className="zm-join__early">You can join before it starts to check your mic and camera.</p>}
       </div>
     </div>
   );
 }
 
-// Zoom's top strip: its wordmark (and Leave, once they've joined)
-function ZoomTop({ onLeave = null }) {
+
+// A toolbar button: icon over a short label, like Zoom's.
+// off: shown with a red slash colour (muted, video off); pressed: a toggle that's open
+// paused: the recording's button while paused, in amber like the top bar
+// menu: Zoom's small ▲ beside Mic and Video (its settings menu; just the look here)
+// badge: Zoom's red number (unread chat)
+export function ToolButton({ icon: Icon, label, off = false, paused = false, pressed, count, badge = 0, menu = false, onClick }) {
   return (
-    <header className="jz__top">
-      <span className="zm__brand">
-        zoom <span className="zm__mock">Mock</span>
+    <button
+      type="button"
+      className={['zm__tool', off && 'zm__tool--off', paused && 'zm__tool--paused'].filter(Boolean).join(' ')}
+      onClick={onClick}
+      aria-pressed={pressed}
+    >
+      <span className="zm__tool-icon">
+        <Icon size={20} aria-hidden="true" />
+        {count !== undefined && <span className="zm__tool-count">{count}</span>}
+        {badge > 0 && (
+          <span className="zm__tool-badge" aria-label={`${badge} unread`}>
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+        {menu && <ChevronUp size={12} className="zm__tool-menu" aria-hidden="true" />}
       </span>
-      {onLeave && (
-        <button type="button" className="jz__top-leave" onClick={onLeave}>
-          Leave
-        </button>
-      )}
-    </header>
+      <span className="zm__tool-label">{label}</span>
+    </button>
   );
-}
-
-// A link that can't be joined: Zoom's dialog, with OK
-function Notice({ title, children }) {
-  const [closed, setClosed] = useState(false);
-  return (
-    <div className="zm jz">
-      <ZoomTop />
-      {!closed && (
-        <div className="jz__dialog" role="alertdialog" aria-labelledby="jz-dialog-title">
-          <h1 className="jz__dialog-title" id="jz-dialog-title">
-            {title}
-          </h1>
-          <p className="jz__dialog-text">{children}</p>
-          <div className="jz__dialog-actions">
-            <button type="button" className="jz__ok" onClick={() => setClosed(true)}>
-              OK
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// 'Mon 14 Dec, 9:15 am IST' (or 'GMT+1' and so on): a start on the
-// student's own clock, since they may be anywhere. null with no time.
-function studentWhen(ms) {
-  if (!Number.isFinite(ms)) return null;
-  const d = new Date(ms);
-  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-  return `${day}, ${time.replace(/\b(AM|PM)\b/g, (m) => m.toLowerCase())}`;
-}
-
-// "Remember my name for future meetings", in this browser
-const NAME_KEY = 'pagebuilder:zoom-remembered-name';
-function rememberedName() {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-function rememberName(name, keep) {
-  try {
-    if (keep) localStorage.setItem(NAME_KEY, name);
-    else localStorage.removeItem(NAME_KEY);
-  } catch {
-    // Not remembered: they type it next time
-  }
 }
