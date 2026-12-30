@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, MoreHorizontal, Send, X } from 'lucide-react';
+import LinkedText from '../components/LinkedText';
 import { MESSAGE_MAX, WHO_LABELS, chatFor, chatWhoOf, onChatChange, sendChat, setChatWho } from '../data/meetingChat';
 
 // ------------------------------------------------------------
@@ -112,7 +113,9 @@ export default function MeetingChat({ chatKey, me, hostName, onClose }) {
               <span className={m.to === 'host' ? 'zc__msg-who zc__msg-who--private' : 'zc__msg-who'}>{head(m)}</span>
               <time className="zc__msg-time">{timeOf(m.at)}</time>
             </p>
-            <p className="zc__msg-text">{m.text}</p>
+            <p className="zc__msg-text">
+              <LinkedText text={m.text} bare />
+            </p>
           </li>
         ))}
       </ol>
@@ -130,8 +133,9 @@ export default function MeetingChat({ chatKey, me, hostName, onClose }) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
-                // Enter sends, Shift+Enter is a new line, as in Zoom
-                if (e.key === 'Enter' && !e.shiftKey) send(e);
+                // Enter sends, Shift+Enter is a new line, as in Zoom. While a
+                // Hindi or Tamil keyboard is still forming a word, Enter picks it
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
               }}
               placeholder="Type message here…"
               rows={2}
