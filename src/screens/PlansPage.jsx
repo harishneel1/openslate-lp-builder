@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, CircleCheck, FlaskConical, Globe } from 'lucide-react';
 import RazorpayMock from '../components/RazorpayMock';
 import SaleExample from '../components/SaleExample';
+import UpgradeWelcome from '../components/UpgradeWelcome';
 import { OpenSlateMark } from './CoachLogin';
 import { DASHBOARD_URL } from '../data/coachLogin';
 import { showDate } from '../data/coachAccount';
@@ -33,8 +34,9 @@ import './PlansPage.css';
 // or take them off, before payment is connected.
 //
 // Upgrading opens a stand-in for Razorpay's pop-up over the page
-// (RazorpayMock.jsx). Paid: they're on the plan straight away, and a line
-// above the plans says so. Failed or closed: nothing changes.
+// (RazorpayMock.jsx). Paid: they're on the plan straight away, with a
+// full-screen welcome (UpgradeWelcome.jsx); closed, a line above the plans
+// still says so. Failed or closed: nothing changes.
 //
 // Not done yet: downgrading and buying white label (their buttons say so),
 // and no limit is enforced.
@@ -119,6 +121,7 @@ export default function PlansPage() {
   // The upgrade being paid for: { id, cost }, or null
   const [paying, setPaying] = useState(null);
   const [justPaid, setJustPaid] = useState(false);
+  const [welcome, setWelcome] = useState(null); // the plan they've just upgraded from, while the welcome shows
   const [fails, setFails] = useState(false); // prototype controls
 
   const press = (id) => {
@@ -131,6 +134,7 @@ export default function PlansPage() {
     setPaying({ id, cost: upgradeCost(plan, id) });
   };
   const onPaid = () => {
+    setWelcome(current);
     upgradePlan(paying.id);
     setPaying(null);
     setJustPaid(true);
@@ -200,6 +204,9 @@ export default function PlansPage() {
         <TestControls fails={fails} onFails={setFails} />
       </main>
 
+      {welcome && (
+        <UpgradeWelcome id={current} from={welcome} next={nextPayment(plan)} onClose={() => setWelcome(null)} />
+      )}
       {paying && (
         <RazorpayMock
           amount={paying.cost.now}

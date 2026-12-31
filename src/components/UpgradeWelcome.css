@@ -1,0 +1,193 @@
+/* The welcome after an upgrade (UpgradeWelcome.jsx): the whole screen, in
+   the plan's own colours (as .pln-card, PlanSettings.css) */
+.upw {
+  --upw-ink: #141414;
+  --upw-soft: #5f4030;
+  --upw-tick: #8f3d06;
+  --upw-tick-bg: rgba(255, 255, 255, 0.75);
+  --upw-btn: #141414;
+  --upw-btn-ink: #fff;
+
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: var(--upw-ink);
+  border: 0;
+  animation: upw-in 0.35s ease-out;
+}
+
+.upw--pro {
+  background:
+    radial-gradient(ellipse 70% 80% at 100% 0, rgba(255, 138, 101, 0.6), transparent 70%),
+    radial-gradient(ellipse 70% 70% at 10% 100%, rgba(255, 205, 130, 0.8), transparent 70%),
+    #ffdcb8;
+}
+
+.upw--growth {
+  --upw-ink: #fff;
+  --upw-soft: #cfc8c1;
+  --upw-tick: #1a1715;
+  --upw-tick-bg: #f2b65a;
+  --upw-btn: #fff;
+  --upw-btn-ink: #141414;
+
+  background:
+    radial-gradient(ellipse 70% 70% at 100% 0, rgba(242, 140, 70, 0.45), transparent 70%),
+    radial-gradient(ellipse 60% 60% at 0 100%, rgba(242, 182, 90, 0.22), transparent 70%),
+    #1a1715;
+}
+
+.upw__confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Over the confetti, so it bursts from behind the words */
+.upw__in {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 40px 24px;
+}
+
+.upw__title {
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.upw__plan {
+  display: block;
+  font-size: clamp(88px, 16vw, 168px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  animation: upw-pop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.upw--growth .upw__plan {
+  font-size: clamp(76px, 15vw, 160px);
+}
+
+.upw__list {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+  font-size: 18px;
+  font-weight: 500;
+  list-style: none;
+}
+
+.upw__list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: upw-up 0.45s ease-out both;
+}
+
+.upw__list li:nth-child(1) {
+  animation-delay: 0.7s;
+}
+
+.upw__list li:nth-child(2) {
+  animation-delay: 1s;
+}
+
+.upw__list li:nth-child(3) {
+  animation-delay: 1.3s;
+}
+
+.upw__tick {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--upw-tick);
+  background: var(--upw-tick-bg);
+  border-radius: 50%;
+}
+
+.upw__foot {
+  margin-top: 36px;
+  text-align: center;
+}
+
+.upw__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 32px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--upw-btn-ink);
+  text-decoration: none;
+  background: var(--upw-btn);
+  border-radius: var(--radius-sm);
+}
+
+.upw__btn:hover {
+  opacity: 0.88;
+}
+
+.upw__btn:focus-visible {
+  outline: 2px solid var(--upw-ink);
+  outline-offset: 3px;
+}
+
+.upw__next {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--upw-soft);
+}
+
+@keyframes upw-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes upw-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes upw-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (max-width: 560px) {
+  .upw__title {
+    font-size: 24px;
+  }
+
+  .upw__list {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upw,
+  .upw__plan,
+  .upw__list li {
+    animation: none;
+  }
+}
