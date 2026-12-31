@@ -92,8 +92,8 @@ export default function DowngradeDialog({ plan, to, onKeep, onConfirm }) {
           <span>
             <strong>
               You keep {from} until {until}.
-            </strong>{' '}
-            You’ve already paid for it.
+            </strong>
+            {!plan.missed && ' You’ve already paid for it.'}
           </span>
         </p>
 

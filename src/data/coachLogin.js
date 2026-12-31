@@ -1,6 +1,7 @@
 import { coachAccount, saveContact, saveName, signInCoach, signOutCoach } from './coachAccount';
 import { memberFor, signInMember, signOutMember } from './team';
 import { EMAIL, INDIAN_MOBILE } from './students';
+import { forgetDuePopup } from './paymentDue';
 
 // ------------------------------------------------------------
 // The dashboard's log in (CoachLogin.jsx), behind the landing page's "Log in".
@@ -65,6 +66,7 @@ export const codeIsRight = (code) => code.length === 6 && code !== FAIL_CODE;
 // The right code: log them in. One person per browser, so the prototype
 // signs the other one (owner or member) out.
 export function logIn(who) {
+  forgetDuePopup(); // a missed payment pops up at every log in
   if (who.kind === 'member') {
     signOutCoach();
     signInMember(who.id);

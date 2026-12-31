@@ -254,8 +254,10 @@ export default function PlansPage() {
 }
 
 // What the pop-up says is charged, and when
-const aboutPayment = ({ now, monthly, on }) =>
-  now === monthly
+const aboutPayment = ({ now, owed, monthly, on }) =>
+  owed
+    ? `You’ll be charged ${rupees(now)} now: your missed payment of ${rupees(owed)}, and the difference until ${showDate(on)}. After that, it’s ${rupees(monthly)} every month.`
+    : now === monthly
     ? `You’ll be charged ${rupees(monthly)} now, then ${rupees(monthly)} every month.`
     : `You’ll be charged ${rupees(now)} now, the difference until ${showDate(on)}. After that, it’s ${rupees(monthly)} every month.`;
 

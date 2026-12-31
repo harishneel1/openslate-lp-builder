@@ -20,6 +20,7 @@ import JoinMeetingPage from './screens/JoinMeetingPage.jsx'
 import RefundDetailsPage from './screens/RefundDetailsPage.jsx'
 import PlansPage from './screens/PlansPage.jsx'
 import InvoicePage from './screens/InvoicePage.jsx'
+import PlanInvoicePage from './screens/PlanInvoicePage.jsx'
 import MetaSignupMock from './screens/MetaSignupMock.jsx'
 import CoachLogin from './screens/CoachLogin.jsx'
 import CoachSignup from './screens/CoachSignup.jsx'
@@ -96,6 +97,8 @@ import { loadSaved } from './utils/storage'
 //   for now). The "Refunded ₹…" badge in a session's Manage people opens it in a new tab.
 // ?mock=invoice&order=<order id> → one payment's invoice in the coach's name, to save as a
 //   PDF (Sales → Transactions → ⋯ → Download invoice)
+// ?mock=plan-invoice&id=<invoice id> → our invoice to the coach for a plan payment
+//   (Settings → Plan & billing → Download)
 // ?mock=meta-signup → a stand-in for Meta's WhatsApp signup window (MetaSignupMock.jsx).
 //   Connect WhatsApp in Settings → WhatsApp opens it as a popup; opened on its own,
 //   it can be clicked through but connects nothing.
@@ -186,6 +189,8 @@ function Root() {
   if (mock === 'meta-signup') return <MetaSignupMock />
   // One payment's invoice, from Sales → Transactions' Download invoice
   if (mock === 'invoice') return <InvoicePage orderId={params.get('order')} />
+  // Our invoice to the coach, from Settings → Plan & billing's Download
+  if (mock === 'plan-invoice') return <PlanInvoicePage invoiceId={params.get('id')} />
   if (mock === 'refund') return <RefundDetailsPage webinarId={params.get('webinar')} personId={params.get('person')} />
   if (mock === 'create-service') return <ContractEditorTab serviceId={params.get('service')} />
   if (mock === 'profile')

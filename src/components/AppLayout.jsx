@@ -18,6 +18,9 @@ import AccountMenu from './AccountMenu';
 import BrandMark from './BrandMark';
 import { useBranding, useFavicon } from '../data/branding';
 import KycBanner from './KycBanner';
+import PaymentDue, { useMinute } from './PaymentDue';
+import { paymentDue } from '../data/paymentDue';
+import { usePlan } from '../data/plan';
 import StorageBanner from './StorageBanner';
 import StudentBanner from './StudentBanner';
 import { useMember } from '../data/team';
@@ -344,6 +347,7 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
   const hasStorefront = useHasStorefront();
   const brand = useBranding();
   const member = useMember();
+  const due = paymentDue(usePlan(), useMinute()); // their monthly payment didn't go through
   const news = useMessagesNews(null);
   const feedNews = useFeedNews(null);
   useBrandTab(brand);
@@ -404,12 +408,16 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
         </header>
       )}
 
+      {/* A missed monthly payment: on every page, focus mode too, and in
+          place of the banners below. key: the pop-up shows again once it closes. */}
+      {!member && due && <PaymentDue key={due.state} due={due} />}
+
       {/* Until KYC is verified: across the app, under the top bar. Not in focus mode. */}
-      {!focus && !member && <KycBanner onOpen={onOpenPayments} hidden={hideKycBanner} />}
+      {!focus && !member && !due && <KycBanner onOpen={onOpenPayments} hidden={hideKycBanner} />}
 
       {/* Storage almost full or full. When it isn't: on Basic with 160
           students or more, a suggestion to move to Pro. One at a time. */}
-      {!focus && !member && (
+      {!focus && !member && !due && (
         <StorageBanner
           webinars={webinars}
           onOpenStorage={activeNav === 'cloud-storage' ? null : () => onNavigate('cloud-storage')}

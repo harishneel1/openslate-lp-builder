@@ -1,0 +1,10 @@
+/* The coach's email on the closed academy page (AcademyClosedPage.jsx) */
+.closed__email {
+  margin: 16px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #141414;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

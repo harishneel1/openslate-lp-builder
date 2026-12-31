@@ -12,10 +12,12 @@ import {
 import { onProgressChange, progressOf } from '../data/courseProgress';
 import { accountPath, coursesOf, currentStudent, onStudentChange } from '../data/students';
 import { mockAccount } from '../data/myPage';
+import { missedPayment, usePlan } from '../data/plan';
 import AcademyTop from '../components/AcademyTop';
 import CoverArt from '../components/CoverArt';
 import CoursePlayerPage from './CoursePlayerPage';
 import StudentSignIn from './StudentSignIn';
+import AcademyClosedPage from './AcademyClosedPage';
 import AccountPage from './AccountPage';
 import CommunityPage from './CommunityPage';
 import './AcademyCoursesPage.css';
@@ -65,6 +67,8 @@ import './CoursePlayerPage.css';
 // Access: a student sees only the published courses their contracts give
 // them (students.js). Others don't show at all, and opening one's link
 // says the page isn't available.
+// The coach's payment to us 7 days late (data/plan.js): signed-in students
+// only see AcademyClosedPage, on every academy page, until it's paid.
 // The coach's View as student and Preview as student add ?preview=1: no
 // sign-in, every published course here (and drafts too in the player,
 // from Preview as student), with a strip saying it's a preview.
@@ -105,6 +109,9 @@ export default function AcademyCoursesPage() {
   const [preview] = useState(previewing);
   const [student, setStudent] = useState(currentStudent);
   useEffect(() => onStudentChange(() => setStudent(currentStudent())), []);
+
+  const closed = missedPayment(usePlan())?.state === 'closed';
+  if (closed && student && (!preview || onAccount())) return <AcademyClosedPage />;
 
   // The student's own pages: always signed in, never a preview
   if (onAccount()) return student ? <AccountPage student={student} /> : <StudentSignIn />;

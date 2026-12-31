@@ -1,0 +1,14 @@
+/* Our invoice to the coach (PlanInvoicePage.jsx). The sheet itself is
+   InvoicePage.css; on a phone, the last lines go one under the other, as
+   our company's name is long. */
+@media screen and (max-width: 640px) {
+  .inv--plan .inv__foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inv--plan .inv__sign,
+  .inv--plan .inv__eoe {
+    grid-column: 1;
+    text-align: left;
+  }
+}

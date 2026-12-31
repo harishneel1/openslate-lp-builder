@@ -1,0 +1,63 @@
+/* The payment due strip (PaymentDue.jsx): the KYC banner's shape, in red */
+.paydue {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: #fef3f2;
+  border-bottom: 1px solid #fbd5d1;
+}
+
+.paydue__icon {
+  flex-shrink: 0;
+  color: #b42318;
+}
+
+.paydue__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text);
+}
+
+.paydue__text strong {
+  font-weight: 600;
+}
+
+.paydue__btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: #b42318;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.paydue__btn:hover {
+  background: #912018;
+}
+
+.paydue__btn:focus-visible {
+  outline: 2px solid #b42318;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .paydue {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 12px 16px;
+  }
+
+  .paydue__btn {
+    width: 100%;
+  }
+}

@@ -231,3 +231,8 @@
     display: none;
   }
 }
+
+/* Download is a link that looks like a button */
+.pln-invoice .acs-btn {
+  text-decoration: none;
+}
