@@ -45,7 +45,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 //     rejected   red Not approved: "Razorpay couldn't approve your
 //                account", Book a call, and no resubmitting
 //     suspended  red Not approved: "Razorpay has paused your account",
-//                withdrawals paused, Book a call
+//                payouts paused, Book a call
 //   Book a call opens our booking page in a new tab (SPECIALIST_CALL_URL,
 //   the same one WhatsApp's verification offers).
 //
@@ -96,7 +96,7 @@ function callNoteOf(kyc) {
     return {
       tone: 'stopped',
       title: 'Razorpay has paused your account',
-      text: 'Withdrawals are paused for now. Book a call with our team and we’ll help you get it running again.',
+      text: 'Payouts are paused for now. Book a call with our team and we’ll help you get it running again.',
     };
   }
   if (kyc.status === 'needs-fix' && kyc.unknownFix) {

@@ -15,7 +15,9 @@ import { useSyncExternalStore } from 'react';
 //     since: when the paid plan started (ms), or null on Basic,
 //     changes: upgrades since then: [{ at (ms), from, to (plan ids), total (₹ paid for it) }],
 //     next: the lower plan they've picked: { id, on (ms, when it starts) }, or null,
-//     past: invoices from before a downgrade, as planInvoices gives them }
+//     past: invoices from before a downgrade, as planInvoices gives them,
+//     log: every plan they've been on and when it started, oldest first:
+//       [{ at (ms), id }]. Basic before the first. planAt reads it. }
 // ------------------------------------------------------------
 
 const KEY = 'coach-plan';
@@ -24,13 +26,13 @@ const CHANGED = 'coach-plan-changed';
 // Prices in whole rupees, before GST. In order: later ones cost more.
 // perks: what a paid plan is worth having for, on Plan & billing's card.
 export const PLAN_INFO = {
-  basic: { name: 'Basic', price: 0, commission: '10% commission' },
+  basic: { name: 'Basic', price: 0, commission: '10% commission', commissionRate: 0.1 },
   pro: {
-    name: 'Pro', price: 5000, commission: '0% commission',
+    name: 'Pro', price: 5000, commission: '0% commission', commissionRate: 0,
     perks: ['0% commission on every sale', 'Unlimited students', 'Priority support'],
   },
   growth: {
-    name: 'Growth', price: 15000, commission: '0% commission',
+    name: 'Growth', price: 15000, commission: '0% commission', commissionRate: 0,
     perks: ['0% commission on every sale', 'Unlimited students', 'Dedicated success manager'],
   },
 };
@@ -44,7 +46,7 @@ export const monthlyTotal = (id) => withGst(PLAN_INFO[id].price);
 // 15000 → '₹15,000'
 export const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
-const EMPTY = { id: 'basic', since: null, changes: [], next: null, past: [] };
+const EMPTY = { id: 'basic', since: null, changes: [], next: null, past: [], log: [] };
 
 let cache = null;
 function read() {
@@ -53,6 +55,9 @@ function read() {
       const saved = JSON.parse(localStorage.getItem(KEY));
       const ok = saved && Object.hasOwn(PLAN_INFO, saved.id) && (saved.id === 'basic' || Number.isFinite(saved.since));
       cache = ok ? { ...EMPTY, ...saved } : EMPTY;
+      // Saved before the log was kept: worked out from what it does say
+      if (ok && !saved.log && cache.since !== null)
+        cache.log = [{ at: cache.since, id: cache.changes[0]?.from ?? cache.id }, ...cache.changes.map((c) => ({ at: c.at, id: c.to }))];
       // The day they picked to move down has come
       if (cache.next && cache.next.on <= Date.now()) cache = movedDown(cache, cache.next.on);
     } catch {
@@ -72,7 +77,8 @@ function write(next) {
   window.dispatchEvent(new Event(CHANGED));
 }
 
-function subscribe(fn) {
+// Calls fn when the plan changes, here or in another tab. Returns the unsubscribe.
+export function onPlanChange(fn) {
   const onStorage = (e) => {
     if (e.key === KEY || e.key === null) {
       cache = null;
@@ -88,7 +94,15 @@ function subscribe(fn) {
 }
 
 export function usePlan() {
-  return useSyncExternalStore(subscribe, read);
+  return useSyncExternalStore(onPlanChange, read);
+}
+
+// The id of the plan they were on at a moment: what a sale made then is
+// charged by (earnings.js), whatever plan they're on now
+export function planAt(ms) {
+  const { log, next } = read();
+  if (next && ms >= next.on) return next.id;
+  return log.reduce((id, entry) => (entry.at <= ms ? entry.id : id), 'basic');
 }
 
 // The same day n months on, or that month's last day (31 Jan → 28 Feb)
@@ -143,8 +157,9 @@ export function upgradeCost(plan, id, now = Date.now()) {
 // They've paid: on the new plan straight away. A downgrade they'd picked is off.
 export function upgradePlan(id, now = Date.now()) {
   const plan = read();
-  if (plan.since === null) write({ ...plan, id, since: now });
-  else write({ ...plan, id, next: null, changes: [...plan.changes, { at: now, from: plan.id, to: id, total: upgradeCost(plan, id, now).now }] });
+  const log = [...plan.log, { at: now, id }];
+  if (plan.since === null) write({ ...plan, id, since: now, log });
+  else write({ ...plan, id, log, next: null, changes: [...plan.changes, { at: now, from: plan.id, to: id, total: upgradeCost(plan, id, now).now }] });
 }
 
 // ---------- Downgrading ----------
@@ -162,12 +177,20 @@ export const keepPlan = () => write({ ...read(), next: null });
 // starts afresh that day; the invoices so far are kept as they are.
 function movedDown(plan, on) {
   const { id } = plan.next;
-  return { ...EMPTY, id, since: id === 'basic' ? null : on, past: planInvoices(plan, plan.next.on - 1) };
+  return {
+    ...EMPTY,
+    id,
+    since: id === 'basic' ? null : on,
+    past: planInvoices(plan, plan.next.on - 1),
+    log: [...plan.log, { at: on, id }],
+  };
 }
 
 // Prototype controls: the day of the downgrade is today
 export const demoMoveDown = () => write(movedDown(read(), Date.now()));
 
 // Prototype controls: put them on a plan, about two months in
-export const demoPlan = (id) =>
-  write(id === 'basic' ? EMPTY : { ...EMPTY, id, since: monthsAfter(Date.now(), -2) - 5 * 24 * 60 * 60 * 1000 });
+export function demoPlan(id) {
+  const since = monthsAfter(Date.now(), -2) - 5 * 24 * 60 * 60 * 1000;
+  write(id === 'basic' ? EMPTY : { ...EMPTY, id, since, log: [{ at: since, id }] });
+}

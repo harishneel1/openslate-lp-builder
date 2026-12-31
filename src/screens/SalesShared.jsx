@@ -18,10 +18,9 @@ import {
 import DatePicker, { usePanel } from '../components/DatePicker';
 import {
   PERIODS,
-  SETTLE_LABEL,
+  BANK_DAYS_LABEL,
   STATEMENT_START,
   addSampleSale,
-  finishWithdrawalsNow,
   settleAllNow,
   showingDemo,
   startEmpty,
@@ -36,19 +35,20 @@ import {
 } from '../data/earnings';
 import '../components/PrototypeControls.css'; // the Prototype controls panel, as on a batch's page
 import { PayoutControlRows } from './PayoutSetup';
+import { PlanControlRows } from './PlanSettings';
 
 // ------------------------------------------------------------
-// What Sales' two tabs (TransactionsTab.jsx, WithdrawalsTab.jsx) share:
+// What Sales' two tabs (TransactionsTab.jsx, PayoutsTab.jsx) share:
 // the money, kept up to date; the period button and its picks; the
-// All / Credit / Debit kind of control; page buttons; and the Prototype
+// All / On its way / In your bank kind of control; page buttons; and the Prototype
 // controls under both tabs. Styles are in
 // SalesPage.css. A course's Students tab (CourseStudents.jsx) uses the
 // money, the numbers (Stat) and the tiles too.
 // ------------------------------------------------------------
 
-// The money now: the ledger (balances, statement) and every order.
+// The money now: the ledger (sales and refunds) and every order.
 // Re-reads when it changes (here or in another tab) and every 15 seconds,
-// so payments become withdrawable and withdrawals arrive by themselves.
+// so payouts reach the bank by themselves.
 export function useMoney(webinars) {
   const [tick, setTick] = useState(0);
   useEffect(() => onEarningsChange(() => setTick((n) => n + 1)), []);
@@ -89,7 +89,7 @@ export function Tile({ kind, icon, size = 'md' }) {
   );
 }
 
-// One number over a list, with its tile: Total sales, Withdrawable balance
+// One number over a list, with its tile: Total sales, On its way to your bank
 export function Stat({ kind, icon, label, children }) {
   return (
     <div className="wd-stat">
@@ -308,6 +308,7 @@ export function SalesTestControls() {
       {open && (
         <div className="proto__body">
           <PayoutControlRows />
+          <PlanControlRows />
           <div className="proto__row">
             <span className="proto__label">Payments</span>
             <div className="proto__controls">
@@ -315,21 +316,12 @@ export function SalesTestControls() {
                 Add a payment now
               </button>
               <button type="button" className="proto__btn" onClick={() => settleAllNow()}>
-                Make everything withdrawable
+                Send everything to the bank now
               </button>
               <p className="proto__note">
-                A payment becomes withdrawable {SETTLE_LABEL} after it’s made. “Make everything withdrawable” skips that
-                wait for every payment so far.
+                A payment reaches the bank {BANK_DAYS_LABEL} after it’s made. “Send everything to the bank now” skips that
+                wait for every payment so far. The plan sets how much of each sale they get, from when it started.
               </p>
-            </div>
-          </div>
-          <div className="proto__row">
-            <span className="proto__label">Withdrawals</span>
-            <div className="proto__controls">
-              <button type="button" className="proto__btn" onClick={() => finishWithdrawalsNow()}>
-                Reach the bank now
-              </button>
-              <p className="proto__note">In the prototype a withdrawal reaches the bank 3 minutes after it’s made.</p>
             </div>
           </div>
           <div className="proto__row">

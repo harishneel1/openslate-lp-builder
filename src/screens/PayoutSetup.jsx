@@ -34,7 +34,7 @@ import './PaymentSteps.css';
 // are (data/payouts.js). Three steps, each its own page under Payment
 // details in the Settings menu, done in this order:
 //
-//   1. Bank account        BankStep: the account withdrawals go to. Saved
+//   1. Bank account        BankStep: the account their money goes to. Saved
 //                          as typed; nothing is checked yet.
 //   2. Address & invoice   AddressStep: the name and address on invoices
 //                          (InvoiceSettings.jsx). Needs an address and PIN.
@@ -53,8 +53,8 @@ import './PaymentSteps.css';
 // Settings → Payment details on its own (the KYC banner's Complete KYC,
 // Sales' Get started) opens the first step that isn't done (currentStep).
 //
-// Withdrawing needs KYC verified. When it passes while they're here:
-// "You're ready to withdraw" and a Withdraw money button back to Sales.
+// Money can only go to their bank once KYC is verified. When it passes
+// while they're here: "You're all set" and a See payouts button to Sales.
 //
 // Bank card, by status:
 //   none       what it's for, and Add bank account
@@ -63,7 +63,7 @@ import './PaymentSteps.css';
 //   verified   a green Verified pill, and Change bank account
 // Changing a verified account (bank.pending) is unchanged for now.
 //
-// Sales → Withdraw money's card (WithdrawalsTab.jsx) sends coaches here
+// Sales → Payouts' card (PayoutsTab.jsx) sends coaches here
 // for all of these, so this is the one place they're set up.
 // ------------------------------------------------------------
 
@@ -144,7 +144,7 @@ function useFocusOnChange(key) {
 // ---------- One step's page ----------
 // step: 'payments-bank' | 'payments-address' | 'payments-kyc'
 // onGo(step): open another step (Next, and a locked step's Go there)
-// onWithdraw(): go to Sales → Withdraw money
+// onWithdraw(): go to Sales → Payouts
 export default function PaymentStep({ step, onGo, onWithdraw }) {
   const payout = usePayout();
   const invoices = useInvoiceSettings();
@@ -363,7 +363,7 @@ function KycStep({ payout, invoices, onWithdraw }) {
         <div className="po-alert po-alert--done" role="status">
           <CircleCheck size={18} aria-hidden="true" />
           <div className="po-alert__grow">
-            <p className="po-alert__title">You’re ready to withdraw</p>
+            <p className="po-alert__title">You’re all set. Your money will go to this account</p>
             <p>
               Your {kyc.type === 'business' ? 'business' : 'identity'} and {bank.bank.bankName}{' '}
               {maskAccount(bank.bank.account)} are verified.
@@ -371,7 +371,7 @@ function KycStep({ payout, invoices, onWithdraw }) {
           </div>
           {onWithdraw && (
             <button type="button" className="oh__add" onClick={onWithdraw}>
-              Withdraw money
+              See payouts
             </button>
           )}
         </div>
@@ -401,7 +401,7 @@ function BankCard({ payout, onAdd, onChange, onFixChange }) {
         </div>
         <div className="po-part__body">
           <p className="po-part__text">
-            Where your withdrawals go. It should be in your own name, or your business’s: you’ll give the PAN that
+            Where your money goes. It should be in your own name, or your business’s: you’ll give the PAN that
             matches it when you verify your KYC.
           </p>
           <button type="button" className="oh__add" onClick={onAdd}>
@@ -467,7 +467,7 @@ function BankCard({ payout, onAdd, onChange, onFixChange }) {
             <p className="po-alert__title">
               Checking {pending.bank.bankName} {maskAccount(pending.bank.account)}
             </p>
-            <p>Withdrawals keep going to {current} until it’s verified.</p>
+            <p>Your money keeps going to {current} until it’s verified.</p>
           </div>
           <button type="button" className="po-link" onClick={() => cancelBankChange()}>
             Cancel change
@@ -483,7 +483,7 @@ function BankCard({ payout, onAdd, onChange, onFixChange }) {
               Your new account, {pending.bank.bankName} {maskAccount(pending.bank.account)}, needs a fix
             </p>
             <p>{pending.problem.message}</p>
-            <p className="po-alert__more">Withdrawals still go to {current}.</p>
+            <p className="po-alert__more">Your money still goes to {current}.</p>
             <div className="po-alert__actions">
               <button type="button" className="oh__add" onClick={onFixChange}>
                 Fix it
@@ -603,7 +603,7 @@ function BankSetup({ start, problem, payeeLine: whose, onCancel, onSubmit, chang
           ? whose
           : 'It should be in your own name, or your business’s. You’ll give the PAN that matches it when you verify your KYC.'}
         {change && current
-          ? ` Withdrawals keep going to ${current.bankName} ${maskAccount(current.account)} until the new one is checked.`
+          ? ` Your money keeps going to ${current.bankName} ${maskAccount(current.account)} until the new one is checked.`
           : ''}
       </p>
 

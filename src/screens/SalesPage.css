@@ -1,7 +1,6 @@
-/* Sales (SalesPage.jsx) and its Withdrawals tab (WithdrawalsTab.jsx).
-   The frame, panels and buttons are OfferingsHome.css's. Credits are
-   green; debits are plain text, since most of them (withdrawals) go to
-   the coach's own bank. Every amount uses tabular figures, so columns of
+/* Sales (SalesPage.jsx) and its Payouts tab (PayoutsTab.jsx).
+   The frame, panels and buttons are OfferingsHome.css's. What the coach
+   gets is green. Every amount uses tabular figures, so columns of
    rupees line up. */
 
 .sales {
@@ -179,7 +178,7 @@
   border-radius: 4px;
 }
 
-/* ---------- The three balances ---------- */
+/* ---------- The three numbers ---------- */
 .wd-bal {
   padding: 24px;
 }
@@ -225,6 +224,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Their bank's name is a name, not a number: smaller */
+.wd-stat__bank {
+  display: block;
+  padding: 4px 0 2px;
+  font-size: 17px;
+}
+
 .wd-bal__action {
   display: flex;
   flex-direction: column;
@@ -232,22 +238,7 @@
   gap: 8px;
 }
 
-.wd-bal__withdraw[aria-disabled='true'],
-.wd-bal__withdraw[aria-disabled='true']:hover {
-  color: var(--color-text-disabled);
-  background: var(--color-bg);
-  cursor: not-allowed;
-}
-
-.wd-bal__why {
-  max-width: 24ch;
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: right;
-  color: var(--color-text-muted);
-}
-
-/* No verified bank account yet: a line under the balances (blue while
+/* No verified bank account yet: a line under the numbers (blue while
    there's nothing wrong, amber when it needs a fix) */
 .wd-bank {
   display: flex;
@@ -295,28 +286,7 @@
   }
 }
 
-.wd-bal__line {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 16px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.wd-bal__line > svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-  color: var(--color-text-muted);
-}
-
-.wd-bal__line--error,
-.wd-bal__line--error > svg {
-  font-weight: 500;
-  color: #b45309;
-}
-
-/* ---------- Account statement: its tools ---------- */
+/* ---------- The list: its tools ---------- */
 .wd-st__head {
   display: flex;
   flex-direction: column;
@@ -348,7 +318,7 @@
   gap: 8px;
 }
 
-/* All | Credit | Debit: one control, the chosen part filled white */
+/* All | On its way | In your bank: one control, the chosen part filled white */
 .wd-seg {
   display: inline-flex;
   padding: 3px;
@@ -610,7 +580,7 @@
   color: var(--color-text-muted);
 }
 
-/* ---------- Account statement: the table ---------- */
+/* ---------- The list: the table ---------- */
 .wd-table__wrap {
   overflow-x: auto;
 }
@@ -691,18 +661,6 @@
   color: var(--color-success);
 }
 
-.wd-row__debit {
-  font-weight: 600;
-}
-
-.wd-row__balance {
-  color: var(--color-text-muted);
-}
-
-.wd-dash {
-  color: var(--color-text-disabled);
-}
-
 
 /* ---------- Pages ---------- */
 .wd-pager {
@@ -763,7 +721,7 @@
   color: var(--color-text-muted);
 }
 
-/* ---------- Request withdrawal pop-up ---------- */
+/* ---------- Issue refund's pop-up (TransactionsTab.jsx) ---------- */
 .wd-dlg {
   display: flex;
   flex-direction: column;
@@ -812,25 +770,6 @@
   outline: none;
 }
 
-.wd-dlg__hint {
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.wd-dlg__all {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.wd-dlg__all:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
 .wd-dlg__error {
   margin-top: 4px;
   font-size: 13px;
@@ -842,57 +781,6 @@
   display: none;
 }
 
-.wd-dlg__to {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-  padding: 12px 14px;
-  background: var(--color-bg);
-  border-radius: var(--radius-md);
-}
-
-.wd-dlg__bank-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  color: #2f5bd3;
-  background: #eaf0fd;
-  border-radius: 50%;
-}
-
-.wd-dlg__bank-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.wd-dlg__change {
-  flex-shrink: 0;
-  padding: 6px 4px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.wd-dlg__change:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.wd-dlg__bank {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.wd-dlg__holder {
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
 .wd-dlg__note {
   margin-top: 10px;
   font-size: 13px;
@@ -900,7 +788,7 @@
 }
 
 /* ---------- Narrower screens ---------- */
-/* The button goes under the three balances */
+/* The button goes under the three numbers */
 @media (max-width: 960px) {
   .wd-bal__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -915,13 +803,9 @@
     gap: 8px 12px;
   }
 
-  .wd-bal__why {
-    max-width: none;
-    text-align: left;
-  }
 }
 
-/* Phones: balances stack, and each statement line is a small card */
+/* Phones: the numbers stack, and each payout is a small card */
 @media (max-width: 720px) {
   .wd-bal {
     padding: 20px;
@@ -937,7 +821,8 @@
     border-left: 0;
   }
 
-  .wd-bal__withdraw {
+  .wd-bal__btn {
+    justify-content: center;
     width: 100%;
   }
 
@@ -945,6 +830,19 @@
   .wd-st__group--end {
     width: 100%;
     margin-left: 0;
+  }
+
+  /* The three choices stay on one line each */
+  .wd-st__group > .wd-seg {
+    width: 100%;
+  }
+
+  .wd-st__group > .wd-seg .wd-seg__btn {
+    flex: 1 1 auto;
+    padding-right: 4px;
+    padding-left: 4px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 
   .wd-stat__label {
@@ -995,29 +893,23 @@
   }
 
   .wd-row__desc {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1;
     min-width: 0;
   }
 
-  .wd-row__debit,
   .wd-row__credit {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
   }
 
-  /* Only the side with an amount shows */
-  .wd-row__debit:has(.wd-dash),
-  .wd-row__credit:has(.wd-dash) {
-    display: none !important;
-  }
-
-  /* Under the description: the date and time, then the balance after */
+  /* Under the description: the date and time, and the amount beside them */
   .wd-row__date {
-    grid-column: 1 / -1;
+    grid-column: 1;
     grid-row: 2;
     display: flex !important;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 0 6px;
     font-size: 13px;
     color: var(--color-text-muted);
   }
@@ -1030,24 +922,9 @@
     margin: 0;
   }
 
-  .wd-row__balance {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    font-size: 13px;
-    text-align: left !important;
-  }
-
-  .wd-row__balance::before {
-    content: 'Balance after: ';
-  }
-
   .wd-row__status {
     grid-column: 1 / -1;
-    grid-row: 4;
-  }
-
-  .wd-row__status .sx-pill--done {
-    display: none;
+    grid-row: 3;
   }
 
   .wd-pager {

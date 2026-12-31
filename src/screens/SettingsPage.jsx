@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import PaymentStep, { PAYMENT_STEPS, PayoutControlRows, currentStep, stepsOf, usePayout } from './PayoutSetup';
 import { useInvoiceSettings } from './InvoiceSettings';
 import { payoutState } from '../data/payouts';
+import { BANK_DAYS_LABEL } from '../data/earnings';
 import { loadInvoiceSettings } from '../data/invoiceSettings';
 import WhatsAppSettings, { WhatsAppControlRows } from './WhatsAppSettings';
 import { useWhatsApp } from '../components/WhatsAppTab';
@@ -20,7 +21,7 @@ import './SettingsPage.css';
 
 // ------------------------------------------------------------
 // Settings: the coach's account settings, opened from their name at the
-// foot of the sidebar (AccountMenu.jsx), and Sales → Withdraw money when they can't withdraw yet. A menu on the left, the open page on the right:
+// foot of the sidebar (AccountMenu.jsx), and Sales → Payouts (their bank account). A menu on the left, the open page on the right:
 //   Payment details (PayoutSetup.jsx), in three steps done in order:
 //     Bank account       where their money goes
 //     Address & invoice  what their invoices say; needs an address and PIN
@@ -59,7 +60,7 @@ import './SettingsPage.css';
 //
 // onPageChange(page): the page now open ('payments', 'whatsapp-connection', …),
 //   so the app can hide the KYC banner on Payment details
-// onWithdraw(): go to Sales → Withdraw money
+// onWithdraw(): go to Sales → Payouts
 // startOn: the page to open on: 'payments' (the first step not done yet),
 //   one step ('payments-bank', 'payments-address', 'payments-kyc'),
 //   'whatsapp' (its Connection), 'whatsapp-connection' or
@@ -382,7 +383,7 @@ function PayoutHelp() {
       <h3 className="settings__help-title" id="settings-help-title">
         How payouts work
       </h3>
-      <p>You can sell right away. What you earn waits safely in your balance until you withdraw it.</p>
+      <p>Money from each sale goes straight to your bank, usually in {BANK_DAYS_LABEL}.</p>
       <p>
         Three steps: your bank account, your address, then your KYC documents. They’re sent to our payment partner
         together when you submit your KYC, and verified at once. Your documents are used only for this.

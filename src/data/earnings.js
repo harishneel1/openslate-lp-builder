@@ -6,46 +6,43 @@ import { funnelTypes } from './funnelTypes';
 import { webinarWhen } from './webinar';
 import { coachZone } from './buildBookingsJson';
 import { funnelName } from '../utils/funnelName';
-import { onPayoutsChange, verifiedBank } from './payouts';
+import { onPayoutsChange, payoutState } from './payouts';
+import { PLAN_INFO, onPlanChange, planAt } from './plan';
 import { initials } from '../utils/initials';
 import { addressLine, gstOfSettings, loadInvoiceSettings } from './invoiceSettings';
 import { RATE_TO_INR, couponOffLabel } from './contractPricing';
 
 // ------------------------------------------------------------
-// Earnings: the coach's money with us, as one ledger (Sales → Withdrawals,
-// screens/WithdrawalsTab.jsx). Like TagMango, the
-// money people pay lands in the coach's account with us (a wallet), and
-// the coach withdraws it to their bank when they choose. Nothing is paid
-// out automatically.
+// Earnings: what the coach gets from each sale, and when it reaches their
+// bank (Sales → Payouts, screens/PayoutsTab.jsx).
 //
-// Every line that moves money is an entry, newest first on the page:
-//   sale        someone paid: +what the coach keeps (net), after our fee
-//   refund      money given back to a buyer: −what they got back
-//   withdrawal  the coach moved money to their bank: −the amount
-//   tax         TDS we deducted for a month's sales: −the amount
+// We never hold the money. People pay into the coach's own Razorpay
+// account: Razorpay takes its fee, our commission comes to us, and the
+// rest goes to the coach's bank by itself (Razorpay's Control of Funds,
+// for technology partners). So there's no balance to keep and nothing to
+// withdraw.
+//
+// Two kinds of entry, newest first:
+//   sale    someone paid: +what the coach gets (net)
+//   refund  money given back to a buyer: −what they got back. Payouts
+//           shows it as the sale's status, not as a line. (How refunds
+//           work without a balance is still to be decided.)
 //
 // All amounts are in paise (whole numbers), so ₹14,174.50 is 1417450.
 // Never rupees with decimals: 0.1 + 0.2 isn't 0.3 in JavaScript.
 //
-// Our fee (COMMISSION_RATE, 5%) comes off each sale as it's made, so the
-// ledger only ever shows the coach's own money. The sale's side panel
-// shows what the buyer paid, our fee and what the coach keeps.
+// What comes off a sale depends on the plan the coach was on when it was
+// made (planAt in data/plan.js), so changing plan never changes old sales:
+//   Basic         10%, with the payment gateway's fee inside it
+//   Pro, Growth   the gateway's fee alone (GATEWAY_RATE)
+// The pages only ever show the final amount: never the rate, what came
+// off or what a plan saves. On purpose.
 //
-// The balance, worked out from the entries and the clock, never stored:
-//   ready     money that has settled: withdraw it any time
-//   arriving  sales still settling (SETTLE_MS, 72 hours after each sale,
-//             the payment gateway's settlement time), with the day each
-//             becomes ready
-//   total     ready + arriving: what's theirs with us
-// Refunds, withdrawals and tax come off what's ready at once. If they
-// ever come to more than what's ready, ready shows ₹0 rather than a
-// negative number, and the rest comes off what's arriving.
-//
-// Withdrawing (requestWithdrawal): any amount from MIN_WITHDRAWAL up to
-// what's ready, to their verified bank account (data/payouts.js). It's 'processing' until
-// it reaches the bank, then 'paid', with the bank's reference (UTR).
-// The prototype pretends that takes PAYOUT_MS; in the real product the
-// payout service tells the server.
+// When it reaches the bank (bankTimeOf): BANK_DAYS working days after the
+// sale, by 6 pm in India. Bank holidays aren't counted here; in the real
+// product Razorpay tells us when each settlement is made. Until KYC is
+// verified nothing can be sent: the sale waits, and the days count from
+// when it's verified.
 //
 // Where entries come from:
 //   - this browser's real sign-ups and bookings: every paid webinar
@@ -57,16 +54,15 @@ import { RATE_TO_INR, couponOffLabel } from './contractPricing';
 //     A course's are named after the course, kind 'course'; the rest are
 //     'product'. A refunded one is a refund. So the money matches the
 //     course's Students tab.
-//   - demo history: about 80 days of sample sales, withdrawals, a refund
-//     and monthly TDS, made once (seedDemoEarnings) so the page has
+//   - demo history: about 80 days of sample sales and a refund, made once (seedDemoEarnings) so the page has
 //     something real-looking in it. Remove for production.
-//   - sample sales and withdrawals made on the page (Prototype controls)
+//   - sample sales made on the page (Prototype controls)
 // Call bookings that are cancelled stay sales: cancelling a call doesn't
 // refund it (BookingDrawer.jsx). Refunding one by hand is round 2.
 //
-// Not yet (later rounds): invoices for GST, TCS, month summaries, failed
-// withdrawals, changing the bank account.
-// TDS is only in the demo history; real sales get none in the prototype.
+// Not yet (later rounds): invoices for GST, TDS and TCS, month summaries,
+// failed payouts, and our commission on sales in dollars and euros, which
+// Razorpay can't split (they're treated like rupee sales here).
 //
 // Orders (Sales → Transactions, ordersOf): every sale, plus what never
 // reaches the ledger: free sign-ups and failed payments. A sale paid in
@@ -82,49 +78,30 @@ import { RATE_TO_INR, couponOffLabel } from './contractPricing';
 //
 // Kept in this browser (localStorage) under KEY:
 //   { version, seededAt, demo: [entry], demoOrders: [free or failed order],
-//     samples: [sale entry], withdrawals: [withdrawal], refunds: [refund],
-//     settledBefore, finishedBefore, hideDemo }
+//     samples: [sale entry], refunds: [refund], settledBefore, hideDemo }
 //   refunds:        made from Transactions: { id, saleId, at, minor }, minor
 //                   in the payment's own currency (not for checkout
 //                   payments: those are kept on the sign-up)
-//   settledBefore:  Prototype controls' "Make everything ready now": sales
-//                   made before it count as settled (ms), or null
-//   finishedBefore: "Finish withdrawals now": withdrawals made before it
-//                   count as reached the bank (ms), or null
+//   settledBefore:  Prototype controls' "Send everything to the bank now":
+//                   sales made before it have reached the bank (ms), or null
 //   hideDemo:       "Start empty": leave the demo history out
 // ------------------------------------------------------------
 
 const KEY = 'pagebuilder:earnings';
 const CHANGED_EVENT = 'earnings-changed';
 
-// Our fee on every sale. Change it here: everything follows.
-export const COMMISSION_RATE = 0.05;
-export const COMMISSION_LABEL = '5%';
+// The payment gateway's fee: 2% and 18% GST on it. Change it here:
+// everything follows. (Razorpay's real fee depends on how they paid.)
+export const GATEWAY_RATE = 0.0236;
 
-// How long a sale takes to settle before it can be withdrawn
-export const SETTLE_MS = 72 * 3_600_000;
-export const SETTLE_LABEL = '3 days';
+// What comes off a sale made at this moment. Basic's 10% has the
+// gateway's fee inside it; the others pay that fee alone.
+const cutAt = (ms) => Math.max(PLAN_INFO[planAt(ms)].commissionRate, GATEWAY_RATE);
 
-// The smallest withdrawal, in paise (₹100)
-export const MIN_WITHDRAWAL = 100_00;
-
-// How long a withdrawal takes to reach the bank. Short in the prototype,
-// so the whole cycle can be seen; PAYOUT_PROMISE is what we tell coaches.
-export const PAYOUT_MS = 3 * 60_000;
-export const PAYOUT_PROMISE = 'within 1 working day';
-
-// TDS under section 194-O, deducted on each month's sales (gross)
-export const TDS_RATE = 0.001;
-export const TDS_LABEL = '0.1%';
-
-// The demo history's bank account: where its past withdrawals went
-export const BANK = { name: 'HDFC Bank', last4: '4521', holder: 'Harish Neel' };
-
-// Where withdrawals go now: their verified account (data/payouts.js), or
-// null when they haven't added one or it isn't verified yet
-export const currentBank = (now = Date.now()) => verifiedBank(now);
-
-export const bankLine = (bank = currentBank() ?? BANK) => `${bank.name} ••${bank.last4}`;
+// How long a sale takes to reach the coach's bank, in working days.
+// Check it against our Razorpay account's settlement time.
+export const BANK_DAYS = 2;
+export const BANK_DAYS_LABEL = `${BANK_DAYS} working days`;
 
 // The coach's business, as their invoices began. What they show now
 // comes from Settings → Payment details → Your invoices: use invoiceFrom().
@@ -174,6 +151,22 @@ export const CURRENCIES = {
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+const IST = 5.5 * HOUR; // banks, and the demo, run on India time
+
+// Start of the India day that `ms` falls on
+const istDayStart = (ms) => Math.floor((ms + IST) / DAY) * DAY - IST;
+
+// When a sale made (or freed to go) at this moment is in their bank:
+// 6 pm in India, BANK_DAYS working days on
+export function bankTimeOf(at) {
+  let day = istDayStart(at);
+  for (let left = BANK_DAYS; left > 0; ) {
+    day += DAY;
+    const weekday = new Date(day + IST).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) left -= 1;
+  }
+  return day + 18 * HOUR;
+}
 
 // ---------- Money ----------
 
@@ -274,9 +267,6 @@ export const clockTime = (ms) =>
 // 'Fri 6 Nov 2026, 7:49 am'
 export const fullWhen = (ms) => `${shortDay(ms)} ${fmt(ms, { year: 'numeric' })}, ${clockTime(ms)}`;
 
-// 'September 2026'
-export const monthLabel = (ms) => fmt(ms, { month: 'long', year: 'numeric' });
-
 // A day's heading in the list: 'Today', 'Yesterday', 'Friday 30 October',
 // with the year only when it isn't this year
 export function dayHeading(ms, now = Date.now()) {
@@ -287,19 +277,10 @@ export function dayHeading(ms, now = Date.now()) {
   return fmt(ms, { year: 'numeric' }) === fmt(now, { year: 'numeric' }) ? label : `${label} ${fmt(ms, { year: 'numeric' })}`;
 }
 
-// A day, in words: 'today', 'tomorrow', 'Mon 9 Nov' (several sales
-// becoming ready over one day: no single time fits them all)
-export function readyDay(ms, now = Date.now()) {
+// A day, in words: 'today', 'tomorrow', 'Mon 9 Nov'
+function dayWords(ms, now = Date.now()) {
   if (dayKey(ms) === dayKey(now)) return 'today';
   if (dayKey(ms) === dayKey(now + DAY)) return 'tomorrow';
-  return shortDay(ms);
-}
-
-// When one thing will be ready, in words: 'today at 4:10 pm',
-// 'tomorrow at 9:00 am', 'Mon 9 Nov'
-export function readyWhen(ms, now = Date.now()) {
-  if (dayKey(ms) === dayKey(now)) return `today at ${clockTime(ms)}`;
-  if (dayKey(ms) === dayKey(now + DAY)) return `tomorrow at ${clockTime(ms)}`;
   return shortDay(ms);
 }
 
@@ -320,7 +301,8 @@ function refFor(prefix, seed, length = 14) {
 
 // ---------- Entries ----------
 
-// A sale: gross (what they paid), our fee, what the coach keeps (net)
+// A sale: gross (what they paid), fee (what comes off, by the plan they
+// were on then) and amount (what the coach gets)
 // currency / paidMinor / rate: what the buyer paid, in their currency
 // (cents for USD), and what one unit was in rupees. gross is in rupees.
 // listMinor and coupon ({ code, percent }) when a coupon took money off.
@@ -344,7 +326,7 @@ function saleEntry({
 }) {
   const paid = paidMinor ?? gross;
   const inr = currency === 'INR' ? paid : Math.round(paid * rate);
-  const fee = Math.round(inr * COMMISSION_RATE);
+  const fee = Math.round(inr * cutAt(at));
   gross = inr;
   return {
     currency,
@@ -391,24 +373,6 @@ function refundEntry({ id, at, refunded, sale, why = null, minor = null }) {
   };
 }
 
-function withdrawalEntry(w) {
-  return {
-    id: w.id,
-    kind: 'withdrawal',
-    at: w.at,
-    amount: -w.amount,
-    gross: w.amount,
-    bank: w.bank ?? BANK,
-    paidAt: Number.isFinite(w.paidAt) ? w.paidAt : null, // demo ones are already paid
-    ref: w.ref,
-  };
-}
-
-function taxEntry({ id, at, base, monthAt }) {
-  const amount = Math.round(base * TDS_RATE);
-  return { id, kind: 'tax', at, amount: -amount, gross: amount, base, month: monthLabel(monthAt), ref: refFor('tds_', id, 10) };
-}
-
 // ---------- The store ----------
 
 // Bump when the demo history changes shape: older saved histories are made again
@@ -420,10 +384,8 @@ const EMPTY = {
   demo: [],
   demoOrders: [],
   samples: [],
-  withdrawals: [],
   refunds: [],
   settledBefore: null,
-  finishedBefore: null,
   hideDemo: false,
 };
 
@@ -438,9 +400,7 @@ function load() {
       demoOrders: Array.isArray(saved.demoOrders) ? saved.demoOrders : [],
       refunds: Array.isArray(saved.refunds) ? saved.refunds.filter((r) => r && Number.isFinite(r.minor)) : [],
       samples: Array.isArray(saved.samples) ? saved.samples : [],
-      withdrawals: Array.isArray(saved.withdrawals) ? saved.withdrawals.filter((w) => w && Number.isFinite(w.amount)) : [],
       settledBefore: Number.isFinite(saved.settledBefore) ? saved.settledBefore : null,
-      finishedBefore: Number.isFinite(saved.finishedBefore) ? saved.finishedBefore : null,
       hideDemo: saved.hideDemo === true,
     };
   } catch {
@@ -461,7 +421,7 @@ function save(next) {
 const update = (change) => save({ ...load(), ...change(load()) });
 
 // Anything that can change the ledger: its own store, sign-ups, bookings,
-// checkout payments (here or in another tab). Returns the unsubscribe.
+// checkout payments, KYC, the coach's plan (here or in another tab). Returns the unsubscribe.
 export function onEarningsChange(callback) {
   const fromOtherTab = (e) => {
     if (e.key === KEY || e.key === null) callback();
@@ -472,7 +432,9 @@ export function onEarningsChange(callback) {
   const offBookings = onBookingsChange(callback);
   const offPayouts = onPayoutsChange(callback);
   const offCheckout = onContractSignupsChange(callback);
+  const offPlan = onPlanChange(callback);
   return () => {
+    offPlan();
     offPayouts();
     offCheckout();
     window.removeEventListener(CHANGED_EVENT, callback);
@@ -615,41 +577,45 @@ function liveEntries(webinars = []) {
   return out;
 }
 
-// ---------- The balance ----------
+// ---------- Payouts: on its way, or in their bank ----------
 
-// When a sale can be withdrawn, counting "Make everything ready now"
-const readyTimeOf = (sale, settledBefore) =>
-  settledBefore !== null && sale.at <= settledBefore ? Math.min(sale.at + SETTLE_MS, settledBefore) : sale.at + SETTLE_MS;
-
-// Ready, arriving and total at moment t, from everything up to t
-function balanceAt(entries, t, settledBefore = null) {
-  let settled = 0;
-  let pending = 0;
-  let debits = 0;
-  entries.forEach((e) => {
-    if (e.at > t) return;
-    if (e.kind === 'sale') {
-      if (readyTimeOf(e, settledBefore) <= t) settled += e.amount;
-      else pending += e.amount;
-    } else {
-      debits -= e.amount; // their amounts are negative
-    }
-  });
-  const total = settled + pending - debits;
-  const ready = Math.max(0, Math.min(total, settled - debits));
-  return { ready, arriving: total - ready, total };
+// Where a sale's money is now:
+//   { bankAt: when it's in their bank (ms), or null while it can't be sent,
+//     inBank, held: null | 'kyc' (not verified yet) | 'paused' (Razorpay
+//     stopped the account) }
+// The demo's older sales always count as sent: they're history.
+function whereIs(sale, payout, settledBefore, now) {
+  const { kyc, ready } = payout;
+  const demo = sale.source === 'demo';
+  let bankAt = bankTimeOf(demo ? sale.at : Math.max(sale.at, kyc.verifiedAt ?? 0));
+  if (settledBefore !== null && sale.at <= settledBefore) bankAt = Math.min(bankAt, settledBefore);
+  const stopped = kyc.status === 'rejected' || kyc.status === 'suspended';
+  const sentBefore = demo ? bankAt <= now : kyc.status === 'suspended' && bankAt <= (kyc.suspendedAt ?? 0);
+  if (!ready && !sentBefore) return { bankAt: null, inBank: false, held: stopped ? 'paused' : 'kyc' };
+  return { bankAt, inBank: bankAt <= now, held: null };
 }
 
-// Everything the page shows, worked out now:
-//   entries:     newest first, each with balanceAfter (the total after it)
-//                and, by kind, readyAt / arriving / refunded / refundId
-//                (sales) or status / paidAt (withdrawals)
-//   ready, arriving, total (paise)
-//   releases:    [{ key, at, amount }] what becomes ready, by day, soonest first
-//   processing:  withdrawals on their way to the bank
+// Everything the pages show, worked out now:
+//   entries: sales and refunds, newest first. A sale also has bankAt,
+//            inBank and held (whereIs); refunded, refundedMinor and
+//            refundId once some was refunded; and payout: what goes to the
+//            bank, less anything refunded before it went.
+//   total:   everything they've earned, less refunds (paise): the most a
+//            refund can take, for now
 export function ledgerOf({ webinars = [], now = Date.now() } = {}) {
   const s = load();
-  const base = [...(s.hideDemo ? [] : s.demo), ...s.samples, ...liveEntries(webinars)];
+  const payout = payoutState(now);
+  // Demo and sample sales are saved; what comes off them is worked out
+  // here, so they follow the plan like real ones. (Histories saved before
+  // payouts have withdrawals and tax in them too: left out.)
+  const saved = [...(s.hideDemo ? [] : s.demo), ...s.samples]
+    .filter((e) => e && (e.kind === 'sale' || e.kind === 'refund'))
+    .map((e) => {
+      if (e.kind !== 'sale') return e;
+      const fee = Math.round(e.gross * cutAt(e.at));
+      return { ...e, fee, amount: e.gross - fee };
+    });
+  const base = [...saved, ...liveEntries(webinars)];
   // Refunds made from Transactions, in rupees at the payment's own rate
   const manual = s.refunds
     .map((r) => {
@@ -659,24 +625,10 @@ export function ledgerOf({ webinars = [], now = Date.now() } = {}) {
       return refundEntry({ id: r.id, at: r.at, refunded, minor: r.minor, sale });
     })
     .filter(Boolean);
-  const raw = [...base, ...manual, ...s.withdrawals.map(withdrawalEntry)].filter(
-    (e) => e && Number.isFinite(e.at) && e.at <= now,
-  );
 
-  const entries = raw.map((e) => {
-    if (e.kind === 'sale') {
-      const readyAt = readyTimeOf(e, s.settledBefore);
-      return { ...e, readyAt, arriving: readyAt > now };
-    }
-    if (e.kind === 'withdrawal') {
-      const paidAt =
-        e.paidAt ??
-        (s.finishedBefore !== null && e.at <= s.finishedBefore ? Math.min(e.at + PAYOUT_MS, s.finishedBefore) : e.at + PAYOUT_MS);
-      const paid = paidAt <= now;
-      return { ...e, paidAt: paid ? paidAt : null, status: paid ? 'paid' : 'processing', utr: paid ? refFor('', e.id, 12) : null };
-    }
-    return e;
-  });
+  const entries = [...base, ...manual]
+    .filter((e) => Number.isFinite(e.at) && e.at <= now)
+    .map((e) => (e.kind === 'sale' ? { ...e, ...whereIs(e, payout, s.settledBefore, now), payout: e.amount } : e));
 
   // Each sale knows what was refunded of it, and the refund's id
   entries
@@ -687,46 +639,27 @@ export function ledgerOf({ webinars = [], now = Date.now() } = {}) {
       sale.refunded = (sale.refunded ?? 0) + r.gross;
       sale.refundedMinor = (sale.refundedMinor ?? 0) + (r.minor ?? r.gross);
       sale.refundId = r.id;
+      if (sale.bankAt === null || r.at < sale.bankAt) sale.payout = Math.max(0, sale.payout - r.gross);
     });
 
-  // Oldest first for the running balance; ties keep money in before money out
-  entries.sort((a, b) => a.at - b.at || b.amount - a.amount);
-  let running = 0;
-  entries.forEach((e) => {
-    running += e.amount;
-    e.balanceAfter = running;
-  });
-  entries.reverse();
+  // Newest first; at the same moment, a refund comes after its sale
+  entries.sort((a, b) => b.at - a.at || a.amount - b.amount);
+  return { entries, total: entries.reduce((sum, e) => sum + e.amount, 0) };
+}
 
-  const { ready, arriving, total } = balanceAt(entries, now, s.settledBefore);
-
-  const byDay = new Map();
-  entries
-    .filter((e) => e.kind === 'sale' && e.arriving)
-    .forEach((e) => {
-      const key = dayKey(e.readyAt);
-      const day = byDay.get(key) ?? { key, at: e.readyAt, amount: 0 };
-      day.at = Math.min(day.at, e.readyAt);
-      day.amount += e.amount;
-      byDay.set(key, day);
-    });
-  const releases = [...byDay.values()].sort((a, b) => a.at - b.at);
-
+// The two numbers over the payouts (paise): what's still to reach their
+// bank, and what has reached it this month
+export function payoutTotals(entries, now = Date.now()) {
+  const month = dayKey(now).slice(0, 7);
+  const sum = (list) => list.reduce((n, e) => n + e.payout, 0);
+  const sales = entries.filter((e) => e.kind === 'sale');
   return {
-    entries,
-    ready,
-    arriving,
-    total,
-    releases,
-    processing: entries.filter((e) => e.kind === 'withdrawal' && e.status === 'processing'),
+    onItsWay: sum(sales.filter((e) => !e.inBank)),
+    thisMonth: sum(sales.filter((e) => e.inBank && dayKey(e.bankAt).slice(0, 7) === month)),
   };
 }
 
-// ---------- The account statement (Sales → Withdrawals) ----------
-
-// Everything ever withdrawn, on its way or reached the bank (paise)
-export const totalWithdrawnOf = (entries) =>
-  entries.filter((e) => e.kind === 'withdrawal').reduce((sum, e) => sum + e.gross, 0);
+// ---------- The list of payouts (Sales → Payouts) ----------
 
 // 'YYYY-MM-DD' for the first day of this month and today, on the coach's clock
 export function thisMonth(now = Date.now()) {
@@ -734,7 +667,7 @@ export function thisMonth(now = Date.now()) {
   return { from: `${today.slice(0, 8)}01`, to: today };
 }
 
-// The quick picks for a statement's period. Each ends today, except
+// The quick picks for a list's period. Each ends today, except
 // Last month. The financial year starts on 1 April.
 export const PERIODS = [
   { id: 'this-month', label: 'This month' },
@@ -794,80 +727,56 @@ export function rangeLabel({ from, to }) {
   return `${words(a, a.slice(0, 4) !== b.slice(0, 4))} – ${words(b, true)}`;
 }
 
-// The statement's lines: between two days (inclusive, 'YYYY-MM-DD' on the
-// coach's clock), money in ('credit'), out ('debit') or both ('all'),
-// newest or oldest first. Each keeps its balanceAfter from the ledger,
-// so the Balance column is the same whatever is filtered.
-export function statementOf(entries, { from, to, direction = 'all', order = 'newest' }) {
+// The payouts to show: sales made between two days (inclusive,
+// 'YYYY-MM-DD' on the coach's clock), newest or oldest first.
+// show: 'all', 'way' (still to reach their bank) or 'bank' (in it). One
+// refunded in full before it went is only in 'all'.
+export function payoutsOf(entries, { from, to, show = 'all', order = 'newest' }) {
   const lo = from && to && from > to ? to : from;
   const hi = from && to && from > to ? from : to;
   const rows = entries.filter((e) => {
+    if (e.kind !== 'sale') return false;
     const key = dayKey(e.at);
     if (lo && key < lo) return false;
     if (hi && key > hi) return false;
-    if (direction === 'credit') return e.amount > 0;
-    if (direction === 'debit') return e.amount < 0;
-    return true;
+    return show === 'all' || (e.payout > 0 && e.inBank === (show === 'bank'));
   });
   return order === 'oldest' ? [...rows].reverse() : rows;
 }
 
-// What a line says, in plain words: { title, detail } (the detail
-// carries the reference, so the title can lead with what happened)
-export function describe(e) {
-  switch (e.kind) {
-    case 'sale':
-      return { title: `Payment from ${e.name || 'a buyer'}`, detail: [e.offering, e.ref].filter(Boolean).join(' · ') };
-    case 'refund':
-      return { title: `Refund to ${e.name || 'a buyer'}`, detail: [e.offering, e.ref].filter(Boolean).join(' · ') };
-    case 'withdrawal':
-      return {
-        title: `Withdrawal to ${bankLine(e.bank)}`,
-        detail: e.utr ? `UTR ${e.utr} · ${e.ref}` : e.ref,
-      };
-    case 'tax':
-      return { title: `TDS for ${e.month}`, detail: `Section 194-O · ${e.ref}` };
-    default:
-      return { title: 'Entry', detail: e.ref ?? '' };
-  }
-}
+// What a payout's line says: { title, detail }
+export const describe = (e) => ({ title: `Payment from ${e.name || 'a buyer'}`, detail: e.offering ?? '' });
 
-// A line's status: { text, tone }. tone is its pill's colour: 'done'
-// (green), 'wait' (amber: still settling), 'refund' (amber: refunded) or
-// 'processing' (blue: on its way to the bank)
+// The amount on a payout's line: what goes to the bank, or, once it's
+// refunded in full, what would have
+export const payoutAmount = (e) => (e.payout > 0 ? e.payout : e.amount);
+
+// A payout's status: { text, tone }. tone is its pill's colour: 'done'
+// (green), 'wait' (amber: still to come) or 'refund' (amber)
 export function statusOf(e, now = Date.now()) {
-  if (e.kind === 'sale' && e.refunded) return { text: e.refunded >= e.gross ? 'Refunded' : 'Part refunded', tone: 'refund' };
-  if (e.kind === 'sale' && e.arriving) return { text: `Withdrawable ${readyDay(e.readyAt, now)}`, tone: 'wait' };
-  if (e.kind === 'withdrawal' && e.status === 'processing') return { text: 'Processing', tone: 'processing' };
-  return { text: 'Success', tone: 'done' };
+  if (e.refunded) return { text: e.refunded >= e.gross ? 'Refunded' : 'Part refunded', tone: 'refund' };
+  if (e.held) return { text: e.held === 'paused' ? 'Paused' : 'Waiting for your KYC', tone: 'wait' };
+  if (e.inBank) return { text: 'In your bank', tone: 'done' };
+  const day = dayWords(e.bankAt, now);
+  return { text: `In your bank ${day === 'today' || day === 'tomorrow' ? day : `by ${day}`}`, tone: 'wait' };
 }
 
-// The statement as a CSV file Excel opens: one row per line. The first
+// The payouts as a CSV file Excel opens: one row per line. The first
 // character (a byte-order mark) makes Excel read ₹ and non-English names.
 // Amounts are plain rupees with two decimals, so they add up in Excel.
-export function statementCsv(rows, now = Date.now()) {
+export function payoutsCsv(rows, now = Date.now()) {
   const cell = (v) => {
     const text = String(v ?? '');
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
-  const rupees = (paise) => (paise / 100).toFixed(2);
   const lines = [
-    ['Date', 'Time', 'Description', 'Details', 'Debit (₹)', 'Credit (₹)', 'Balance (₹)', 'Status'],
+    ['Date', 'Time', 'Description', 'Offering', 'Amount (₹)', 'Status', 'Payment ID'],
     ...rows.map((e) => {
       const { title, detail } = describe(e);
-      return [
-        dayKey(e.at),
-        clockTime(e.at),
-        title,
-        detail,
-        e.amount < 0 ? rupees(-e.amount) : '',
-        e.amount > 0 ? rupees(e.amount) : '',
-        rupees(e.balanceAfter),
-        statusOf(e, now).text,
-      ];
+      return [dayKey(e.at), clockTime(e.at), title, detail, (payoutAmount(e) / 100).toFixed(2), statusOf(e, now).text, e.ref];
     }),
   ];
-  return `﻿${lines.map((r) => r.map(cell).join(',')).join('\r\n')}`;
+  return `\ufeff${lines.map((r) => r.map(cell).join(',')).join('\r\n')}`;
 }
 
 // ---------- Orders (Sales → Transactions) ----------
@@ -1096,11 +1005,11 @@ export const refundableOf = (o) => {
   return Math.max(0, o.paidMinor - (o.refundedMinor ?? 0));
 };
 
-// What a refund takes out of the balance, in rupees
+// What a refund costs the coach, in rupees
 export const refundCost = (o, minor) => (o.currency === 'INR' ? minor : Math.round(minor * o.rate));
 
 // What's wrong with refunding this much, or null when it's fine.
-// total: the coach's whole balance (withdrawable and settling), in rupees
+// total: everything they've earned less refunds (ledgerOf), in rupees
 export function refundProblem(o, minor, total) {
   if (o.source === 'checkout' && (o.refundedMinor ?? 0) > 0) return 'This payment has already been refunded.';
   const left = refundableOf(o);
@@ -1135,29 +1044,6 @@ export function refundOrder(orderId, minor, { webinars = [], now = Date.now() } 
 export const refundedOfSale = (saleId) =>
   load().refunds.reduce((sum, r) => (r.saleId === saleId ? sum + r.minor : sum), 0);
 
-// ---------- Withdrawing ----------
-
-// What's wrong with this amount, or null when it's fine to withdraw
-export function withdrawProblem(paise, ready) {
-  if (!Number.isFinite(paise)) return 'Enter an amount in rupees, like 5000 or 5000.50.';
-  if (paise <= 0) return 'Enter an amount to withdraw.';
-  if (paise > ready) return `You have ${money(ready)} ready to withdraw.`;
-  if (paise < MIN_WITHDRAWAL) return `The smallest withdrawal is ${money(MIN_WITHDRAWAL)}.`;
-  return null;
-}
-
-// Starts a withdrawal to their bank. Returns its id, or null if the
-// amount isn't allowed or it couldn't be saved.
-// Only to a verified bank account.
-export function requestWithdrawal(paise, { webinars = [], now = Date.now() } = {}) {
-  const { ready } = ledgerOf({ webinars, now });
-  const bank = currentBank(now);
-  if (!bank || withdrawProblem(paise, ready)) return null;
-  const id = `wd-${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const ok = save({ ...load(), withdrawals: [...load().withdrawals, { id, at: now, amount: paise, bank, ref: refFor('pout_', id) }] });
-  return ok ? id : null;
-}
-
 // ---------- Demo history (remove for production) ----------
 
 // A steady random sequence, so the demo is the same for everyone
@@ -1173,7 +1059,6 @@ function seeded(seed) {
 }
 
 const DEMO_DAYS = 80;
-const IST = 5.5 * HOUR; // the demo is made on India time
 
 // usd: the price abroad, in dollars (euros are a little less)
 const DEMO_OFFERINGS = [
@@ -1219,15 +1104,12 @@ const abroadPhoneOf = (rand) =>
   `${pick(rand, ['+1', '+44', '+971', '+65'])} ${String(Math.floor(rand() * 1e9)).padStart(9, '0').replace(/(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')}`;
 const phoneOf = (rand) => `+91 9${String(Math.floor(rand() * 1e9)).padStart(9, '0').replace(/(\d{4})(\d{5})$/, '$1 $2')}`;
 
-// Start of the India day that `ms` falls on
-const istDayStart = (ms) => Math.floor((ms + IST) / DAY) * DAY - IST;
-
 function makeDemo(now) {
   const rand = seeded(20261106);
   const today = istDayStart(now);
 
   // Sales: 0 to 3 a day, between 9 am and 10 pm, a few in the last days
-  // so some are still arriving
+  // so some are still on their way to the bank
   const sales = [];
   for (let k = DEMO_DAYS; k >= 0; k -= 1) {
     const dayStart = today - k * DAY;
@@ -1313,35 +1195,7 @@ function makeDemo(now) {
     others.push(refundEntry({ id: 'demo-refund-1', at: refunded.at + 2 * DAY, refunded: refunded.gross, sale: refunded }));
   }
 
-  // TDS: each month's sales, deducted on the 7th of the next month, 11 am
-  const months = new Map();
-  sales.forEach((s) => {
-    const d = new Date(s.at + IST);
-    const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
-    const m = months.get(key) ?? { y: d.getUTCFullYear(), m: d.getUTCMonth(), base: 0, at: s.at };
-    m.base += s.gross;
-    months.set(key, m);
-  });
-  months.forEach((m, key) => {
-    const at = Date.UTC(m.y, m.m + 1, 7, 5, 30); // 11:00 am in India
-    if (at <= now && m.base > 0) others.push(taxEntry({ id: `demo-tds-${key}`, at, base: m.base, monthAt: m.at }));
-  });
-
-  // Withdrawals: every nine days at 11 am, everything ready in whole
-  // rupees (so a few paise stay behind, as they do in real life)
-  const withdrawals = [];
-  for (let k = DEMO_DAYS - 10; k >= 6; k -= 9) {
-    const at = today - k * DAY + 11 * HOUR;
-    const { ready } = balanceAt([...sales, ...others, ...withdrawals], at);
-    const amount = Math.floor(ready / 100) * 100;
-    if (amount < MIN_WITHDRAWAL) continue;
-    const id = `demo-wd-${k}`;
-    withdrawals.push(
-      withdrawalEntry({ id, at, amount, bank: BANK, paidAt: at + 20 * HOUR + Math.round(rand() * 3 * HOUR), ref: refFor('pout_', id) }),
-    );
-  }
-
-  return { ledger: [...sales, ...others, ...withdrawals], orders };
+  return { ledger: [...sales, ...others], orders };
 }
 
 // Makes the demo history once, the first time (App.jsx calls it)
@@ -1376,16 +1230,12 @@ export function addSampleSale(now = Date.now()) {
   return update((s) => ({ samples: [...s.samples, sale] }));
 }
 
-// Every sale so far counts as settled, skipping the 72 hours
+// Every sale so far has reached the bank, skipping the wait
 export const settleAllNow = (now = Date.now()) => update(() => ({ settledBefore: now }));
 
-// Every withdrawal so far counts as having reached the bank
-export const finishWithdrawalsNow = (now = Date.now()) => update(() => ({ finishedBefore: now }));
-
-// A new account: no demo history, samples or withdrawals. Real sign-ups
-// and bookings still show, since they're real.
-export const startEmpty = () =>
-  update(() => ({ hideDemo: true, samples: [], withdrawals: [], refunds: [], settledBefore: null, finishedBefore: null }));
+// A new account: no demo history or samples. Real sign-ups and bookings
+// still show, since they're real.
+export const startEmpty = () => update(() => ({ hideDemo: true, samples: [], refunds: [], settledBefore: null }));
 
 // Back to the demo history, made fresh for today
 export function startOver(now = Date.now()) {
