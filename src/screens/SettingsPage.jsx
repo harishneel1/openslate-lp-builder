@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CircleUserRound, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
+import { Check, ChevronDown, CircleUserRound, CreditCard, FlaskConical, Globe, Landmark, Lock, Mail, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import PaymentStep, { PAYMENT_STEPS, PayoutControlRows, currentStep, stepsOf, usePayout } from './PayoutSetup';
 import { useInvoiceSettings } from './InvoiceSettings';
@@ -12,6 +12,7 @@ import { customDomain, useCustomDomain } from '../data/customDomain';
 import BrandingSettings, { BrandingControlRows } from './BrandingSettings';
 import { branding, useBranding } from '../data/branding';
 import TeamSettings, { TeamControlRows } from './TeamSettings';
+import PlanSettings, { PlanControlRows } from './PlanSettings';
 import AccountSettings, { AccountControlRows } from './AccountSettings';
 import './OfferingsHome.css'; // the page frame and panels
 import '../components/PrototypeControls.css';
@@ -35,6 +36,8 @@ import './SettingsPage.css';
 //                    locked until the domain's live, done once saved
 //     Custom email   sending from their own address; locked until branding's
 //                    saved. Coming soon for now (EmailComingSoon)
+//   Plan & billing (PlanSettings.jsx), one page: their plan with us and
+//     our invoices to them
 //   Account (AccountSettings.jsx), one page: their own name and photo, the
 //     phone and email they log in with, and Delete account
 //   Team (TeamSettings.jsx), one page: the people they let into their
@@ -50,7 +53,7 @@ import './SettingsPage.css';
 //   └───────────────────┘ └──────────────────────────────────────────┘
 //   (Prototype controls)
 //
-// The menu is the four sections alone. A section's own pages (its steps,
+// The menu is the sections alone. A section's own pages (its steps,
 // or WhatsApp's two pages) are a bar across the top of its panel (PageBar).
 // On a phone the menu becomes one row of pills above the page.
 //
@@ -61,7 +64,7 @@ import './SettingsPage.css';
 //   one step ('payments-bank', 'payments-address', 'payments-kyc'),
 //   'whatsapp' (its Connection), 'whatsapp-connection' or
 //   'whatsapp-templates', 'whitelabel' (its first step not done), or one
-//   step ('domain', 'branding', 'email'), or 'team'; Payment details if
+//   step ('domain', 'branding', 'email'), 'team' or 'plan'; Payment details if
 //   left out
 // startCreate: { product, moment } to open Templates on a new template for
 //   that message (a reminder's "Create a new template")
@@ -112,6 +115,7 @@ const PAGES = [
   },
   { id: 'whitelabel', label: 'White label', icon: Globe, children: WHITE_LABEL_STEPS },
   { id: 'team', label: 'Team', icon: Users },
+  { id: 'plan', label: 'Plan & billing', icon: CreditCard },
   { id: 'account', label: 'Account', icon: CircleUserRound },
 ];
 
@@ -162,11 +166,12 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
   const onEmail = page === 'email';
   const onWhiteLabel = onDomain || onBranding || onEmail;
   const onTeam = page === 'team';
+  const onPlan = page === 'plan';
   const onAccount = page === 'account';
 
   // Tell the app which page is open (the KYC banner hides on Payment details,
   // all three steps)
-  const reported = onWhatsApp || onWhiteLabel || onTeam || onAccount ? page : 'payments';
+  const reported = onWhatsApp || onWhiteLabel || onTeam || onPlan || onAccount ? page : 'payments';
   const open = OPENABLE.find((p) => p.id === page);
   const panelLabel = open?.short ?? open?.label ?? 'Payment details';
   useEffect(() => {
@@ -197,11 +202,13 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
             />
           ) : onWhiteLabel ? (
             <PageBar label="White label" pages={WHITE_LABEL_STEPS} page={page} done={wl.done} locked={wl.locked} onPage={setPage} />
-          ) : !onTeam && !onAccount ? (
+          ) : !onTeam && !onPlan && !onAccount ? (
             <PageBar label="Payment details" pages={PAYMENT_STEPS} page={page} done={steps.done} locked={steps.locked} onPage={setPage} />
           ) : null}
           {onAccount ? (
             <AccountSettings />
+          ) : onPlan ? (
+            <PlanSettings />
           ) : onTeam ? (
             <TeamSettings />
           ) : onEmail ? (
@@ -233,7 +240,7 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
       </div>
 
       <SettingsTestControls
-        section={onAccount ? 'account' : onTeam ? 'team' : onWhiteLabel ? 'whitelabel' : onWhatsApp ? 'whatsapp' : 'payments'}
+        section={onAccount ? 'account' : onPlan ? 'plan' : onTeam ? 'team' : onWhiteLabel ? 'whitelabel' : onWhatsApp ? 'whatsapp' : 'payments'}
       />
     </div>
   );
@@ -247,7 +254,7 @@ const STEP_SUBS = {
 };
 
 // ---------- The menu on the left ----------
-// Four sections, nothing under them: a section's own pages are the bar
+// The sections, nothing under them: a section's own pages are the bar
 // across the top of its panel (PageBar). A click on a section opens its
 // page: Payment details and White label, their first step not done.
 // page: the open page
@@ -418,6 +425,8 @@ function SettingsTestControls({ section }) {
         <div className="proto__body">
           {section === 'account' ? (
             <AccountControlRows />
+          ) : section === 'plan' ? (
+            <PlanControlRows />
           ) : section === 'team' ? (
             <TeamControlRows />
           ) : section === 'whitelabel' ? (

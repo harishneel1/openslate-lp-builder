@@ -1,12 +1,422 @@
-/* The plans page placeholder: PageNotFound's centred page, with an
-   upgrade icon above it */
-.plans__icon {
-  display: inline-grid;
+/* ============================================================
+   The plans page (PlansPage.jsx): three cards whose rows line up
+   (subgrid), then white label, then one note.
+   ============================================================ */
+.plans {
+  --plans-ink: #141414;
+  --plans-ink-2: #55555b;
+  --plans-accent: #b4520c; /* orange that's readable as text */
+
+  min-height: 100vh;
+  color: var(--plans-ink);
+  /* The log in and landing page's sunrise glow, fading out down the page */
+  background:
+    radial-gradient(ellipse 760px 460px at 50% 120px, rgba(242, 166, 90, 0.34), transparent 70%),
+    radial-gradient(ellipse 560px 400px at 16% 260px, rgba(232, 106, 138, 0.13), transparent 70%),
+    radial-gradient(ellipse 600px 420px at 86% 220px, rgba(255, 205, 130, 0.26), transparent 70%),
+    linear-gradient(180deg, #fdf3ea 0, #faf6f1 900px) no-repeat,
+    #faf6f1;
+}
+
+/* Back on the left, the logo in the middle of the page */
+.plans__bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.plans__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--plans-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.plans__back:hover {
+  text-decoration: underline;
+}
+
+.plans__back:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.plans__main {
+  max-width: 1128px;
+  margin: 0 auto;
+  padding: 24px 24px 72px;
+}
+
+.plans__head {
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.plans__title {
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.plans__sub {
+  margin-top: 10px;
+  font-size: 16px;
+  color: var(--plans-ink-2);
+  text-wrap: balance;
+}
+
+/* ---------- Just upgraded ---------- */
+.plans__paid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 32px;
+  padding: 14px 20px;
+  font-size: 15px;
+  color: #14532d;
+  background: #e3f5ea;
+  border: 1px solid #b5e2c6;
+  border-radius: var(--radius-md);
+}
+
+.plans__paid svg {
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+
+/* ---------- The three plans ---------- */
+.plans__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 20px;
+}
+
+/* Each part of a card shares its row with the other cards', so prices,
+   buttons and limits stay level whatever the text above them */
+.plans__card {
+  display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  row-gap: 20px;
+  padding: 28px 24px;
+  background: var(--color-surface);
+  border: 1px solid #efe6dc;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 40px -28px rgba(60, 30, 10, 0.3);
+}
+
+.plans__card--rec {
+  background: linear-gradient(180deg, #ffe9d2 0, #fff 340px);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary), 0 36px 72px -24px rgba(180, 82, 12, 0.55);
+}
+
+/* Across the top of the recommended plan */
+.plans__band {
+  display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 16px;
-  color: var(--color-primary-hover);
-  background: var(--color-primary-tint);
-  border-radius: 50%;
+  height: 44px;
+  margin: -28px -24px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--plans-accent);
+  border-radius: 14px 14px 0 0;
+}
+
+.plans__name {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.plans__tagline {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--plans-ink-2);
+}
+
+.plans__price {
+  align-self: end;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.plans__per {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--plans-ink-2);
+  white-space: nowrap;
+}
+
+.plans__commission-rate {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.plans__card--rec .plans__commission-rate {
+  color: var(--plans-accent);
+}
+
+.plans__commission-note {
+  font-size: 13px;
+  color: var(--plans-ink-2);
+}
+
+/* Side by side, it's taller than the other two: the band sits above
+   their tops, and it runs on past their bottoms. The padding makes up for
+   the margins, so its rows still line up with theirs. */
+@media (min-width: 961px) {
+  .plans__grid:has(.plans__card--rec) {
+    margin: 76px 0 48px;
+  }
+
+  .plans__card--rec {
+    position: relative;
+    margin: -44px -8px -20px;
+    padding: 72px 32px 48px;
+  }
+
+  .plans__band {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+  }
+
+  .plans__card--rec .plans__price {
+    font-size: 44px;
+  }
+}
+
+/* ---------- Buttons ---------- */
+.plans__btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--plans-ink);
+  background: var(--color-surface);
+  border: 1px solid #cfcfd4;
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.plans__btn:hover:not(:disabled) {
+  border-color: var(--plans-ink);
+}
+
+.plans__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.plans__btn--main:not(:disabled) {
+  color: #fff;
+  background: var(--plans-accent);
+  border-color: var(--plans-accent);
+}
+
+.plans__btn--main:hover:not(:disabled) {
+  background: #98440d;
+  border-color: #98440d;
+}
+
+.plans__btn:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+  background: var(--color-bg);
+  border-color: var(--color-border);
+}
+
+.plans__not-yet:not(:empty) {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--plans-ink-2);
+}
+
+/* ---------- Limits ---------- */
+.plans__limits {
+  padding: 4px 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.plans__limit {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.plans__limit dt {
+  color: var(--plans-ink-2);
+}
+
+.plans__limit dd {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- What's in it ---------- */
+.plans__includes {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.plans__items {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.plans__item {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.plans__item svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--color-success);
+}
+
+/* Pro's worked example (SaleExample.jsx) */
+.plans__example {
+  margin-top: 24px;
+}
+
+/* ---------- White label: the one dark box, so it reads as separate
+   from the plans ---------- */
+.plans__wl {
+  --plans-ink-2: #c4bfb9;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: center;
+  gap: 24px 40px;
+  margin-top: 28px;
+  padding: 32px 28px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 520px 300px at 100% 0, rgba(242, 166, 90, 0.28), transparent 70%),
+    #1a1715;
+  border-radius: var(--radius-lg);
+}
+
+.plans__wl-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.plans__wl-title svg {
+  flex-shrink: 0;
+}
+
+.plans__wl .plans__item svg,
+.plans__wl-title svg {
+  color: #f2a65a;
+}
+
+.plans__wl .plans__btn {
+  background: #fff;
+  border-color: #fff;
+}
+
+.plans__wl .plans__btn:hover {
+  background: #fdf1e7;
+}
+
+.plans__wl-sub {
+  margin: 6px 0 18px;
+  font-size: 14px;
+  color: var(--plans-ink-2);
+}
+
+.plans__wl .plans__items {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.plans__wl-buy .plans__btn {
+  margin-top: 14px;
+}
+
+.plans__note {
+  max-width: 720px;
+  margin: 28px auto 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--plans-ink-2);
+  text-align: center;
+}
+
+.plans__note strong {
+  font-weight: 600;
+  color: var(--plans-ink);
+}
+
+/* ---------- Tablets and phones: one card under another ---------- */
+@media (max-width: 960px) {
+  .plans__grid {
+    grid-template-columns: minmax(0, 520px);
+    row-gap: 20px;
+    justify-content: center;
+  }
+
+  .plans__card {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  .plans__wl {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Just Back, so the logo stays in the middle */
+  .plans__back-to {
+    display: none;
+  }
+
+  .plans__main {
+    padding: 12px 16px 48px;
+  }
+
+  .plans__head {
+    margin-bottom: 28px;
+  }
+
+  .plans__title {
+    font-size: 28px;
+  }
+
+  .plans__wl .plans__items {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

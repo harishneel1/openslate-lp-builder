@@ -1,0 +1,25 @@
+/* The ₹40,000 sale example (SaleExample.jsx) */
+.sale-ex {
+  padding: 16px;
+  font-size: 14px;
+  background: var(--color-primary-tint);
+  border-radius: var(--radius-md);
+}
+
+.sale-ex__title {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.sale-ex__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+  color: #55555b;
+}
+
+.sale-ex__row--pro {
+  font-weight: 600;
+  color: #b4520c;
+}

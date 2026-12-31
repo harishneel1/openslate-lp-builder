@@ -76,6 +76,35 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.acct__name--plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+/* Each plan's own colours, as its card on Settings → Plan & billing */
+.acct__plan {
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #55555b;
+  background: #f2f2f4;
+  border-radius: var(--radius-pill);
+}
+
+.acct__plan--pro {
+  color: #8f3d06;
+  background: linear-gradient(100deg, #ffd9b0, #ffc6b8);
+}
+
+.acct__plan--growth {
+  color: #ffd2a3;
+  background: #1a1715;
+}
+
 .acct__item {
   display: flex;
   align-items: center;

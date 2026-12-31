@@ -1,0 +1,439 @@
+/* The stand-in Razorpay pop-up (RazorpayMock.jsx). Razorpay's blue, not
+   our orange: coaches know this pop-up from other sites. */
+.rzp {
+  --rzp-blue: #3150d2;
+  --rzp-tint: #eef0fb;
+  --rzp-ink: #17181c;
+  --rzp-soft: #5a5e6b;
+
+  width: min(1000px, calc(100vw - 48px));
+  height: min(600px, calc(100dvh - 48px));
+  margin: auto;
+  padding: 8px;
+  overflow: hidden;
+  color: var(--rzp-ink);
+  background: linear-gradient(155deg, var(--rzp-blue) 0 52%, #2841b8 52.2%);
+  border: 0;
+  border-radius: 16px;
+}
+
+.rzp[open] {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.rzp::backdrop {
+  background: rgba(0, 0, 0, 0.62);
+}
+
+/* ---------- Left: who's asking, and how much ---------- */
+.rzp__side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 18px 10px 10px;
+}
+
+.rzp__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.rzp__logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.rzp__summary {
+  overflow: hidden;
+  background: #d8ddf6;
+  border-radius: 10px;
+}
+
+.rzp__price {
+  padding: 16px;
+  font-size: 14px;
+  background: var(--rzp-tint);
+  border-radius: 10px;
+}
+
+.rzp__amount {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.rzp__about {
+  padding: 12px 16px 14px;
+  font-size: 13px;
+  color: #3c4153;
+}
+
+.rzp__using {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  font-size: 14px;
+  background: var(--rzp-tint);
+  border-radius: 10px;
+}
+
+.rzp__using svg {
+  flex-shrink: 0;
+  color: var(--rzp-blue);
+}
+
+.rzp__using svg:last-child {
+  margin-left: auto;
+}
+
+.rzp__secured {
+  margin-top: auto;
+  font-size: 13px;
+  color: #dfe4ff;
+}
+
+.rzp__secured strong {
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ---------- Right: paying ---------- */
+.rzp__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.rzp__head {
+  position: relative;
+  padding: 14px 56px;
+  text-align: center;
+  border-bottom: 1px solid #ececf1;
+}
+
+.rzp__head h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rzp__close {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--rzp-soft);
+  border-radius: 8px;
+  transform: translateY(-50%);
+}
+
+.rzp__close:hover {
+  background: var(--rzp-tint);
+}
+
+.rzp button:focus-visible {
+  outline: 2px solid var(--rzp-blue);
+  outline-offset: 2px;
+}
+
+.rzp__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 210px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.rzp__ways {
+  background: var(--rzp-tint);
+}
+
+.rzp__way {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--rzp-ink);
+}
+
+.rzp__way span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--rzp-soft);
+}
+
+.rzp__way--on {
+  background: #fff;
+}
+
+.rzp__pane {
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+
+.rzp__pane-title {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--rzp-soft);
+}
+
+.rzp__box {
+  padding: 16px;
+  font-size: 14px;
+  background: #f6f7fc;
+  border-radius: 10px;
+}
+
+.rzp__box p span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--rzp-soft);
+}
+
+.rzp__qr-box,
+.rzp__bank {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.rzp__qr {
+  position: relative;
+  flex-shrink: 0;
+  width: 168px;
+  height: 168px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dcdee8;
+  border-radius: 8px;
+}
+
+.rzp__code {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rzp__code--blur {
+  opacity: 0.6;
+  filter: blur(3px);
+}
+
+.rzp__show {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  transform: translate(-50%, -50%);
+}
+
+.rzp__bank svg {
+  flex-shrink: 0;
+  color: var(--rzp-blue);
+}
+
+.rzp__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.rzp__facts dt {
+  font-size: 12.5px;
+  color: var(--rzp-soft);
+}
+
+.rzp__facts dd {
+  font-weight: 500;
+}
+
+.rzp__pay {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--rzp-blue);
+  border-radius: 8px;
+}
+
+.rzp__pay:hover {
+  background: #2841b8;
+}
+
+/* ---------- Processing, paid, failed ---------- */
+.rzp__result {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: 14px;
+  color: var(--rzp-soft);
+  text-align: center;
+}
+
+.rzp__result-title {
+  margin: 20px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--rzp-ink);
+}
+
+.rzp__spinner {
+  width: 56px;
+  height: 56px;
+  border: 5px solid #dfe3f8;
+  border-top-color: var(--rzp-blue);
+  border-radius: 50%;
+  animation: rzp-spin 0.9s linear infinite;
+}
+
+@keyframes rzp-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.rzp__mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  color: #fff;
+  border-radius: 50%;
+}
+
+.rzp__mark--done {
+  background: #1f9d55;
+  animation: rzp-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.rzp__mark--failed {
+  background: #c8372d;
+}
+
+@keyframes rzp-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+.rzp__again {
+  width: auto;
+  min-width: 180px;
+}
+
+.rzp__proto {
+  padding: 8px 16px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #6b4e00;
+  text-align: center;
+  background: #fffbea;
+}
+
+/* ---------- Phones: the whole screen, one part under another ---------- */
+@media (max-width: 760px) {
+  .rzp {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    overflow-y: auto;
+    border-radius: 0;
+  }
+
+  .rzp[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rzp__side {
+    padding: 16px;
+  }
+
+  .rzp__secured {
+    display: none;
+  }
+
+  .rzp__main {
+    flex: 1 0 auto;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .rzp__body {
+    display: block;
+  }
+
+  .rzp__ways {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rzp__way {
+    padding: 12px 6px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .rzp__way span {
+    display: none;
+  }
+
+  .rzp__way--on {
+    box-shadow: inset 0 -3px 0 var(--rzp-blue);
+  }
+
+  .rzp__pane {
+    padding: 20px 16px;
+  }
+
+  .rzp__qr-box {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rzp__mark--done {
+    animation: none;
+  }
+
+  .rzp__spinner {
+    animation-duration: 2.5s;
+  }
+}

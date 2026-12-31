@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { CalendarDays, Check, Download } from 'lucide-react';
+import SaleExample from '../components/SaleExample';
+import { showDate } from '../data/coachAccount';
+import { PLANS_HREF } from '../data/cloudStorage';
+import {
+  PLAN_IDS,
+  PLAN_INFO,
+  TOP_PLAN,
+  demoPlan,
+  nextPayment,
+  planInvoices,
+  rupees,
+  usePlan,
+} from '../data/plan';
+import '../components/AccountSections.css'; // buttons and sections, as Account's
+import './PlanSettings.css';
+
+// ------------------------------------------------------------
+// Settings → Plan & billing: the coach's plan with us (data/plan.js).
+//
+//   ┌──────────────────────────────────────────────────────────┐
+//   │ Your plan                      ✓ 0% commission on every… │
+//   │ Pro                            ✓ Unlimited students      │
+//   │ ₹5,000 + GST / month           ✓ Priority support        │
+//   │ [Change plan]                                            │
+//   │ Next payment on 26 Jan 2027                              │
+//   └──────────────────────────────────────────────────────────┘
+//   Invoices
+//   26 Dec 2026   Pro plan   Paid   ₹5,900          [Download]
+//
+// The card looks different on each plan: Basic is plain, with what Pro
+// would save on a sale; Pro is OpenSlate's sunrise; Growth is dark. The
+// account menu's plan tag matches (AccountMenu.css).
+//
+// Basic: Upgrade plan, and nothing under the card (in the real product, a
+// coach who was on a paid plan before still needs their invoices here).
+// The card's button opens the pricing page, the only way to upgrade or
+// downgrade: there's no Cancel here on purpose.
+// No usage here on purpose: how much of a limit they've used isn't shown.
+// ------------------------------------------------------------
+
+export default function PlanSettings() {
+  const plan = usePlan();
+  const { name, price, commission, perks } = PLAN_INFO[plan.id];
+  const paid = plan.id !== 'basic';
+  const invoices = planInvoices(plan);
+
+  return (
+    <>
+      <div className="oh__panel-head">
+        <h2 className="oh__panel-title">Plan & billing</h2>
+        <p className="oh__panel-sub">Your OpenSlate plan and what you’ve paid for it.</p>
+      </div>
+
+      <div className="settings__body">
+        <section className={`pln-card pln-card--${plan.id}`} aria-labelledby="pln-name">
+          <div className="pln-card__main">
+            <p className="pln-card__label">Your plan</p>
+            <h3 className="pln-card__name" id="pln-name">
+              {name}
+            </h3>
+            <p className="pln-card__price">
+              {paid ? (
+                <>
+                  <strong>{rupees(price)}</strong> + GST / month
+                </>
+              ) : (
+                `No monthly fee, ${commission}`
+              )}
+            </p>
+            <div className="pln-card__actions">
+              <a className="pln-btn pln-btn--main" href={PLANS_HREF}>
+                {paid ? 'Change plan' : 'Upgrade plan'}
+              </a>
+            </div>
+          </div>
+          <div className="pln-card__side">
+            {paid ? (
+              <ul className="pln-perks">
+                {perks.map((perk) => (
+                  <li key={perk}>
+                    <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                    {perk}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <SaleExample />
+            )}
+          </div>
+          {paid && (
+            <p className="pln-card__foot">
+              <CalendarDays size={16} aria-hidden="true" />
+              Next payment on {showDate(nextPayment(plan))}
+            </p>
+          )}
+        </section>
+
+        {paid && (
+          <section className="pln-block" aria-labelledby="pln-invoices">
+            <h3 className="acs-section__title" id="pln-invoices">
+              Invoices
+            </h3>
+            <InvoiceList invoices={invoices} />
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+// Download has no file yet: we don't make these invoices until payment's
+// connected, so it says so.
+function InvoiceList({ invoices }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <>
+      <ul className="pln-invoices">
+        {invoices.map((inv) => (
+          <li key={inv.id} className="pln-invoice">
+            <span className="pln-invoice__date">{showDate(inv.date)}</span>
+            <span className="pln-invoice__what">{inv.planName} plan</span>
+            <span className="pln-invoice__paid">Paid</span>
+            <span className="pln-invoice__total">{rupees(inv.total)}</span>
+            <button
+              type="button"
+              className="acs-btn acs-btn--quiet"
+              aria-label={`Download the invoice from ${showDate(inv.date)}`}
+              onClick={() => setAsked(true)}
+            >
+              <Download size={16} aria-hidden="true" />
+              <span className="pln-invoice__dl">Download</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="pln-note" role="status">
+        {asked ? 'Payment isn’t connected yet, so there’s no invoice to download.' : ''}
+      </p>
+    </>
+  );
+}
+
+// ---------- Prototype controls (SettingsPage.jsx shows them) ----------
+export function PlanControlRows() {
+  const plan = usePlan();
+  return (
+    <div className="proto__row">
+      <span className="proto__label">Plan</span>
+      <div className="proto__controls">
+        {PLAN_IDS.map((id) => (
+          <button key={id} type="button" className="proto__btn" aria-pressed={plan.id === id} onClick={() => demoPlan(id)}>
+            {PLAN_INFO[id].name}
+            {id === TOP_PLAN ? ' (top plan)' : ''}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
