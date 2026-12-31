@@ -12,6 +12,8 @@ import CustomDomainSettings, { CustomDomainControlRows } from './CustomDomainSet
 import { customDomain, useCustomDomain } from '../data/customDomain';
 import BrandingSettings, { BrandingControlRows } from './BrandingSettings';
 import { branding, useBranding } from '../data/branding';
+import WhiteLabelGate, { WhiteLabelControlRow } from './WhiteLabelGate';
+import { useWhiteLabel } from '../data/whiteLabel';
 import TeamSettings, { TeamControlRows } from './TeamSettings';
 import PlanSettings, { PlanControlRows } from './PlanSettings';
 import AccountSettings, { AccountControlRows } from './AccountSettings';
@@ -30,7 +32,9 @@ import './SettingsPage.css';
 //   WhatsApp (WhatsAppSettings.jsx), in two pages:
 //     Connection  the one number every webinar and 1:1 call sends from
 //     Templates   the messages it sends, and Meta's review of each
-//   White label, in three steps done in order, like Payment details:
+//   White label: locked until they've bought it on a call with our team
+//     and typed the code (WhiteLabelGate.jsx). Then three steps done in
+//     order, like Payment details:
 //     Custom domain  their own web address, academy.yourdomain.com
 //                    (CustomDomainSettings.jsx); done once it's live
 //     Branding       business name, logo, favicon (BrandingSettings.jsx);
@@ -132,6 +136,7 @@ const openable = (id) => {
 
 export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'payments', startCreate = null }) {
   const [chosen, setPage] = useState(() => openable(startOn));
+  const hasWhiteLabel = useWhiteLabel().unlocked;
   const wl = whiteLabelSteps(useCustomDomain().status === 'live', useBranding().saved);
   const payout = usePayout();
   const invoices = useInvoiceSettings();
@@ -174,7 +179,7 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
   // all three steps)
   const reported = onWhatsApp || onWhiteLabel || onTeam || onPlan || onAccount ? page : 'payments';
   const open = OPENABLE.find((p) => p.id === page);
-  const panelLabel = open?.short ?? open?.label ?? 'Payment details';
+  const panelLabel = onWhiteLabel && !hasWhiteLabel ? 'White label' : open?.short ?? open?.label ?? 'Payment details';
   useEffect(() => {
     onPageChange?.(reported);
   }, [reported, onPageChange]);
@@ -201,7 +206,7 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
               locked={connected ? {} : { 'whatsapp-templates': { reason: LOCKED['whatsapp-templates'] } }}
               onPage={setPage}
             />
-          ) : onWhiteLabel ? (
+          ) : onWhiteLabel && !hasWhiteLabel ? null : onWhiteLabel ? (
             <PageBar label="White label" pages={WHITE_LABEL_STEPS} page={page} done={wl.done} locked={wl.locked} onPage={setPage} />
           ) : !onTeam && !onPlan && !onAccount ? (
             <PageBar label="Payment details" pages={PAYMENT_STEPS} page={page} done={steps.done} locked={steps.locked} onPage={setPage} />
@@ -212,6 +217,8 @@ export default function SettingsPage({ onWithdraw, onPageChange, startOn = 'paym
             <PlanSettings />
           ) : onTeam ? (
             <TeamSettings />
+          ) : onWhiteLabel && !hasWhiteLabel ? (
+            <WhiteLabelGate />
           ) : onEmail ? (
             <EmailComingSoon />
           ) : onBranding ? (
@@ -398,6 +405,7 @@ const OPEN_KEY = 'pagebuilder:settings-controls-open';
 
 // section: the open tab, whose controls show
 function SettingsTestControls({ section }) {
+  const hasWhiteLabel = useWhiteLabel().unlocked;
   const [open, setOpen] = useState(() => {
     try {
       return sessionStorage.getItem(OPEN_KEY) === '1';
@@ -432,8 +440,13 @@ function SettingsTestControls({ section }) {
             <TeamControlRows />
           ) : section === 'whitelabel' ? (
             <>
-              <CustomDomainControlRows />
-              <BrandingControlRows />
+              <WhiteLabelControlRow />
+              {hasWhiteLabel && (
+                <>
+                  <CustomDomainControlRows />
+                  <BrandingControlRows />
+                </>
+              )}
             </>
           ) : section === 'whatsapp' ? (
             <WhatsAppControlRows />

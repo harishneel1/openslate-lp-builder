@@ -260,12 +260,6 @@
   border-color: var(--color-border);
 }
 
-.plans__not-yet:not(:empty) {
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--plans-ink-2);
-}
-
 /* ---------- Limits ---------- */
 .plans__limits {
   padding: 4px 0;
@@ -372,12 +366,48 @@
 }
 
 .plans__wl .plans__items {
+  margin-top: 20px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 24px;
 }
 
+/* A link, unlike the plans' buttons */
 .plans__wl-buy .plans__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-top: 14px;
+  text-decoration: none;
+}
+
+.plans__wl-have {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.plans__wl-have svg {
+  flex-shrink: 0;
+  color: #f2a65a;
+}
+
+.plans__wl-note {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--plans-ink-2);
+}
+
+.plans__wl-note strong {
+  font-weight: 600;
+  color: #fff;
+}
+
+.plans__wl-note a {
+  color: #fff;
 }
 
 .plans__note {

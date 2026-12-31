@@ -18,6 +18,7 @@ import AccountMenu from './AccountMenu';
 import BrandMark from './BrandMark';
 import { useBranding, useFavicon } from '../data/branding';
 import KycBanner from './KycBanner';
+import StorageBanner from './StorageBanner';
 import StudentBanner from './StudentBanner';
 import { useMember } from '../data/team';
 import UpdatesBell from './UpdatesBell';
@@ -154,8 +155,8 @@ function useHasStorefront() {
 function SidebarFoot({ activeNav, onNavigate }) {
   return (
     <div className="sidebar__foot">
-      {/* Everything they keep with us, and how much of their 20 GB free it
-          uses (CloudStoragePage.jsx). The bell's storage alert opens it too. */}
+      {/* Everything they keep with us, and how much of their plan's space
+          it uses (CloudStoragePage.jsx). */}
       <button
         type="button"
         onClick={() => onNavigate('cloud-storage')}
@@ -393,7 +394,6 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
               onOpenBooking={onOpenBooking}
               onOpenWebinar={onOpenWebinar}
               onOpenBatch={onOpenBatch}
-              onOpenStorage={() => onNavigate('cloud-storage')}
               onOpenFeed={() => onNavigate('community')}
               onOpenPending={() => {
                 openPending(); // the Feed opens on its posts waiting for approval
@@ -407,8 +407,16 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
       {/* Until KYC is verified: across the app, under the top bar. Not in focus mode. */}
       {!focus && !member && <KycBanner onOpen={onOpenPayments} hidden={hideKycBanner} />}
 
-      {/* On Basic with 160 students or more: a suggestion to move to Pro */}
-      {!focus && !member && <StudentBanner />}
+      {/* Storage almost full or full. When it isn't: on Basic with 160
+          students or more, a suggestion to move to Pro. One at a time. */}
+      {!focus && !member && (
+        <StorageBanner
+          webinars={webinars}
+          onOpenStorage={activeNav === 'cloud-storage' ? null : () => onNavigate('cloud-storage')}
+        >
+          <StudentBanner />
+        </StorageBanner>
+      )}
 
       <div className="app__body">
         {!focus && (

@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bell, CalendarClock, CalendarX, Video } from 'lucide-react';
+import { Bell, CalendarClock, CalendarX, Video } from 'lucide-react';
 import GuestInitials from './GuestInitials';
 import { loadBookings, onBookingsChange } from '../data/bookingsStore';
 import { buildUpdates, loadLastSeen, saveLastSeen } from '../data/bookingUpdates';
 import { buildSignupUpdates } from '../data/signupUpdates';
 import { buildRecordingUpdates } from '../data/recordingUpdates';
-import { buildStorageUpdates } from '../data/storageUpdates';
-import { onStorageChange } from '../data/cloudStorage';
 import { buildCancelUpdates, buildRescheduleUpdates } from '../data/cancelUpdates';
 import { buildNoticeUpdates } from '../data/batchNotices';
 import { onBatchesChange } from '../data/batches';
@@ -46,8 +44,6 @@ import './UpdatesBell.css';
 // A recording line (data/recordingUpdates.js) opens that session on its
 // Recording tab: onOpenWebinar(id, { tab: 'recording' }); a 1:1 call's
 // recording opens its booking (onOpenBooking).
-// Storage running out (data/storageUpdates.js) is one line while they're
-// almost full or full; it opens Cloud Storage (onOpenStorage).
 // A cancelled session's line (data/cancelUpdates.js) is a record of what
 // the coach did: never new, so it doesn't count or ring. It opens that
 // session's people.
@@ -68,7 +64,7 @@ const TICK_MS = 60_000; // keeps "12 min ago" moving
 // Live classes: a class cancelled (batchNotices.js); clicking it opens
 // that class's Classes tab (onOpenBatch). People join a class by buying
 // a contract, so their sign-ups are sales, not lines here.
-export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebinar, onOpenBatch, onOpenStorage, onOpenFeed, onOpenPending }) {
+export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebinar, onOpenBatch, onOpenFeed, onOpenPending }) {
   const [bookings, setBookings] = useState(loadBookings);
   const [signupsTick, setSignupsTick] = useState(0); // a new sign-up rebuilds the list
   const [recordingsTick, setRecordingsTick] = useState(0); // so does a recording starting or stopping
@@ -85,7 +81,6 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
   useEffect(() => onBookingsChange(() => setBookings(loadBookings())), []);
   useEffect(() => onSignupsChange(() => setSignupsTick((n) => n + 1)), []);
   useEffect(() => onRecordingsChange(() => setRecordingsTick((n) => n + 1)), []);
-  useEffect(() => onStorageChange(() => setRecordingsTick((n) => n + 1)), []); // files deleted, pretend storage
   useEffect(() => onBatchesChange(() => setClassesTick((n) => n + 1)), []); // a class cancelled, a break
   useEffect(() => onFeedChange(() => setClassesTick((n) => n + 1)), []); // a post waiting, or handled
   useEffect(() => {
@@ -100,7 +95,6 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
         ...buildUpdates({ bookings, lastSeen, now }),
         ...buildSignupUpdates({ webinars, lastSeen, now }),
         ...buildRecordingUpdates({ webinars, lastSeen, now }),
-        ...buildStorageUpdates({ webinars, lastSeen, now }),
         ...buildCancelUpdates({ webinars, now }),
         ...buildRescheduleUpdates({ webinars, now }),
         ...buildNoticeUpdates({ now }),
@@ -215,7 +209,6 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                               onOpenWebinar?.(u.webinarId);
                             else if (u.kind === 'recording' && u.bookingId) onOpenBooking?.(u.bookingId);
                             else if (u.kind === 'recording') onOpenWebinar?.(u.webinarId, { tab: 'recording' });
-                            else if (u.kind === 'storage') onOpenStorage?.();
                             else if (u.kind === 'batch-off') onOpenBatch?.(u.batchId, { tab: 'classes' });
                             else if (u.kind === 'feed-waiting') onOpenPending?.();
                             else if (u.kind === 'feed-mention') {
@@ -229,10 +222,6 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                           {u.kind === 'recording' ? (
                             <span className="bk-face" aria-hidden="true">
                               <Video size={17} />
-                            </span>
-                          ) : u.kind === 'storage' ? (
-                            <span className={`bk-face upd__storage upd__storage--${u.level}`} aria-hidden="true">
-                              <AlertTriangle size={17} />
                             </span>
                           ) : u.kind === 'batch-off' ? (
                             <span className="bk-face" aria-hidden="true">
@@ -277,8 +266,6 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                                   <>
                                     <strong>Your recording</strong> is ready
                                   </>
-                                ) : u.kind === 'storage' ? (
-                                  <strong>{u.line}</strong>
                                 ) : (
                                   <>
                                     <strong>{u.first}</strong> {VERBS[u.kind]}
@@ -297,7 +284,7 @@ export default function UpdatesBell({ webinars = [], onOpenBooking, onOpenWebina
                                 </>
                               ) : u.kind === 'rescheduled-session' ? (
                                 `${u.title}, now ${u.when}`
-                              ) : u.kind === 'storage' || u.kind === 'feed-waiting' || u.kind === 'feed-mention' ? (
+                              ) : u.kind === 'feed-waiting' || u.kind === 'feed-mention' ? (
                                 u.detail
                               ) : (
                                 `${u.title}, ${u.when}`

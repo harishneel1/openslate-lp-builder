@@ -1,0 +1,67 @@
+/* Two address bars on a dark box (LinkCompare.jsx) */
+.lcmp {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.lcmp__label {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #c4bfb9;
+}
+
+.lcmp__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #c4bfb9;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-sm);
+}
+
+.lcmp__bar span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lcmp__bar svg {
+  flex-shrink: 0;
+}
+
+.lcmp__bar--own {
+  font-weight: 600;
+  color: var(--color-text);
+  background: #fff;
+  border-color: #fff;
+}
+
+.lcmp__bar--own svg {
+  color: var(--color-success);
+}
+
+.lcmp__arrow {
+  margin-bottom: 13px;
+  color: #f2a65a;
+}
+
+/* One above the other */
+@media (max-width: 760px) {
+  .lcmp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .lcmp__arrow {
+    margin: 2px 0 -4px;
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}

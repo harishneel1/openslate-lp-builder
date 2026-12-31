@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, Mic, MicOff, Video, VideoOff, X } from 'lucide-react';
 import { mockAccount } from '../data/myPage';
-import { FREE_BYTES, PLANS_HREF, assetsOf, formatBytes, onStorageChange, usageOf } from '../data/cloudStorage';
+import { PLANS_HREF, assetsOf, formatBytes, onStorageChange, usageOf } from '../data/cloudStorage';
 import { openDevice, problemOf, stopAll, useDevices, useMicCheck } from '../utils/callDevices';
 import { loadSaved } from '../utils/storage';
 import './CoachJoinScreen.css'; // after ZoomMeetingPage.css, whose colours (.zm) it uses
@@ -259,7 +259,7 @@ function StartMenu({ noun, usage, onJoin }) {
               ? 'Your storage is full.'
               : almost
                 ? `Your storage is almost full: ${formatBytes(usage.left)} left.`
-                : `${formatBytes(usage.used)} of ${formatBytes(FREE_BYTES)} used`}
+                : `${formatBytes(usage.used)} of ${formatBytes(usage.free)} used`}
             {(full || almost) && (
               <>
                 {' '}

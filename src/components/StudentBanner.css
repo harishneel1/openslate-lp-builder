@@ -1,4 +1,4 @@
-/* ---------- Student banner ----------
+/* ---------- Student and storage banners ----------
    The same strip as the KYC banner (KycBanner.css), with a close button
    on the first one. */
 .stubanner {
@@ -37,6 +37,7 @@
 
 .stubanner__btn {
   flex-shrink: 0;
+  border: 0;
   height: 36px;
   padding: 0 16px;
   display: inline-flex;
@@ -45,9 +46,11 @@
   border-radius: var(--radius-sm);
   background: var(--color-primary);
   color: #fff;
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
   transition: background 0.15s ease;
 }
 

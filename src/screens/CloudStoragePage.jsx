@@ -24,7 +24,6 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import {
   ACCEPT,
   ASSET_TYPES,
-  FREE_BYTES,
   PLANS_HREF,
   addFile,
   assetsOf,
@@ -46,7 +45,7 @@ import './CloudStoragePage.css';
 
 // ------------------------------------------------------------
 // The Cloud Storage tab: everything the coach keeps with us, and how
-// much of their 20 GB free it uses (data/cloudStorage.js).
+// much of their plan's space it uses (data/cloudStorage.js).
 //
 //   Cloud Storage
 //   Your webinar and call recordings and files, in one place.
@@ -88,7 +87,7 @@ import './CloudStoragePage.css';
 //
 // Running out (data/cloudStorage.js):
 //   almost full (80%+)  an amber line under the meter: what's left
-//   full (20 GB+)       a red line: "Your storage is full." Nothing more:
+//   full                a red line: "Your storage is full." Nothing more:
 //                       storage is shared by everything they keep with us
 //                       (recordings, uploads, courses later), so the
 //                       message never singles one out. How far over shows
@@ -151,7 +150,7 @@ import './CloudStoragePage.css';
 // selecting, deleting and uploading.
 //
 // At the bottom, Prototype controls (as on a batch's page): Pretend
-// storage used, to see those states without filling 20 GB.
+// storage used, to see those states without filling it.
 //
 // webinars: every webinar session (App's funnels of type 'webinar')
 // onOpenRecording(asset): open where it came from: its session on the
@@ -626,7 +625,7 @@ export default function CloudStoragePage({ webinars = [], onOpenRecording }) {
 }
 
 // ---------- How full it is ----------
-// One bar for the whole 20 GB, in a colour per kind: videos, documents,
+// One bar for all their plan's space, in a colour per kind: videos, documents,
 // images. A sliver always shows for a kind that has anything, so a few
 // small files are still visible beside gigabytes of video.
 // nudge: bumped when they try to add something while full (see the top)
@@ -1119,12 +1118,12 @@ function RefusedNote({ notes, onClose }) {
 
 // ---------- Prototype controls: not part of the product ----------
 // The same panel as on a batch's page (PrototypeControls.css). Pretend
-// storage used makes everything act as if that share of the 20 GB is
+// storage used makes everything act as if that share of their plan's space is
 // used, here and on "Ready to join?" in the meeting tab, until Real.
 const PRETEND_LEVELS = [
   { percent: 85, hint: 'Almost full' },
   { percent: 100, hint: 'Full' },
-  { percent: 105, hint: 'Full, 1 GB over' },
+  { percent: 105, hint: 'Over full' },
 ];
 const OPEN_KEY = 'pagebuilder:storage-controls-open';
 
@@ -1184,9 +1183,9 @@ function StorageTestControls({ usage }) {
               ))}
               <p className="proto__note">
                 {pretend === null
-                  ? `Real: ${formatBytes(usage.used)} of ${formatBytes(FREE_BYTES)} used. `
-                  : `Testing as ${formatBytes(usage.used)} of ${formatBytes(FREE_BYTES)} used (${pretend}%). `}
-                85% is almost full, 100% is full, 105% is full and 1 GB over. The meeting’s “Ready to join?” screen
+                  ? `Real: ${formatBytes(usage.used)} of ${formatBytes(usage.free)} used. `
+                  : `Testing as ${formatBytes(usage.used)} of ${formatBytes(usage.free)} used (${pretend}%). `}
+                85% is almost full, 100% is full, 105% is over full. The meeting’s “Ready to join?” screen
                 follows it too. It stays on until you press Real.
               </p>
             </div>

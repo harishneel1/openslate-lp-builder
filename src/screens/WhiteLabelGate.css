@@ -1,0 +1,193 @@
+/* Settings → White label, before it's unlocked (WhiteLabelGate.jsx):
+   boxes on one 12px grid, all the panel's width. */
+.wlg {
+  display: grid;
+  gap: 12px;
+}
+
+/* The dark box, as on the pricing page */
+.wlg__hero {
+  padding: 28px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 520px 300px at 100% 0, rgba(242, 166, 90, 0.28), transparent 70%),
+    #1a1715;
+  border-radius: var(--radius-md);
+}
+
+.wlg__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.wlg__text {
+  max-width: 560px;
+  margin: 8px 0 24px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #c4bfb9;
+}
+
+/* What they get, a box each */
+.wlg__items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wlg__item {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.wlg__icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-primary);
+  background: var(--color-primary-tint);
+  border-radius: var(--radius-sm);
+}
+
+.wlg__item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wlg__item-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.wlg__item-note {
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+/* The call, and the code, side by side */
+.wlg__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wlg__box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.wlg__box--call {
+  background: var(--color-primary-tint);
+  border-color: #fbe4d1;
+}
+
+.wlg__label {
+  display: block;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.wlg__big {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.wlg__big small {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.wlg__small {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.wlg__small--error {
+  font-weight: 500;
+  color: #b45309;
+}
+
+/* Both boxes' controls sit on the same line */
+.wlg__row {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.wlg__row > * {
+  min-height: 48px;
+  justify-content: center;
+}
+
+.wlg__book {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.wlg .wlg__code {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+@media (max-width: 760px) {
+  .wlg__hero {
+    padding: 20px;
+  }
+
+  .wlg__title {
+    font-size: 21px;
+  }
+
+  .wlg__items,
+  .wlg__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wlg__item,
+  .wlg__box {
+    padding: 16px;
+  }
+
+  /* One under the other, full width */
+  .wlg__row {
+    flex-direction: column;
+  }
+
+  .wlg__row > * {
+    flex: none;
+  }
+
+  .wlg .wlg__code {
+    flex: none;
+  }
+}

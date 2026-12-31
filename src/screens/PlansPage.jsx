@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, CalendarDays, Check, ChevronDown, CircleCheck, FlaskConical, Globe } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, ChevronDown, CircleCheck, FlaskConical, Globe, Video } from 'lucide-react';
 import DowngradeDialog from '../components/DowngradeDialog';
+import LinkCompare from '../components/LinkCompare';
 import RazorpayMock from '../components/RazorpayMock';
 import SaleExample from '../components/SaleExample';
 import UpgradeWelcome from '../components/UpgradeWelcome';
@@ -18,7 +19,10 @@ import {
   upgradePlan,
   usePlan,
 } from '../data/plan';
+import { CALL_URL, WHITE_LABEL, useWhiteLabel } from '../data/whiteLabel';
+import { slotLabel } from '../data/whatsappSetupCall';
 import { PlanControlRows } from './PlanSettings';
+import { WhiteLabelControlRow } from './WhiteLabelGate';
 import '../components/PrototypeControls.css';
 import './PlansPage.css';
 
@@ -33,11 +37,12 @@ import './PlansPage.css';
 //   price, commission, button
 //   students, storage, live video minutes: the same three rows on each
 //   what the plan adds
-//   ─ White label: its own one-time purchase, on any plan
+//   ─ White label: its own one-time purchase, on any plan. Bought on a
+//     call with our team, so its button is Book a call (WhiteLabelBuy)
 //   ─ What a live video minute is
 //
-// Everything the page says is in PLANS and WHITE_LABEL below; names,
-// prices and commission are in data/plan.js.
+// Everything the page says is in PLANS below; names, prices and
+// commission are in data/plan.js, and white label in data/whiteLabel.js.
 //
 // Not built yet, though the page lists them: certificates (both kinds),
 // WhatsApp and email broadcasts, gamification, the affiliate program,
@@ -54,8 +59,8 @@ import './PlansPage.css';
 // line above the plans says so, the lower plan's button has its start date,
 // and their own plan's button is Keep Pro, which calls it off.
 //
-// Not done yet: buying white label (its button says so), and no limit is
-// enforced.
+// Storage is a real limit (data/cloudStorage.js). Students only bring up
+// a banner (StudentBanner.jsx), and live minutes aren't counted.
 // ------------------------------------------------------------
 
 const PLANS = [
@@ -119,18 +124,7 @@ const BAND = 'Best value';
 // The rows each plan's `limits` fill, in this order
 const LIMITS = ['Students', 'Cloud storage', 'Live video minutes / month'];
 
-const WHITE_LABEL = {
-  price: '₹25,000',
-  items: [
-    { text: 'Your own domain' },
-    { text: 'Your name, logo and browser icon' },
-    { text: 'Your brand colour' },
-    { text: 'Emails from your own address' },
-  ],
-};
-
 export default function PlansPage() {
-  const [askedWhiteLabel, setAskedWhiteLabel] = useState(false);
   const plan = usePlan();
   const current = plan.id;
   // The upgrade being paid for: { id, cost }, or null
@@ -225,17 +219,10 @@ export default function PlansPage() {
               <Globe size={20} aria-hidden="true" /> Make it yours with white label
             </h2>
             <p className="plans__wl-sub">Add it to any plan, even Basic. Pay once and keep it forever.</p>
+            <LinkCompare />
             <ItemList items={WHITE_LABEL.items} />
           </div>
-          <div className="plans__wl-buy">
-            <p className="plans__price">
-              {WHITE_LABEL.price} <span className="plans__per">+ GST, one time</span>
-            </p>
-            <button type="button" className="plans__btn" onClick={() => setAskedWhiteLabel(true)}>
-              Add white label
-            </button>
-            <NotYet show={askedWhiteLabel} />
-          </div>
+          <WhiteLabelBuy />
         </section>
 
         <p className="plans__note">
@@ -348,13 +335,46 @@ function ItemList({ items }) {
   );
 }
 
-// Stands in for what isn't built yet. Always on the page, so
-// screen readers announce the words when they appear.
-function NotYet({ show }) {
+// The price and Book a call; once booked, when it is and Join call; once
+// they have it, that they do.
+function WhiteLabelBuy() {
+  const { booking, unlocked } = useWhiteLabel();
+  if (unlocked)
+    return (
+      <div className="plans__wl-buy">
+        <p className="plans__wl-have">
+          <CircleCheck size={20} aria-hidden="true" /> You have white label
+        </p>
+        <p className="plans__wl-note">It’s yours to keep, on any plan. Set it up in Settings, under White label.</p>
+      </div>
+    );
   return (
-    <p className="plans__not-yet" role="status">
-      {show ? 'Payment isn’t connected yet. This is where you’ll pay.' : ''}
-    </p>
+    <div className="plans__wl-buy">
+      <p className="plans__price">
+        {WHITE_LABEL.price} <span className="plans__per">{WHITE_LABEL.per}</span>
+      </p>
+      <a className="plans__btn" href={booking ? booking.joinUrl : CALL_URL} target="_blank" rel="noreferrer">
+        {booking ? (
+          <>
+            <Video size={16} aria-hidden="true" /> Join call
+          </>
+        ) : (
+          'Book a call'
+        )}
+      </a>
+      <p className="plans__wl-note">
+        {booking ? (
+          <>
+            Your call: <strong>{slotLabel(booking.startsAt)}</strong>.{' '}
+            <a href={CALL_URL} target="_blank" rel="noreferrer">
+              Reschedule
+            </a>
+          </>
+        ) : (
+          'Talk to our team first. We set it up together.'
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -384,6 +404,7 @@ function TestControls({ fails, onFails }) {
             </div>
           </div>
           <PlanControlRows />
+          <WhiteLabelControlRow />
         </div>
       )}
     </section>

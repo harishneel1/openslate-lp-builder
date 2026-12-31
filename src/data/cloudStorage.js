@@ -7,10 +7,13 @@ import { zoned } from '../utils/slots';
 import { deleteBlob, saveBlob } from './fileBlobs';
 import { readyCallRecordings } from './callRecordings';
 import { readyClassRecordings } from './classRecordings';
+import { onPlanChange, planAt } from './plan';
 
 // ------------------------------------------------------------
 // Cloud Storage: everything a coach keeps with us, and how much of their
-// free space it uses. Every coach gets 20 GB free (FREE_BYTES).
+// space it uses. How much they get depends on their plan (PLAN_BYTES):
+// 20 GB on Basic, 200 GB on Pro, 1 TB on Growth. Upgrading adds the space
+// straight away; after a downgrade their files stay, even if that's over.
 //
 // Two kinds of thing take up space:
 //   recordings  their webinar sessions' and 1:1 video calls' Zoom
@@ -49,16 +52,16 @@ import { readyClassRecordings } from './classRecordings';
 // How full it is (levelOf):
 //   'ok'      under 80%
 //   'almost'  80% or more: warned on Cloud Storage, on "Ready to join?"
-//             and once in the bell
-//   'full'    20 GB or more: nothing new can be added. Uploads are
+//             and in the banner at the top (StorageBanner.jsx)
+//   'full'    all of it or more: nothing new can be added. Uploads are
 //             refused, and the box on "Ready to join?" is unticked and
 //             locked. A recording already under way is always
 //             kept, even if it takes them over: losing a session is worse
-//             than going over. So `used` can be more than 20 GB, and
+//             than going over. So `used` can be more than `free`, and
 //             `over` says by how much.
 //
 // Prototype only: Pretend storage used (Prototype controls, at the bottom
-// of Cloud Storage) makes everything act as if a share of the 20 GB is
+// of Cloud Storage) makes everything act as if a share of their space is
 // used, so the almost-full and full states can be seen. Saved in this
 // browser so the meeting tab sees it too, until set back to Real.
 //
@@ -71,7 +74,8 @@ const MB = 1024 * KB;
 const GB = 1024 * MB;
 const TB = 1024 * GB;
 
-export const FREE_BYTES = 20 * GB;
+// What each plan comes with, as on the pricing page (PlansPage.jsx)
+const PLAN_BYTES = { basic: 20 * GB, pro: 200 * GB, growth: TB };
 
 // Roughly what an hour of 720p speaker-view recording takes
 export const RECORDING_BYTES_PER_HOUR = 500 * MB;
@@ -246,15 +250,16 @@ export const ALMOST_FULL = 0.8;
 export const PLANS_HREF = '/?mock=plans';
 
 // How full their storage is:
-//   { used, free (FREE_BYTES), left, over (bytes past 20 GB, or 0),
-//     share (0–1, of the free space), level: 'ok' | 'almost' | 'full',
+//   { used, free (all their plan comes with), left, over (bytes past it, or 0),
+//     share (0–1, of `free`), level: 'ok' | 'almost' | 'full',
 //     byType: { video, document, image, other } (bytes; recordings are videos),
 //     pretend: the pretend percent while one is on (Prototype controls),
 //     else null }
-// With a pretend percent, `used` is that share of 20 GB. The extra counts
+// With a pretend percent, `used` is that share of `free`. The extra counts
 // as video (what fills storage in real life), so the other kinds keep
 // their real totals and still match the list.
 export function usageOf(assets) {
+  const free = PLAN_BYTES[planAt(Date.now())];
   const byType = { video: 0, document: 0, image: 0, other: 0 };
   assets.forEach((a) => {
     byType[a.type] = (byType[a.type] ?? 0) + a.bytes;
@@ -264,7 +269,7 @@ export function usageOf(assets) {
   const pretend = pretendStorage();
   let used = real;
   if (pretend !== null) {
-    used = Math.round((FREE_BYTES * pretend) / 100);
+    used = Math.round((free * pretend) / 100);
     if (used >= real) {
       byType.video += used - real;
     } else {
@@ -276,39 +281,37 @@ export function usageOf(assets) {
     }
   }
 
-  const share = Math.min(1, used / FREE_BYTES);
+  const share = Math.min(1, used / free);
   return {
     used,
-    free: FREE_BYTES,
-    left: Math.max(0, FREE_BYTES - used),
-    over: Math.max(0, used - FREE_BYTES),
+    free,
+    left: Math.max(0, free - used),
+    over: Math.max(0, used - free),
     share,
-    level: used >= FREE_BYTES ? 'full' : share >= ALMOST_FULL ? 'almost' : 'ok',
+    level: used >= free ? 'full' : share >= ALMOST_FULL ? 'almost' : 'ok',
     byType,
     pretend,
   };
 }
 
 // ---------- Prototype only: pretend storage used ----------
-// A percent of the 20 GB (85, 100, 105), or null for the real amount.
-// at: when it was set (ms), for the bell's line
+// A percent of their space (85, 100, 105), or null for the real amount
 
 function loadPretend() {
   try {
     const raw = JSON.parse(localStorage.getItem(PRETEND_KEY) ?? 'null');
-    return isObject(raw) && Number.isFinite(raw.percent) && Number.isFinite(raw.at) ? raw : null;
+    return isObject(raw) && Number.isFinite(raw.percent) ? raw : null;
   } catch {
     return null;
   }
 }
 
 export const pretendStorage = () => loadPretend()?.percent ?? null;
-export const pretendStorageSince = () => loadPretend()?.at ?? null;
 
-export function setPretendStorage(percent, now = Date.now()) {
+export function setPretendStorage(percent) {
   try {
     if (percent === null) localStorage.removeItem(PRETEND_KEY);
-    else localStorage.setItem(PRETEND_KEY, JSON.stringify({ percent, at: now }));
+    else localStorage.setItem(PRETEND_KEY, JSON.stringify({ percent }));
     window.dispatchEvent(new Event(CHANGED_EVENT));
   } catch {
     // Blocked storage: the pretend amount just doesn't apply
@@ -325,7 +328,8 @@ export function deleteAsset(asset) {
 }
 
 // Calls back when anything stored changes: a file deleted (here or in
-// another tab), or a recording that started, stopped or was deleted
+// another tab), a recording that started, stopped or was deleted, or
+// their plan, which changes how much space they have
 export function onStorageChange(callback) {
   const fromOtherTab = (e) => {
     if (e.key === FILES_KEY || e.key === PRETEND_KEY || e.key === null) callback();
@@ -333,10 +337,12 @@ export function onStorageChange(callback) {
   window.addEventListener(CHANGED_EVENT, callback);
   window.addEventListener('storage', fromOtherTab);
   const stopRecordings = onRecordingsChange(callback);
+  const stopPlan = onPlanChange(callback);
   return () => {
     window.removeEventListener(CHANGED_EVENT, callback);
     window.removeEventListener('storage', fromOtherTab);
     stopRecordings();
+    stopPlan();
   };
 }
 
