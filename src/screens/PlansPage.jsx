@@ -1,12 +1,23 @@
-import { useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, CircleCheck, FlaskConical, Globe } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowLeft, CalendarDays, Check, ChevronDown, CircleCheck, FlaskConical, Globe } from 'lucide-react';
+import DowngradeDialog from '../components/DowngradeDialog';
 import RazorpayMock from '../components/RazorpayMock';
 import SaleExample from '../components/SaleExample';
 import UpgradeWelcome from '../components/UpgradeWelcome';
 import { OpenSlateMark } from './CoachLogin';
 import { DASHBOARD_URL } from '../data/coachLogin';
 import { showDate } from '../data/coachAccount';
-import { PLAN_IDS, PLAN_INFO, nextPayment, rupees, upgradeCost, upgradePlan, usePlan } from '../data/plan';
+import {
+  PLAN_IDS,
+  PLAN_INFO,
+  downgradePlan,
+  keepPlan,
+  nextPayment,
+  rupees,
+  upgradeCost,
+  upgradePlan,
+  usePlan,
+} from '../data/plan';
 import { PlanControlRows } from './PlanSettings';
 import '../components/PrototypeControls.css';
 import './PlansPage.css';
@@ -38,8 +49,13 @@ import './PlansPage.css';
 // full-screen welcome (UpgradeWelcome.jsx); closed, a line above the plans
 // still says so. Failed or closed: nothing changes.
 //
-// Not done yet: downgrading and buying white label (their buttons say so),
-// and no limit is enforced.
+// Downgrading first says what changes (DowngradeDialog.jsx). They keep the
+// plan they've paid for until the next payment would be due: until then a
+// line above the plans says so, the lower plan's button has its start date,
+// and their own plan's button is Keep Pro, which calls it off.
+//
+// Not done yet: buying white label (its button says so), and no limit is
+// enforced.
 // ------------------------------------------------------------
 
 const PLANS = [
@@ -114,30 +130,43 @@ const WHITE_LABEL = {
 };
 
 export default function PlansPage() {
-  // Whose button was pressed last: a plan's id or 'white-label'
-  const [pressed, setPressed] = useState(null);
+  const [askedWhiteLabel, setAskedWhiteLabel] = useState(false);
   const plan = usePlan();
   const current = plan.id;
   // The upgrade being paid for: { id, cost }, or null
   const [paying, setPaying] = useState(null);
-  const [justPaid, setJustPaid] = useState(false);
+  const [downTo, setDownTo] = useState(null); // the lower plan the pop-up is asking about
+  const [done, setDone] = useState(null); // what they've just done: 'paid', 'kept' or null
+  const lineRef = useRef(null);
   const [welcome, setWelcome] = useState(null); // the plan they've just upgraded from, while the welcome shows
   const [fails, setFails] = useState(false); // prototype controls
 
   const press = (id) => {
-    setJustPaid(false);
-    if (PLAN_IDS.indexOf(id) < PLAN_IDS.indexOf(current)) {
-      setPressed(id);
-      return;
-    }
-    setPressed(null);
-    setPaying({ id, cost: upgradeCost(plan, id) });
+    setDone(null);
+    if (id === current) {
+      keepPlan();
+      setDone('kept');
+      showLine();
+    } else if (PLAN_IDS.indexOf(id) < PLAN_IDS.indexOf(current)) setDownTo(id);
+    else setPaying({ id, cost: upgradeCost(plan, id) });
+  };
+  // Up to the line that says what's changed. The button they pressed may be
+  // off now, so the keyboard goes there too.
+  const showLine = () =>
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      lineRef.current?.focus({ preventScroll: true });
+    });
+  const onDowngrade = () => {
+    downgradePlan(downTo);
+    setDownTo(null);
+    showLine();
   };
   const onPaid = () => {
     setWelcome(current);
     upgradePlan(paying.id);
     setPaying(null);
-    setJustPaid(true);
+    setDone('paid');
     window.scrollTo({ top: 0 });
   };
 
@@ -159,12 +188,26 @@ export default function PlansPage() {
           <p className="plans__sub">Everything you need to teach, sell and run your academy in one place.</p>
         </div>
 
-        <div role="status">
-          {justPaid && current !== 'basic' && (
+        <div role="status" ref={lineRef} tabIndex={-1} className="plans__status">
+          {plan.next && (
+            <p className="plans__paid plans__paid--next">
+              <CalendarDays size={22} aria-hidden="true" />
+              <span>
+                <strong>
+                  You’re on {PLAN_INFO[current].name} until {showDate(plan.next.on)}.
+                </strong>{' '}
+                Then you move to {PLAN_INFO[plan.next.id].name}.
+              </span>
+            </p>
+          )}
+          {!plan.next && done && current !== 'basic' && (
             <p className="plans__paid">
               <CircleCheck size={22} aria-hidden="true" />
               <span>
-                <strong>You’re on {PLAN_INFO[current].name} now.</strong> Your next payment is on {showDate(nextPayment(plan))}.
+                <strong>
+                  {done === 'kept' ? `You’re staying on ${PLAN_INFO[current].name}.` : `You’re on ${PLAN_INFO[current].name} now.`}
+                </strong>{' '}
+                Your next payment is on {showDate(nextPayment(plan))}.
               </span>
             </p>
           )}
@@ -172,7 +215,7 @@ export default function PlansPage() {
 
         <div className="plans__grid">
           {PLANS.map((p) => (
-            <PlanCard key={p.id} plan={p} current={current} pressed={pressed === p.id} onPress={() => press(p.id)} />
+            <PlanCard key={p.id} plan={p} current={current} next={plan.next} onPress={() => press(p.id)} />
           ))}
         </div>
 
@@ -188,10 +231,10 @@ export default function PlansPage() {
             <p className="plans__price">
               {WHITE_LABEL.price} <span className="plans__per">+ GST, one time</span>
             </p>
-            <button type="button" className="plans__btn" onClick={() => setPressed('white-label')}>
+            <button type="button" className="plans__btn" onClick={() => setAskedWhiteLabel(true)}>
               Add white label
             </button>
-            <NotYet show={pressed === 'white-label'} />
+            <NotYet show={askedWhiteLabel} />
           </div>
         </section>
 
@@ -206,6 +249,9 @@ export default function PlansPage() {
 
       {welcome && (
         <UpgradeWelcome id={current} from={welcome} next={nextPayment(plan)} onClose={() => setWelcome(null)} />
+      )}
+      {downTo && (
+        <DowngradeDialog plan={plan} to={downTo} onKeep={() => setDownTo(null)} onConfirm={onDowngrade} />
       )}
       {paying && (
         <RazorpayMock
@@ -226,13 +272,18 @@ const aboutPayment = ({ now, monthly, on }) =>
     ? `You’ll be charged ${rupees(monthly)} now, then ${rupees(monthly)} every month.`
     : `You’ll be charged ${rupees(now)} now, the difference until ${showDate(on)}. After that, it’s ${rupees(monthly)} every month.`;
 
-// current: the id of the plan they're on
-function PlanCard({ plan, current, pressed, onPress }) {
+// current: the id of the plan they're on; next: the lower plan they're moving to ({ id, on }), or null
+function PlanCard({ plan, current, next, onPress }) {
   const { name, price, commission } = PLAN_INFO[plan.id];
   const isCurrent = plan.id === current;
   const isLower = PLAN_IDS.indexOf(plan.id) < PLAN_IDS.indexOf(current);
   // Nothing nudges them towards a downgrade: a lower plan is never the highlighted one
   const recommended = plan.recommended && !isLower;
+  const isNext = plan.id === next?.id;
+  let button = plan.button;
+  if (isNext) button = `Starts on ${showDate(next.on)}`;
+  else if (isCurrent) button = next ? `Keep ${name}` : 'Your current plan';
+  else if (isLower) button = `Downgrade to ${name}`;
   return (
     <section className={`plans__card${recommended ? ' plans__card--rec' : ''}`} aria-labelledby={`plan-${plan.id}`}>
       {recommended && <p className="plans__band">{BAND}</p>}
@@ -255,12 +306,11 @@ function PlanCard({ plan, current, pressed, onPress }) {
         <button
           type="button"
           className={`plans__btn${recommended ? ' plans__btn--main' : ''}`}
-          disabled={isCurrent}
+          disabled={isNext || (isCurrent && !next)}
           onClick={onPress}
         >
-          {isCurrent ? 'Your current plan' : isLower ? `Downgrade to ${name}` : plan.button}
+          {button}
         </button>
-        <NotYet show={pressed} text="Downgrading isn’t connected yet." />
       </div>
 
       <dl className="plans__limits">
@@ -300,10 +350,10 @@ function ItemList({ items }) {
 
 // Stands in for what isn't built yet. Always on the page, so
 // screen readers announce the words when they appear.
-function NotYet({ show, text = 'Payment isn’t connected yet. This is where you’ll pay.' }) {
+function NotYet({ show }) {
   return (
     <p className="plans__not-yet" role="status">
-      {show ? text : ''}
+      {show ? 'Payment isn’t connected yet. This is where you’ll pay.' : ''}
     </p>
   );
 }

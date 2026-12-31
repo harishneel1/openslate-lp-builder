@@ -97,6 +97,22 @@
   color: var(--color-success);
 }
 
+/* Moving down on a date: news, not a success */
+.plans__paid--next {
+  color: var(--plans-ink);
+  background: #fff4e5;
+  border-color: #f3d3a8;
+}
+
+.plans__paid--next svg {
+  color: var(--plans-accent);
+}
+
+/* Takes the keyboard after a change, but isn't a control */
+.plans__status:focus {
+  outline: none;
+}
+
 /* ---------- The three plans ---------- */
 .plans__grid {
   display: grid;

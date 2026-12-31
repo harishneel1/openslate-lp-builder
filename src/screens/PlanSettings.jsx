@@ -7,7 +7,10 @@ import {
   PLAN_IDS,
   PLAN_INFO,
   TOP_PLAN,
+  demoMoveDown,
   demoPlan,
+  keepPlan,
+  monthlyTotal,
   nextPayment,
   planInvoices,
   rupees,
@@ -33,8 +36,11 @@ import './PlanSettings.css';
 // would save on a sale; Pro is OpenSlate's sunrise; Growth is dark. The
 // account menu's plan tag matches (AccountMenu.css).
 //
-// Basic: Upgrade plan, and nothing under the card (in the real product, a
-// coach who was on a paid plan before still needs their invoices here).
+// Moving to a lower plan on a date: the last line says so, and Keep Pro
+// calls it off, beside Change plan.
+//
+// Basic: Upgrade plan, and their invoices only if they were on a paid plan
+// before.
 // The card's button opens the pricing page, the only way to upgrade or
 // downgrade: there's no Cancel here on purpose.
 // No usage here on purpose: how much of a limit they've used isn't shown.
@@ -43,6 +49,7 @@ import './PlanSettings.css';
 export default function PlanSettings() {
   const plan = usePlan();
   const { name, price, commission, perks } = PLAN_INFO[plan.id];
+  const { next } = plan; // the lower plan they're moving to, or null
   const paid = plan.id !== 'basic';
   const invoices = planInvoices(plan);
 
@@ -70,7 +77,12 @@ export default function PlanSettings() {
               )}
             </p>
             <div className="pln-card__actions">
-              <a className="pln-btn pln-btn--main" href={PLANS_HREF}>
+              {next && (
+                <button type="button" className="pln-btn pln-btn--main" onClick={keepPlan}>
+                  Keep {name}
+                </button>
+              )}
+              <a className={`pln-btn ${next ? '' : 'pln-btn--main'}`} href={PLANS_HREF}>
                 {paid ? 'Change plan' : 'Upgrade plan'}
               </a>
             </div>
@@ -92,12 +104,16 @@ export default function PlanSettings() {
           {paid && (
             <p className="pln-card__foot">
               <CalendarDays size={16} aria-hidden="true" />
-              Next payment on {showDate(nextPayment(plan))}
+              {next
+                ? `${name} until ${showDate(next.on)}, then ${PLAN_INFO[next.id].name}${
+                    next.id === 'basic' ? '. No more payments.' : ` at ${rupees(monthlyTotal(next.id))} a month with GST.`
+                  }`
+                : `Next payment on ${showDate(nextPayment(plan))}`}
             </p>
           )}
         </section>
 
-        {paid && (
+        {invoices.length > 0 && (
           <section className="pln-block" aria-labelledby="pln-invoices">
             <h3 className="acs-section__title" id="pln-invoices">
               Invoices
@@ -146,16 +162,28 @@ function InvoiceList({ invoices }) {
 export function PlanControlRows() {
   const plan = usePlan();
   return (
-    <div className="proto__row">
-      <span className="proto__label">Plan</span>
-      <div className="proto__controls">
-        {PLAN_IDS.map((id) => (
-          <button key={id} type="button" className="proto__btn" aria-pressed={plan.id === id} onClick={() => demoPlan(id)}>
-            {PLAN_INFO[id].name}
-            {id === TOP_PLAN ? ' (top plan)' : ''}
-          </button>
-        ))}
+    <>
+      <div className="proto__row">
+        <span className="proto__label">Plan</span>
+        <div className="proto__controls">
+          {PLAN_IDS.map((id) => (
+            <button key={id} type="button" className="proto__btn" aria-pressed={plan.id === id} onClick={() => demoPlan(id)}>
+              {PLAN_INFO[id].name}
+              {id === TOP_PLAN ? ' (top plan)' : ''}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+      {plan.next && (
+        <div className="proto__row">
+          <span className="proto__label">Downgrade</span>
+          <div className="proto__controls">
+            <button type="button" className="proto__btn" onClick={demoMoveDown}>
+              Jump to {showDate(plan.next.on)}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

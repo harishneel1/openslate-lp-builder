@@ -7,12 +7,15 @@ import { useSyncExternalStore } from 'react';
 //
 // A stand-in: kept in this browser. Nothing is charged and no limit
 // changes with it. In the real product the server knows the plan and the
-// payment gateway takes the monthly payment. Upgrading on the pricing page changes
-// it, and so do the prototype controls there and on Plan & billing.
+// payment gateway takes the monthly payment. Upgrading and downgrading on the
+// pricing page change it, and so do the prototype controls there and on
+// Plan & billing.
 //
 //   { id: 'basic' | 'pro' | 'growth',
 //     since: when the paid plan started (ms), or null on Basic,
-//     changes: upgrades since then: [{ at (ms), from, to (plan ids), total (₹ paid for it) }] }
+//     changes: upgrades since then: [{ at (ms), from, to (plan ids), total (₹ paid for it) }],
+//     next: the lower plan they've picked: { id, on (ms, when it starts) }, or null,
+//     past: invoices from before a downgrade, as planInvoices gives them }
 // ------------------------------------------------------------
 
 const KEY = 'coach-plan';
@@ -35,11 +38,13 @@ export const PLAN_IDS = Object.keys(PLAN_INFO);
 export const TOP_PLAN = PLAN_IDS[PLAN_IDS.length - 1];
 const GST_RATE = 0.18;
 const withGst = (price) => Math.round(price * (1 + GST_RATE));
+// What a month on plan `id` costs, GST included
+export const monthlyTotal = (id) => withGst(PLAN_INFO[id].price);
 
 // 15000 → '₹15,000'
 export const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
 
-const EMPTY = { id: 'basic', since: null, changes: [] };
+const EMPTY = { id: 'basic', since: null, changes: [], next: null, past: [] };
 
 let cache = null;
 function read() {
@@ -48,6 +53,8 @@ function read() {
       const saved = JSON.parse(localStorage.getItem(KEY));
       const ok = saved && Object.hasOwn(PLAN_INFO, saved.id) && (saved.id === 'basic' || Number.isFinite(saved.since));
       cache = ok ? { ...EMPTY, ...saved } : EMPTY;
+      // The day they picked to move down has come
+      if (cache.next && cache.next.on <= Date.now()) cache = movedDown(cache, cache.next.on);
     } catch {
       cache = EMPTY;
     }
@@ -108,14 +115,14 @@ export const nextPayment = (plan, now = Date.now()) =>
 // Our invoices to them, newest first: [{ id, date (ms), planName, total (₹, with GST) }].
 // One a month, for the plan they were on that day, and one per change.
 export function planInvoices(plan, now = Date.now()) {
-  if (plan.since === null) return [];
+  if (plan.since === null) return plan.past;
   const monthly = Array.from({ length: paymentsMade(plan, now) }, (_, i) => {
     const date = monthsAfter(plan.since, i);
     const { name, price } = PLAN_INFO[plan.changes.find((c) => c.at > date)?.from ?? plan.id];
     return { id: `month-${date}`, date, planName: name, total: withGst(price) };
   });
   const changes = plan.changes.map((c) => ({ id: `change-${c.at}`, date: c.at, planName: PLAN_INFO[c.to].name, total: c.total }));
-  return [...monthly, ...changes].sort((a, b) => b.date - a.date);
+  return [...monthly, ...changes, ...plan.past].sort((a, b) => b.date - a.date);
 }
 
 // ---------- Upgrading ----------
@@ -133,13 +140,34 @@ export function upgradeCost(plan, id, now = Date.now()) {
   return { now: Math.max(1, Math.round((monthly - withGst(PLAN_INFO[plan.id].price)) * left)), monthly, on };
 }
 
-// They've paid: on the new plan straight away
+// They've paid: on the new plan straight away. A downgrade they'd picked is off.
 export function upgradePlan(id, now = Date.now()) {
   const plan = read();
-  if (plan.since === null) write({ id, since: now, changes: [] });
-  else write({ ...plan, id, changes: [...plan.changes, { at: now, from: plan.id, to: id, total: upgradeCost(plan, id, now).now }] });
+  if (plan.since === null) write({ ...plan, id, since: now });
+  else write({ ...plan, id, next: null, changes: [...plan.changes, { at: now, from: plan.id, to: id, total: upgradeCost(plan, id, now).now }] });
 }
+
+// ---------- Downgrading ----------
+// They keep the plan they've paid for until the next payment would be due,
+// and move down that day. No refund, and nothing to pay now.
+export function downgradePlan(id, now = Date.now()) {
+  const plan = read();
+  write({ ...plan, next: { id, on: nextPayment(plan, now) } });
+}
+
+// They've changed their mind: the downgrade is off
+export const keepPlan = () => write({ ...read(), next: null });
+
+// The plan once the downgrade has happened, on day `on`. The lower plan
+// starts afresh that day; the invoices so far are kept as they are.
+function movedDown(plan, on) {
+  const { id } = plan.next;
+  return { ...EMPTY, id, since: id === 'basic' ? null : on, past: planInvoices(plan, plan.next.on - 1) };
+}
+
+// Prototype controls: the day of the downgrade is today
+export const demoMoveDown = () => write(movedDown(read(), Date.now()));
 
 // Prototype controls: put them on a plan, about two months in
 export const demoPlan = (id) =>
-  write(id === 'basic' ? EMPTY : { id, since: monthsAfter(Date.now(), -2) - 5 * 24 * 60 * 60 * 1000, changes: [] });
+  write(id === 'basic' ? EMPTY : { ...EMPTY, id, since: monthsAfter(Date.now(), -2) - 5 * 24 * 60 * 60 * 1000 });
