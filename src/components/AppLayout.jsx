@@ -18,6 +18,7 @@ import AccountMenu from './AccountMenu';
 import BrandMark from './BrandMark';
 import { useBranding, useFavicon } from '../data/branding';
 import KycBanner from './KycBanner';
+import StudentBanner from './StudentBanner';
 import { useMember } from '../data/team';
 import UpdatesBell from './UpdatesBell';
 import { useMessagesNews } from './AcademyTop';
@@ -405,6 +406,9 @@ export default function AppLayout({ activeNav, onNavigate, onOpenBooking, onOpen
 
       {/* Until KYC is verified: across the app, under the top bar. Not in focus mode. */}
       {!focus && !member && <KycBanner onOpen={onOpenPayments} hidden={hideKycBanner} />}
+
+      {/* On Basic with 160 students or more: a suggestion to move to Pro */}
+      {!focus && !member && <StudentBanner />}
 
       <div className="app__body">
         {!focus && (

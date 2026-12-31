@@ -10,6 +10,7 @@ import {
   isActive,
   onCustomersChange,
 } from '../data/customers';
+import { pretendStudents, setPretendStudents } from '../data/studentLimit';
 import { BlockedBadge, CountryPill, CopyLine, StatusBadge, isBlockedIn, useBlockedKeys } from './CustomerParts';
 import CustomerPage from './CustomerPage';
 import './OfferingsHome.css'; // the page frame, panels and buttons, as on Cloud Storage
@@ -514,6 +515,7 @@ function CustomerTestControls() {
       return !o;
     });
   const samples = hasSampleCustomers();
+  const [pretend, setPretend] = useState(pretendStudents);
 
   return (
     <section className={`proto cus-proto ${open ? 'proto--open' : ''}`} aria-label="Prototype controls">
@@ -537,6 +539,29 @@ function CustomerTestControls() {
               </button>
               <p className="proto__note">
                 10 people who paid or joined through checkout: two on more than one, one with no phone, one refunded, one part refunded, one who paid in two currencies.
+              </p>
+            </div>
+          </div>
+
+          <div className="proto__row">
+            <span className="proto__label">Pretend students</span>
+            <div className="proto__controls">
+              {[null, 160, 199, 200, 250].map((n) => (
+                <button
+                  key={n ?? 'real'}
+                  type="button"
+                  className="proto__btn"
+                  aria-pressed={pretend === n}
+                  onClick={() => {
+                    setPretendStudents(n);
+                    setPretend(n);
+                  }}
+                >
+                  {n ?? 'Real number'}
+                </button>
+              ))}
+              <p className="proto__note">
+                Shows the banner at the top for a coach on Basic. On Pro and Growth it never shows. This list doesn’t change.
               </p>
             </div>
           </div>
