@@ -52,7 +52,7 @@ export function SharedScreen({ stream, surface }) {
         <div className="shs__whole">
           <MonitorUp size={40} aria-hidden="true" />
           <p className="shs__whole-title">Your entire screen is being shared</p>
-          <p>Go to whatever you want to show. This call stays open here.</p>
+          <p>Go to whatever you want to show. Your meeting stays open here.</p>
         </div>
       ) : (
         <video ref={ref} className="shs__video" autoPlay muted playsInline aria-label="What you’re sharing" />

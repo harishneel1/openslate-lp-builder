@@ -1322,6 +1322,69 @@
   border-color: var(--color-border);
 }
 
+/* ---------- Who came, once it's over: All, Came, Missed ---------- */
+.wd-came {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.wd-came__btn {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.wd-came__btn:hover {
+  color: var(--color-text);
+}
+
+.wd-came__btn[aria-pressed='true'] {
+  color: var(--color-text);
+  background: var(--color-primary-tint);
+  border-color: var(--color-primary);
+}
+
+.wd-came__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.wd-came__count {
+  font-weight: 400;
+}
+
+.wd-came__none {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.wd-person__came {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.wd-person__came--no {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.wd-people .wd-person--other {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* ---------- Removed: a section under the list, always open ---------- */
 .wd-removed {
   margin-top: 16px;

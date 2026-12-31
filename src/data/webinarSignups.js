@@ -206,8 +206,9 @@ export function onSignupsChange(callback) {
 
 // For the Download button: one row per person, as a CSV file that Excel
 // opens. The first character (a byte-order mark) makes Excel read ₹ and
-// non-English names correctly.
-export function peopleCsv(people, { paid = false } = {}) {
+// non-English names correctly. came: once it's over, attendanceOf's came
+// (data/attendance.js), for who came and for how long.
+export function peopleCsv(people, { paid = false, came = null } = {}) {
   const cell = (v) => {
     const text = String(v ?? '');
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -221,6 +222,7 @@ export function peopleCsv(people, { paid = false } = {}) {
     'Email',
     'Phone',
     'Registered',
+    ...(came ? ['Came', 'Minutes watched'] : []),
     ...(paid ? ['Paid', 'Currency'] : []),
     ...(refunds ? ['Refunded'] : []),
     ...(removed ? ['Removed'] : []),
@@ -230,6 +232,7 @@ export function peopleCsv(people, { paid = false } = {}) {
     p.email,
     p.phone,
     when(p.registeredAt),
+    ...(came ? (came[p.id] ? ['Yes', Math.round(came[p.id].ms / 60_000)] : ['No', 0]) : []),
     ...(paid ? [p.amount, p.amount > 0 ? currencyOfPerson(p) : ''] : []),
     ...(refunds ? [p.refunded ?? 0] : []),
     ...(removed ? [isRemoved(p) ? when(p.removedAt) : ''] : []),

@@ -1,0 +1,142 @@
+/* A webinar's offer (WebinarOffer): the coach's panel and the viewers'
+   card. Colours and the panel come from ZoomMeetingPage.css (.zm). */
+
+.of {
+  min-height: 0;
+}
+
+.of__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.of__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.of__input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--zm-text);
+  background: #1a1a1a;
+  border: 1px solid #6a6a6a;
+  border-radius: 6px;
+}
+
+.of__input::placeholder {
+  color: #8a8a8a;
+}
+
+.of__input:focus-visible {
+  outline: 2px solid #6b9bff;
+  outline-offset: 1px;
+}
+
+.of__input[aria-invalid='true'] {
+  border-color: #ff8a8a;
+}
+
+.of__problem {
+  font-weight: 400;
+  color: #ff8a8a;
+}
+
+.of__go {
+  justify-content: center;
+}
+
+.zm .of__go:disabled {
+  color: var(--zm-muted);
+  background: var(--zm-line);
+  cursor: default;
+}
+
+.of__note {
+  margin-top: -6px;
+  font-size: 13px;
+  color: var(--zm-muted);
+}
+
+/* Once it's out: a green dot, and the card as the viewers see it */
+.of__on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.of__on-dot {
+  width: 9px;
+  height: 9px;
+  background: #4cd07d;
+  border-radius: 50%;
+}
+
+.of__preview {
+  padding: 16px;
+  background: var(--zm-bg);
+  border: 1px solid #4a4a4a;
+  border-radius: 12px;
+}
+
+/* ---------- The viewers' card, over the video ---------- */
+.of-card {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 3;
+  width: min(300px, 100% - 24px);
+  padding: 16px;
+  background: var(--zm-bar);
+  border: 1px solid #4a4a4a;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
+}
+
+/* Beside Chat or Q&A, not over it */
+.zm__panel ~ .of-card {
+  right: 324px;
+}
+
+.of-card__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.of-card__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.of-card > .of-card__title {
+  padding-right: 28px; /* clear of the ✕ */
+}
+
+.of-card__go {
+  justify-content: center;
+  width: 100%;
+  margin-top: 14px;
+}
+
+@media (max-width: 720px) {
+  .of-card,
+  .zm__panel ~ .of-card {
+    right: 12px;
+    bottom: 12px;
+  }
+}

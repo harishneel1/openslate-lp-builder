@@ -529,7 +529,7 @@
 .zm__tool-count {
   position: absolute;
   top: -6px;
-  right: -12px;
+  left: calc(100% + 3px); /* three figures still clear the icon */
   font-size: 11px;
   font-weight: 600;
 }

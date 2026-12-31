@@ -186,7 +186,23 @@
   color: #4d9dff;
 }
 
-/* ---------- Waiting for the host, waiting room, left ---------- */
+/* A webinar's preview: what it is, in place of the camera and buttons */
+.jz__about {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+  font-size: 14px;
+  color: var(--zm-muted);
+  text-align: center;
+}
+
+.jz__watch {
+  margin-top: 12px;
+  color: var(--zm-text);
+}
+
+/* ---------- Waiting for the host, left ---------- */
 .jz__wait {
   display: flex;
   flex: 1;
@@ -213,6 +229,14 @@
 .jz__wait-when {
   font-size: 14px;
   color: var(--zm-muted);
+}
+
+.jz__wait-note {
+  max-width: 420px;
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--zm-text);
 }
 
 .jz__test {
@@ -283,6 +307,11 @@
 .jm__panel-title {
   padding: 14px 16px;
   border-bottom: 1px solid var(--zm-line);
+}
+
+/* A webinar's viewer has few buttons, so phones have room for bigger ones */
+.zm--watch .zm__tool {
+  min-width: 64px;
 }
 
 /* Leave on the waiting screens: quiet, as Zoom has it */

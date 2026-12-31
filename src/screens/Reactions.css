@@ -1,0 +1,110 @@
+/* Emoji reactions in a webinar (Reactions). Colours come from
+   ZoomMeetingPage.css (.zm). */
+
+.zm--room .zm__body {
+  position: relative; /* the emojis, the counts and the offer sit over it */
+}
+
+/* ---------- The viewer's picker, above React ---------- */
+.rx-wrap {
+  position: relative;
+}
+
+.rx-pick {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  background: var(--zm-bar);
+  border: 1px solid #4a4a4a;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  transform: translateX(-50%);
+}
+
+.zm .rx-pick__one {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.zm .rx-pick__one:hover {
+  background: var(--zm-line);
+}
+
+/* ---------- Floating up over the video, on the left ---------- */
+.rx {
+  position: absolute;
+  bottom: 56px;
+  left: 32px;
+  z-index: 2;
+  width: min(220px, 50%);
+  height: 0;
+  pointer-events: none;
+}
+
+.rx__one {
+  position: absolute;
+  bottom: 0;
+  font-size: 34px;
+  line-height: 1;
+  opacity: 0;
+  animation: rx-float 4s ease-out both;
+}
+
+@keyframes rx-float {
+  0% { opacity: 0; transform: translateY(0) scale(0.6); }
+  12% { opacity: 1; transform: translateY(-24px) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-260px) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rx__one {
+    animation-name: rx-fade;
+  }
+
+  @keyframes rx-fade {
+    10%,
+    80% { opacity: 1; }
+  }
+}
+
+/* ---------- The coach's count ---------- */
+.rx-counts {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.rx-counts__one {
+  padding: 5px 12px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgb(0 0 0 / 70%);
+  border: 1px solid #4a4a4a;
+  border-radius: 999px;
+}
+
+/* On phones React can be near the edge, so the picker is centred on the screen */
+@media (max-width: 720px) {
+  .rx-pick {
+    position: fixed;
+    bottom: 76px;
+  }
+}

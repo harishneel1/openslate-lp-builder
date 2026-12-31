@@ -17,9 +17,9 @@
 //   a student    messages to everyone, and their own (a message to the
 //                host is between them and the host)
 //
-// Starting setting (DEFAULT_WHO): everyone for 1:1 calls and classes,
-// the host only for webinars, so a big audience can't message each
-// other, but can still ask the coach. The coach can change it any time.
+// Starting setting (DEFAULT_WHO): everyone. In a webinar the coach may
+// want Host only while teaching, so a big audience can't message each
+// other but can still reach the coach. They can change it any time.
 // ------------------------------------------------------------
 
 const KEY = 'pagebuilder:meeting-chat';
@@ -27,7 +27,7 @@ const CHANGED_EVENT = 'meeting-chat-changed';
 
 export const MESSAGE_MAX = 1000;
 
-const DEFAULT_WHO = { call: 'everyone', class: 'everyone', webinar: 'host' };
+const DEFAULT_WHO = { call: 'everyone', class: 'everyone', webinar: 'everyone' };
 const WHO = ['everyone', 'host', 'none'];
 
 // Zoom's words for the setting

@@ -54,6 +54,8 @@ import {
   webinarWhen,
 } from '../data/webinar';
 import { attendingOf, currencyOfPerson, isRemoved, keptOf, onSignupsChange, peopleCsv, peopleOf, removeOne, totalsOf } from '../data/webinarSignups';
+import { attendanceOf, onAttendanceChange, watchedLabel } from '../data/attendance';
+import { onPresenceChange, presenceOf } from '../data/meetingPresence';
 import { formatAmount, formatTotals } from '../data/contractPricing';
 import RowMenu from '../components/RowMenu';
 import { onRecordingsChange, recordingOf } from '../data/recordings';
@@ -220,6 +222,23 @@ function usePeople(webinarId) {
     return onSignupsChange(() => setPeople(peopleOf(webinarId)));
   }, [webinarId]);
   return people;
+}
+
+// Who came (data/attendance.js), once the session is over: past its end,
+// or the coach ended it for everyone. null before that, and when it never
+// took place.
+function useAttendance(run, now) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const again = () => setTick((n) => n + 1);
+    const stops = [onAttendanceChange(again), onPresenceChange(again)];
+    return () => stops.forEach((stop) => stop());
+  }, []);
+  if (isCancelled(run)) return null;
+  const { hostIn, endedAt } = presenceOf(`webinar:${run.id}`, now);
+  const start = webinarStart(run.answers ?? {});
+  const over = !hostIn && (webinarStatus(run, now) === 'past' || (endedAt !== null && start !== null && endedAt >= start));
+  return over ? attendanceOf(run.id) : null;
 }
 
 export default function WebinarDetails({
@@ -731,7 +750,10 @@ function RecordingChip({ status, onOpen }) {
 //
 // Manage people: everyone who signed up, one line each (name, email and
 // phone; when they signed up and WhatsApp on the right). The footer has
-// Download CSV (asks first, in a pop-up).
+// Download CSV (asks first, in a pop-up). Once it's over, who came:
+//    [ All 200 ]  [ Came 120 ]  [ Missed 80 ]
+//    Priya Sharma                 'Came · watched 52 min' under each name
+// and, at the end, anyone who got in without signing up.
 // Edit session: the quick edit (SessionEdit). Its footer has Cancel and
 // Save changes. Past sessions have no Edit session: they're a record
 // of what happened.
@@ -786,6 +808,8 @@ function SessionDrawer({
   const price = webinarPrice(answers);
   const day = dayOfRun(run);
   const [query, setQuery] = useState('');
+  const attendance = useAttendance(run, now);
+  const [showing, setShowing] = useState('all'); // who came: 'all' | 'came' | 'missed'
   const [tab, setTab] = useState(initialTab); // 'activity' | 'people' | 'edit' | 'recording'
   const recording = recordingOf(run.id, now);
   const tabs = ['activity', 'people', !ended && 'edit', 'recording'].filter(Boolean);
@@ -849,8 +873,16 @@ function SessionDrawer({
   }, [people, query]);
 
   // The list, split: who's coming, then people removed
-  const shownAttending = shown.filter((p) => !isRemoved(p));
-  const shownRemoved = shown.filter(isRemoved);
+  const cameTo = (p) => Boolean(attendance?.came[p.id]);
+  const filter = attendance ? showing : 'all';
+  const shownAttending = shown.filter((p) => !isRemoved(p) && (filter === 'all' || cameTo(p) === (filter === 'came')));
+  const shownRemoved = filter === 'all' ? shown.filter(isRemoved) : [];
+  const cameCount = attending.filter(cameTo).length;
+  // Got in without signing up
+  const shownOthers =
+    attendance && filter !== 'missed'
+      ? attendance.others.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
+      : [];
   // Removing people: until the session is cancelled (then it's over, and
   // everyone who paid was already refunded or not, as chosen)
   const canRemove = !cancelled;
@@ -874,7 +906,7 @@ function SessionDrawer({
   );
 
   const download = () => {
-    const blob = new Blob([peopleCsv(people, { paid: !price.isFree })], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([peopleCsv(people, { paid: !price.isFree, came: attendance?.came })], { type: 'text/csv;charset=utf-8' });
     const href = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = href;
@@ -1031,9 +1063,23 @@ function SessionDrawer({
             </div>
           )}
 
+          {attendance && attending.length > 0 && (
+            <div className="wd-came" role="group" aria-label="Show">
+              {[
+                ['all', 'All', attending.length],
+                ['came', 'Came', cameCount],
+                ['missed', 'Missed', attending.length - cameCount],
+              ].map(([id, label, count]) => (
+                <button key={id} type="button" className="wd-came__btn" aria-pressed={showing === id} onClick={() => setShowing(id)}>
+                  {label} <span className="wd-came__count">{count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
         {people.length === 0 ? (
           emptyPeople
-        ) : shown.length === 0 ? (
+        ) : shown.length === 0 && shownOthers.length === 0 ? (
           <div className="calls__empty">
             <h3 className="calls__empty-title">No one matches “{query.trim()}”</h3>
             <button type="button" className="oh__edit" onClick={() => setQuery('')}>
@@ -1052,6 +1098,7 @@ function SessionDrawer({
                     person={p}
                     runId={run.id}
                     now={now}
+                    came={attendance ? (attendance.came[p.id] ?? false) : null}
                     menu={
                       canRemove ? (
                         <RowMenu
@@ -1078,7 +1125,14 @@ function SessionDrawer({
             ) : (
               // Nobody still coming (everyone was removed): the usual empty
               // state, with the Removed section under it
-              !query.trim() && emptyPeople
+              !query.trim() &&
+              (attending.length > 0 ? (
+                <p className="wd-came__none">
+                  {filter === 'came' ? 'Nobody who signed up came to this session.' : 'Everyone who signed up came.'}
+                </p>
+              ) : (
+                emptyPeople
+              ))
             )}
 
             {/* Removed: a record, under who's coming, always open */}
@@ -1096,6 +1150,24 @@ function SessionDrawer({
             )}
           </>
         )}
+
+          {shownOthers.length > 0 && (
+            <section className="wd-removed" aria-labelledby="wd-others-title">
+              <h3 className="wd-removed__head" id="wd-others-title">
+                Came without signing up <span className="oh__count">{shownOthers.length}</span>
+              </h3>
+              <ul className="wd-people">
+                {shownOthers.map((p) => (
+                  <li key={p.id} className="wd-person wd-person--other">
+                    <div className="wd-person__text">
+                      <p className="wd-person__name">{p.name}</p>
+                      <p className="wd-person__came">Came · {watchedLabel(p.ms)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
 
@@ -1225,7 +1297,8 @@ function SessionDrawer({
 // details in a new tab), email and phone; when they signed up (or were
 // removed) and what they paid; WhatsApp; and the ⋯ (menu) for people
 // still coming. Removed people's rows are quieter (CSS) and have no ⋯.
-function PersonRow({ person: p, runId, now, menu = null }) {
+// came: once it's over, { ms } if they came, false if not; null before that
+function PersonRow({ person: p, runId, now, came = null, menu = null }) {
   const first = p.name.split(/\s+/)[0] || p.name;
   const chat = whatsappHref(p.phone, `Hi ${first}, `);
   const removed = isRemoved(p);
@@ -1253,6 +1326,11 @@ function PersonRow({ person: p, runId, now, menu = null }) {
           </a>
           {p.phone && <span> · {p.phone}</span>}
         </p>
+        {came !== null && (
+          <p className={came ? 'wd-person__came' : 'wd-person__came wd-person__came--no'}>
+            {came ? `Came · ${watchedLabel(came.ms)}` : 'Didn’t come'}
+          </p>
+        )}
       </div>
       <div className="wd-person__side">
         <span className="wd-person__when">

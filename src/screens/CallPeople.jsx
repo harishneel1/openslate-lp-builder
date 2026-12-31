@@ -66,21 +66,28 @@ export function GuestActions({ name, noun = 'call', muted, canTalk = true, talkO
       >
         Remove
       </button>
-      <dialog className="cpl__dialog" ref={dialog} aria-label={`Remove ${name}?`}>
-        <h2 className="cpl__dialog-title">
-          Remove {name} from this {noun}?
-        </h2>
-        <p className="cpl__dialog-text">They can’t rejoin unless you end the {noun} for everyone and start it again.</p>
-        <div className="cpl__dialog-actions">
-          <button type="button" className="zm__secondary" autoFocus onClick={() => dialog.current.close()}>
-            Cancel
-          </button>
-          <button type="button" className="zm__primary cpl__dialog-remove" onClick={onRemove}>
-            Remove
-          </button>
-        </div>
-      </dialog>
+      <RemoveDialog ref={dialog} name={name} noun={noun} onRemove={onRemove} />
     </div>
+  );
+}
+
+// "Remove Priya from this call?" ref.current.showModal() opens it
+export function RemoveDialog({ ref, name, noun, onRemove }) {
+  return (
+    <dialog className="cpl__dialog" ref={ref} aria-label={`Remove ${name}?`}>
+      <h2 className="cpl__dialog-title">
+        Remove {name} from this {noun}?
+      </h2>
+      <p className="cpl__dialog-text">They can’t rejoin unless you end the {noun} for everyone and start it again.</p>
+      <div className="cpl__dialog-actions">
+        <button type="button" className="zm__secondary" autoFocus onClick={() => ref.current.close()}>
+          Cancel
+        </button>
+        <button type="button" className="zm__primary cpl__dialog-remove" onClick={onRemove}>
+          Remove
+        </button>
+      </div>
+    </dialog>
   );
 }
 
@@ -88,22 +95,24 @@ export function GuestActions({ name, noun = 'call', muted, canTalk = true, talkO
 // scrolls; search shows once there are more than SEARCH_FROM people.
 // people:     [{ id, name, host, me, muted, videoOn }], in the order shown
 // actions(p): what goes under a person (the coach's GuestActions), or nothing
+// noun:       what they're called: 'participant', or a webinar's 'viewer'
 // note:       said under the list
 // children:   the foot of the panel (CopyInvite)
 const SEARCH_FROM = 10;
 
-export function PeoplePanel({ people, actions, note, onClose, children }) {
+export function PeoplePanel({ people, actions, noun = 'participant', note, onClose, children }) {
+  const title = `${noun[0].toUpperCase()}${noun.slice(1)}s`;
   const [text, setText] = useState('');
   const searchable = people.length > SEARCH_FROM;
   const query = searchable ? text.trim().toLowerCase() : '';
   const shown = query ? people.filter((p) => p.name.toLowerCase().includes(query)) : people;
   return (
-    <aside className="zm__panel cpl" aria-labelledby="cpl-title">
+    <aside className={`zm__panel cpl cpl--${noun}`} aria-labelledby="cpl-title">
       <div className="zm__panel-head">
         <h2 className="zm__panel-title" id="cpl-title">
-          Participants ({people.length})
+          {title} ({people.length})
         </h2>
-        <button type="button" className="zm__icon" onClick={onClose} aria-label="Close participants">
+        <button type="button" className="zm__icon" onClick={onClose} aria-label={`Close ${noun}s`}>
           <X size={16} aria-hidden="true" />
         </button>
       </div>
@@ -114,8 +123,8 @@ export function PeoplePanel({ people, actions, note, onClose, children }) {
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Find a participant"
-            aria-label="Find a participant"
+            placeholder={`Find a ${noun}`}
+            aria-label={`Find a ${noun}`}
           />
         </label>
       )}
@@ -128,7 +137,7 @@ export function PeoplePanel({ people, actions, note, onClose, children }) {
                 <span className={p.host ? 'zm__person-avatar' : 'zm__person-avatar zm__person-avatar--guest'} aria-hidden="true">
                   {initials(p.name)}
                 </span>
-                <span className="zm__person-name">
+                <span className="zm__person-name" title={p.name}>
                   {p.name} {roleOf(p) && <span className="zm__person-role">{roleOf(p)}</span>}
                 </span>
                 <AvStatus muted={p.muted} videoOn={p.videoOn} />

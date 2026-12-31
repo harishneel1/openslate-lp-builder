@@ -1,0 +1,126 @@
+/* A webinar's Q&A panel (MeetingQuestions). The panel, list and box to type
+   in are the chat's, from ZoomMeetingPage.css (.zm, .zc). */
+
+.qa__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--zm-line);
+}
+
+.zm .qa__tab {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zm-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.qa__tab:hover {
+  color: var(--zm-text);
+}
+
+.qa__tab[aria-pressed='true'] {
+  color: var(--zm-text);
+  background: var(--zm-line);
+}
+
+.qa__item {
+  padding: 12px;
+  background: var(--zm-tile);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.qa__item + .qa__item {
+  margin-top: 10px;
+}
+
+.qa__item--live {
+  border-color: #6b9bff;
+}
+
+.qa__who {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zm-text);
+}
+
+.qa__answer {
+  margin-top: 10px;
+  padding-left: 10px;
+  border-left: 2px solid #6b9bff;
+}
+
+.qa__state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--zm-muted);
+}
+
+.qa__state--live {
+  color: #8ab4ff;
+}
+
+.qa__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.zm .qa__action {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zm-text);
+  background: #444;
+  border: 0;
+  border-radius: 6px;
+}
+
+.zm .qa__action:hover {
+  background: #505050;
+}
+
+.zm .qa__action--main {
+  background: var(--zm-blue);
+}
+
+.zm .qa__action--main:hover {
+  background: var(--zm-blue-hover);
+}
+
+.qa__dismiss {
+  margin-left: auto;
+}
+
+.qa__typing {
+  margin-top: 10px;
+}
+
+.qa__hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--zm-muted);
+}
+
+.zm .qa__cancel {
+  padding: 2px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zm-text);
+  background: none;
+  border: 0;
+}

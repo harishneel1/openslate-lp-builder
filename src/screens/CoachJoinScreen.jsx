@@ -7,9 +7,9 @@ import { loadSaved } from '../utils/storage';
 import './CoachJoinScreen.css'; // after ZoomMeetingPage.css, whose colours (.zm) it uses
 
 // ------------------------------------------------------------
-// The coach's join screen for a 1:1 video call or a group class, laid out like Zoom's own
-// preview. Join call on a booking opens it (ZoomMeetingPage, stage
-// 'ready'); Start goes into the call. Webinars keep "Ready to join?".
+// The coach's join screen for a 1:1 video call, a group class or a webinar,
+// laid out like Zoom's own preview. Join call on a booking opens it, or
+// Start on a class or webinar (ZoomMeetingPage, stage 'ready').
 //
 //   ┌──────────────────────────────────────────────┐
 //   │                camera preview                │
@@ -101,7 +101,7 @@ function useStorageUsage() {
 // muted, videoOn, micId, cameraId and their setters live in
 // ZoomMeetingPage, so the call starts as it was left here.
 // onJoin({ record, full }): full says it couldn't record because storage is full
-// noun: 'call' or 'class', for its words
+// noun: 'call', 'class' or 'webinar', for its words
 export default function CoachJoinScreen({
   noun = 'call',
   name,
